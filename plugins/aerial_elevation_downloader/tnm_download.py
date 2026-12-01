@@ -11,9 +11,9 @@
 # Download NAIP aerial imagery and 3DEP elevation data for a reach, from The
 # National Map. No account, no API key: TNMAccess is open.
 #
-# The area can be given as a bounding box, or as an NWIS gage number, in which
-# case the gage's coordinates come from the NWIS site service and the box is
-# built around it. That second form matches how the camera sites are already
+# The area can be given as a bounding box, or as a USGS gage number, in which
+# case the gage's coordinates come from the USGS Water Data monitoring-locations
+# collection (plugin_lib.usgs) and the box is built around it. That second form matches how the camera sites are already
 # identified elsewhere, so the same gage number that pulls stage also pulls the
 # imagery for the reach.
 #
@@ -43,8 +43,14 @@ import argparse
 
 import requests
 
+try:
+    from plugin_lib.usgs import monitoring_location
+except ImportError:
+    # Run as a script, the plugins folder (which holds plugin_lib) is not on the path yet.
+    sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from plugin_lib.usgs import monitoring_location
+
 TNM_BASE = "https://tnmaccess.nationalmap.gov/api/v1"
-NWIS_SITE_URL = "https://waterservices.usgs.gov/nwis/site/"
 USER_AGENT = "GRIME-AI tnm_download"
 
 # What to match in the TNM dataset list for each kind of data. The lists are
@@ -68,38 +74,23 @@ MAX_ITEMS_PER_QUERY = 1000    # TNM's own ceiling for one call
 # ======================================================================================================================
 # Area of interest
 # ======================================================================================================================
-def gage_location(gage_number: str) -> tuple:
-    """(longitude, latitude, name) for an NWIS gage."""
-    params = {"format": "rdb", "sites": gage_number, "siteOutput": "expanded"}
-    response = requests.get(NWIS_SITE_URL, params=params,
-                            headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
-    response.raise_for_status()
-
-    rows = [line for line in response.text.splitlines()
-            if line and not line.startswith("#")]
-    if len(rows) < 3:
-        raise ValueError(f"No site record for gage {gage_number}.")
-    header = rows[0].split("\t")
-    values = rows[2].split("\t")            # row 1 is the field-width line
-    record = dict(zip(header, values))
-    return (float(record["dec_long_va"]), float(record["dec_lat_va"]),
-            record.get("station_nm", gage_number))
-
-
 def gage_record(gage_number: str) -> dict:
     """
-    The full NWIS site record for a gage: location, and the gage datum, which is
-    the elevation of the zero point that gage height is measured from.
-    Keys follow NWIS: dec_lat_va, dec_long_va, alt_va (feet), alt_datum_cd.
+    The USGS monitoring-location record for a gage: location, and the gage datum,
+    which is the elevation of the zero point that gage height is measured from.
+    Keys follow the USGS Water Data API: latitude, longitude (added by plugin_lib),
+    monitoring_location_name, altitude (feet), vertical_datum.
     """
-    params = {"format": "rdb", "sites": gage_number, "siteOutput": "expanded"}
-    response = requests.get(NWIS_SITE_URL, params=params,
-                            headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
-    response.raise_for_status()
-    rows = [line for line in response.text.splitlines() if line and not line.startswith("#")]
-    if len(rows) < 3:
-        raise ValueError(f"No site record for gage {gage_number}.")
-    return dict(zip(rows[0].split("\t"), rows[2].split("\t")))
+    return monitoring_location(gage_number)
+
+
+def gage_location(gage_number: str) -> tuple:
+    """(longitude, latitude, name) for a USGS gage."""
+    record = gage_record(gage_number)
+    return (float(record["longitude"]), float(record["latitude"]),
+            record.get("monitoring_location_name") or gage_number)
+
+
 
 
 def box_around(longitude: float, latitude: float, buffer_km: float) -> list:
@@ -265,7 +256,7 @@ def main(argv=None):
     area = parser.add_mutually_exclusive_group(required=True)
     area.add_argument("--bbox", nargs=4, type=float, metavar=("MINLON", "MINLAT", "MAXLON", "MAXLAT"),
                       help="Area of interest in decimal degrees.")
-    area.add_argument("--gage", help="NWIS gage number; the box is built around the gage.")
+    area.add_argument("--gage", help="USGS gage number; the box is built around the gage.")
     parser.add_argument("--buffer", type=float, default=2.0,
                         help="Half-width in km around the gage (default 2).")
     parser.add_argument("--naip", action="store_true", help="NAIP aerial imagery.")
