@@ -1,4 +1,5 @@
 # SAGE/ui/filmstrip.py
+# Enhancements contributed by Blade Vision Systems, LLC: cell sizing and selection ring.
 """
 Horizontal thumbnail filmstrip beneath the image canvas.
 
@@ -7,7 +8,7 @@ batched/non-blocking thumbnail loading. Emits image_clicked(filename) on
 selection so MainWindow can build the full path and load it.
 """
 import os
-from PyQt5.QtCore import Qt, QTimer, QSize, QRectF, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, QSize, QRect, QRectF, pyqtSignal
 from PyQt5.QtGui import QIcon, QPixmap, QPainter, QColor, QImageReader, QPainterPath, QPalette, QPen
 from PyQt5.QtWidgets import (
     QListWidget, QListWidgetItem, QListView, QFrame, QStyledItemDelegate,
@@ -20,7 +21,7 @@ ROLE_ANNOTATED = Qt.UserRole + 1     # bool: has >=1 saved annotation
 ROLE_DIMS = Qt.UserRole + 2          # (w, h) or None until known
 
 
-from SAGE.ui.theme import THUMB_RADIUS   # shared with the filmstrip QSS
+from SAGE.ui.theme import THUMB_RADIUS, FILMSTRIP_ITEM_INSET   # shared with the filmstrip QSS
 
 # Annotated-image colour used when the theme palette defines no "annotated"
 # key. Dark orange: distinct from black text and from the green accent and
@@ -37,7 +38,9 @@ def _annotated_color() -> str:
 
 
 def _round_pixmap(pix, radius=THUMB_RADIUS):
-    """Return `pix` with rounded corners."""
+    """Return `pix` with rounded corners. The thumbnail is a hard-cornered
+    rectangle by default, so any border-radius on the item frame leaves square
+    image corners poking out past the rounding."""
     if pix.isNull():
         return pix
     rounded = QPixmap(pix.size())
@@ -54,15 +57,16 @@ def _round_pixmap(pix, radius=THUMB_RADIUS):
 
 class _IndexDelegate(QStyledItemDelegate):
     """Draws the thumbnail normally, then the image's 1-based index centered
-    beneath it. When the image has at least one saved annotation, the number
-    is drawn in the annotated colour and the thumbnail gets a border in the
-    same colour; otherwise the number uses the normal text colour and there is
-    no border. Painting in the delegate keeps both independent of the
+    beneath it in bold. When the image has at least one saved annotation, the
+    number is drawn in the annotated colour and the thumbnail gets a border in
+    the same colour; otherwise the number uses the normal text colour and there
+    is no border. Painting in the delegate keeps both independent of the
     thumbnail, so they survive selection highlight and need no icon
     regeneration when the annotation state flips."""
 
     LABEL_PAD = 2    # gap above and below the number, px
     BORDER_W = 2     # annotated-thumbnail border width, px
+    SCROLLBAR_ALLOWANCE = 20   # room under the cells for the horizontal scrollbar, px
 
     def __init__(self, color=None, parent=None):
         super().__init__(parent)
@@ -93,9 +97,14 @@ class _IndexDelegate(QStyledItemDelegate):
         return widget.fontMetrics().height() + 2 * self.LABEL_PAD
 
     def paint(self, painter, option, index):
-        super().paint(painter, option, index)
         r = option.rect
         band_h = option.fontMetrics.height() + 2 * self.LABEL_PAD
+        # The style (and the theme's item frame / selection ring) paints only
+        # the upper part of the cell, around the image. The number gets its own
+        # band below that, so it never collides with the ring.
+        upper = QStyleOptionViewItem(option)
+        upper.rect = QRect(r.left(), r.top(), r.width(), r.height() - band_h)
+        super().paint(painter, upper, index)
         band = QRectF(r.left(), r.bottom() - band_h + 1, r.width(), band_h)
         annotated = bool(index.data(ROLE_ANNOTATED))
         if annotated:
@@ -110,7 +119,7 @@ class _IndexDelegate(QStyledItemDelegate):
             # the picture and stays clear of any item frame / selection ring
             # the theme draws around the whole cell.
             half = self.BORDER_W / 2.0
-            img = self._image_rect(option, index)
+            img = self._image_rect(upper, index)
             painter.setRenderHint(QPainter.Antialiasing, True)
             painter.setPen(QPen(self._color, self.BORDER_W))
             painter.setBrush(Qt.NoBrush)
@@ -160,8 +169,13 @@ class Filmstrip(QListWidget):
         # must be on even when no button is held.
         self.setMouseTracking(True)
 
-        # One icon row tall (+ number band + scrollbar allowance).
-        self.setFixedHeight(thumb_height + 26 + self._label_band)
+        # Cell = item frame (theme inset) + annotated-border room around the
+        # image, plus the number band below.
+        frame = 2 * (FILMSTRIP_ITEM_INSET + _IndexDelegate.BORDER_W)
+        self._cell_size = QSize(icon_w + frame, thumb_height + frame + self._label_band)
+
+        # One cell tall (+ scrollbar allowance).
+        self.setFixedHeight(self._cell_size.height() + _IndexDelegate.SCROLLBAR_ALLOWANCE)
 
         self.itemClicked.connect(self._on_item_clicked)
 
@@ -170,8 +184,8 @@ class Filmstrip(QListWidget):
         """names: list of filenames (not full paths) in `folder`.
         annotated: optional set/container of filenames that have saved
         annotations; those get an orange number and border. Absent -> all
-        numbers in the normal text colour, no borders (caller can set them later via
-        set_annotated / set_annotated_set)."""
+        numbers in the normal text colour, no borders (caller can set them
+        later via set_annotated / set_annotated_set)."""
         self._folder = folder
         self._names = list(names)
         annotated = annotated or set()
@@ -181,15 +195,13 @@ class Filmstrip(QListWidget):
         token = self._load_token
         self._pending.clear()
 
-        band = self._label_band
         for idx, name in enumerate(names):
             item = QListWidgetItem(QIcon(), "")
             item.setData(ROLE_NAME, name)
             item.setData(ROLE_ANNOTATED, name in annotated)
             item.setData(ROLE_DIMS, None)
             # Tooltip is composed on hover in event(); nothing static here.
-            item.setSizeHint(QSize(self.iconSize().width() + 6,
-                                   self.iconSize().height() + 6 + band))
+            item.setSizeHint(self._cell_size)
             self.addItem(item)
             self._pending.append((item, os.path.join(folder, name), token))
 
@@ -266,8 +278,8 @@ class Filmstrip(QListWidget):
         self.viewport().update()
 
     def set_dot_color(self, color):
-        """Colour of the number and border for annotated images. Name kept so existing
-        callers continue to work."""
+        """Colour of the number and border for annotated images. Name kept so
+        existing callers continue to work."""
         self._index_delegate.set_color(color)
         self.viewport().update()
 

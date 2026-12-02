@@ -1,4 +1,5 @@
 # sam2_gui/backends/sam2_backend.py
+# Enhancements contributed by Blade Vision Systems, LLC: fixed point and label types passed to SAM2.
 import sys
 import os
 import numpy as np
@@ -152,8 +153,13 @@ class SAM2Backend(SegmentationBackend):
         if not points:
             return None
 
-        input_point = np.array(points)
-        input_label = np.array(labels)
+        # Dtypes are pinned explicitly. np.array() infers int64 from integer
+        # coordinates, but SAM2 expects float32 coords / int32 labels. The
+        # mismatch reaches native code and aborts the process (0xC0000409 on
+        # Windows) instead of raising. Mouse clicks arrive as floats from
+        # mapToScene and so never hit this -- only automated prompts did.
+        input_point = np.asarray(points, dtype=np.float32).reshape(-1, 2)
+        input_label = np.asarray(labels, dtype=np.int32).reshape(-1)
 
         masks, scores, logits = self.predictor.predict(
             point_coords=input_point,
@@ -369,8 +375,13 @@ class SAM2Backend(SegmentationBackend):
         if not points:
             return None
 
-        input_point = np.array(points)
-        input_label = np.array(labels)
+        # Dtypes are pinned explicitly. np.array() infers int64 from integer
+        # coordinates, but SAM2 expects float32 coords / int32 labels. The
+        # mismatch reaches native code and aborts the process (0xC0000409 on
+        # Windows) instead of raising. Mouse clicks arrive as floats from
+        # mapToScene and so never hit this -- only automated prompts did.
+        input_point = np.asarray(points, dtype=np.float32).reshape(-1, 2)
+        input_label = np.asarray(labels, dtype=np.int32).reshape(-1)
 
         # KEEP ORIGINAL: multimask_output=False for better accuracy
         masks, scores, logits = self.predictor.predict(

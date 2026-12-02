@@ -1,4 +1,5 @@
 # sam2_gui/ui/sidebar.py
+# Enhancements contributed by Blade Vision Systems, LLC: Mask Unlabeled (All Images).
 from PyQt5.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -105,6 +106,7 @@ class Sidebar(QWidget):
     # Existing signals
     save_all_coco_requested     = pyqtSignal()
     mask_unlabeled_requested    = pyqtSignal()
+    mask_unlabeled_all_requested = pyqtSignal()
     eraser_toggled              = pyqtSignal(bool)
     segmentation_mode_changed   = pyqtSignal(str)   # "points","polygon","paint","manual_polygon","mask"
     tool_mode_changed           = pyqtSignal(str)   # "draw","select","pan"
@@ -410,6 +412,15 @@ class Sidebar(QWidget):
             "Use as a final step, after all target regions are labeled. Re-click to regenerate.")
         self.mask_unlabeled_btn.clicked.connect(self.mask_unlabeled_requested.emit)
         layout.addWidget(self.mask_unlabeled_btn)
+
+        self.mask_unlabeled_all_btn = QPushButton("Mask Unlabeled (All Images)")
+        self.mask_unlabeled_all_btn.setToolTip(
+            "Do the same for every annotated image in the folder.\n"
+            "Frames with no annotations are skipped -- filling one would make\n"
+            "it entirely 'Other'. Changes are unsaved until you save.")
+        self.mask_unlabeled_all_btn.clicked.connect(
+            self.mask_unlabeled_all_requested.emit)
+        layout.addWidget(self.mask_unlabeled_all_btn)
 
         self.save_all_btn = QPushButton("Save COCO 1.0 (All Images)")
         self.save_all_btn.clicked.connect(self.save_all_coco_requested.emit)
