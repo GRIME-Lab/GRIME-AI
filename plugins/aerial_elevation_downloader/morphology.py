@@ -137,7 +137,6 @@ SUMMARIES = {
         "cells that are only sometimes wet show where bar tops see those flows."),
 }
 
-NWIS_DV_URL = "https://waterservices.usgs.gov/nwis/dv/"
 NCAT_URL = "https://geodesy.noaa.gov/api/ncat/llh"
 USER_AGENT = "GRIME-AI morphology"
 REQUEST_TIMEOUT = 60
@@ -462,26 +461,27 @@ def superimposed_bedforms(elevation, cell_size, settings=None):
 # ======================================================================================================================
 # Inundation (Korus et al. 2020)
 # ======================================================================================================================
+LEGACY_MISSING_VALUE = -999999      # the old NWIS services marked missing values this way; never a stage
+
+
 def daily_gage_height(site, start, end):
-    """[(date, feet)] of daily mean gage height (parameter 00065) from NWIS."""
-    params = {"format": "json", "sites": site, "parameterCd": "00065",
-              "startDT": start.isoformat(), "endDT": end.isoformat(), "statCd": "00003"}
-    response = requests.get(NWIS_DV_URL, params=params, headers={"User-Agent": USER_AGENT},
-                            timeout=REQUEST_TIMEOUT)
-    response.raise_for_status()
-    series = response.json().get("value", {}).get("timeSeries", [])
-    if not series:
-        return []
-    readings = []
-    for entry in series[0]["values"][0]["value"]:
-        try:
-            value = float(entry["value"])
-        except (TypeError, ValueError):
-            continue
-        if value <= -999999:            # NWIS marks missing values this way
-            continue
-        readings.append((entry["dateTime"][:10], value))
-    return readings
+    """[(date, feet)] of daily mean gage height (parameter 00065) from the USGS Water Data daily collection."""
+    from plugin_lib.usgs import daily_values, GAGE_HEIGHT_CODE, DAILY_MEAN_STATISTIC
+    return [(day, feet) for day, feet in daily_values(site, GAGE_HEIGHT_CODE, start, end, DAILY_MEAN_STATISTIC)
+            if feet > LEGACY_MISSING_VALUE]
+
+
+def gage_datum_feet(record):
+    """The gage datum (the monitoring location's altitude, feet) from its USGS record; ValueError when absent."""
+    try:
+        value = float(record.get("altitude"))
+    except (TypeError, ValueError):
+        value = float("nan")
+    if not math.isfinite(value):
+        raise ValueError(f"USGS gives no gage datum (altitude) for {record.get('monitoring_location_id', 'this site')}.")
+    return value
+
+
 
 
 def datum_shift_to_navd88(latitude, longitude, datum_code):
@@ -1943,7 +1943,7 @@ class MorphologyTab(QWidget):
         self._spin_shift.setDecimals(3)
         self._spin_shift.setSuffix(" m")
         self._spin_shift.setToolTip("Added to the gage datum to put it on NAVD88. Filled in "
-                                    "from the NWIS record when the conversion succeeds.")
+                                    "from the USGS site record when the conversion succeeds.")
         button_inundation = QPushButton("Inundation Frequency")
         button_inundation.clicked.connect(self._run_inundation)
         inundation_box, inundation = form("Inundation")
@@ -2766,7 +2766,7 @@ class MorphologyTab(QWidget):
             return
         site = self._edit_gage.text().strip() or self._area_source._edit_gage.text().strip()
         if not site:
-            QMessageBox.warning(self, "Inundation", "Enter the NWIS gage number.")
+            QMessageBox.warning(self, "Inundation", "Enter the USGS gage number.")
             return
         start = self._date_start.date().toPyDate()
         end = self._date_end.date().toPyDate()
@@ -2777,16 +2777,16 @@ class MorphologyTab(QWidget):
         def job():
             import tnm_download
             record = tnm_download.gage_record(site)
-            latitude, longitude = float(record["dec_lat_va"]), float(record["dec_long_va"])
-            datum_ft = float(record["alt_va"])
+            latitude, longitude = float(record["latitude"]), float(record["longitude"])
+            datum_ft = gage_datum_feet(record)
             shift, note = datum_shift_to_navd88(latitude, longitude,
-                                                record.get("alt_datum_cd", ""))
+                                                str(record.get("vertical_datum") or ""))
             if shift is None:
                 shift = manual_shift
                 note += f"; using the entered shift of {manual_shift:+.3f} m"
             readings = daily_gage_height(site, start, end)
             if not readings:
-                raise ValueError("NWIS returned no daily gage height for these dates.")
+                raise ValueError("USGS Water Data returned no daily mean gage height for these dates.")
             surfaces = [(datum_ft + feet) * FEET_TO_METRES + shift for _, feet in readings]
 
             row, column = lonlat_to_cell(transform, crs, longitude, latitude)
@@ -2797,7 +2797,7 @@ class MorphologyTab(QWidget):
                                           slope_override)
             return {"days": days, "count": len(readings), "slope": slope, "note": note,
                     "shift": shift, "datum_ft": datum_ft, "gage_cell": gage_cell,
-                    "station": record.get("station_nm", site),
+                    "station": record.get("monitoring_location_name") or site,
                     "surfaces": surfaces, "readings": readings}
 
         self._start(job, self._show_inundation, "Fetching the gage record and daily stage\u2026")

@@ -27,6 +27,7 @@
 #         "post":    ["wire_connections"],        # methods called on the widget
 #         "surface": "tools",                     # "tools", "ml", or both
 #         "size":    [1400, 900],                 # optional opening window size
+#         "plugin_lib": "1.0",                    # optional minimum plugin_lib version
 #         "api_version": 2,
 #     }
 #
@@ -39,6 +40,15 @@
 # Modules are loaded by file path, so a plugin need not be installed; its own
 # "from appcore..." imports still resolve. A bad plugin is skipped and logged,
 # never taking the application down with it.
+#
+# Code shared between plugins lives in the plugins folder as one package,
+# plugin_lib/, so it is updated with the plugins and never needs an application
+# release. The plugins folder is put on sys.path, so any plugin can write
+# "from plugin_lib.usgs import load_usgs_key". plugin_lib is not a plugin and is
+# never listed. A plugin that needs a given library version says so:
+#         "plugin_lib": "1.0",                    # optional minimum version
+# and is skipped, with the reason logged, when the installed library is older
+# or missing.
 
 import os
 import sys
@@ -53,6 +63,7 @@ from PyQt5.uic import loadUi
 from appcore.app_identity import PLUGINS_DIR
 
 SUPPORTED_API_VERSIONS = (1, 2)
+LIBRARY_PACKAGE = "plugin_lib"          # shared plugin code, in the plugins folder; not a plugin
 SURFACE_ML = "ml"
 SURFACE_TOOLS = "tools"
 DEFAULT_SURFACE = SURFACE_ML
@@ -86,6 +97,7 @@ def discover(surface=None) -> list:
     found = []
     if not os.path.isdir(folder):
         return found
+    _add_library_path(folder)
 
     for path in _candidate_files(folder):
         name = os.path.relpath(path, folder)
@@ -314,7 +326,7 @@ def _candidate_files(folder) -> list:
     """Every plugin .py: loose files in the plugins folder, then one per subfolder."""
     paths = []
     for entry in sorted(os.listdir(folder)):
-        if entry.startswith((".", "_")):
+        if entry.startswith((".", "_")) or entry == LIBRARY_PACKAGE:
             continue
         full = os.path.join(folder, entry)
         if os.path.isfile(full) and entry.endswith(".py"):
@@ -349,7 +361,50 @@ def _folder_main_file(folder, name):
     return None
 
 
+def _add_library_path(folder=None):
+    """
+    Put the plugins folder on sys.path, so plugins can import plugin_lib. It is
+    appended, so nothing in the plugins folder can shadow a module installed with
+    the application or Python.
+    """
+    folder = folder or plugins_folder()
+    if folder not in sys.path:
+        sys.path.append(folder)
+
+
+def library_version():
+    """The installed plugin_lib version as text, or None when it is missing or unreadable."""
+    _add_library_path()
+    try:
+        import plugin_lib
+        return str(plugin_lib.__version__)
+    except Exception:
+        return None
+
+
+def _version_tuple(text):
+    """'1.2' -> (1, 2); raises ValueError for anything that is not dotted whole numbers."""
+    return tuple(int(part) for part in str(text).strip().split("."))
+
+
+def _library_problem(meta):
+    """Why the installed plugin_lib cannot serve this plugin, or None when it can."""
+    wanted = meta.get(LIBRARY_PACKAGE)
+    if wanted is None:
+        return None
+    installed = library_version()
+    if installed is None:
+        return f"needs {LIBRARY_PACKAGE} {wanted}, which is not in the plugins folder"
+    try:
+        if _version_tuple(installed) < _version_tuple(wanted):
+            return f"needs {LIBRARY_PACKAGE} {wanted}; {installed} is installed"
+    except ValueError:
+        return f"{LIBRARY_PACKAGE} version {installed!r} or wanted version {wanted!r} is not readable"
+    return None
+
+
 def _import_module(path):
+    _add_library_path()
     mod_name = os.path.splitext(os.path.basename(path))[0]
     spec = importlib.util.spec_from_file_location(mod_name, path)
     module = importlib.util.module_from_spec(spec)
@@ -377,5 +432,9 @@ def _read_plugin_meta(path):
         return None
     if not meta.get("class"):
         print(f"[plugins] '{fname}' skipped (no class named).")
+        return None
+    problem = _library_problem(meta)
+    if problem:
+        print(f"[plugins] '{fname}' skipped ({problem}).")
         return None
     return meta

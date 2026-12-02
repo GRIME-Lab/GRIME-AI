@@ -1,5 +1,7 @@
 # sam2_gui/ui/main_window.py
+# Enhancements contributed by Blade Vision Systems, LLC: propagation, cluster view, YOLO export, filmstrip context menu, Mask Unlabeled (All Images), dark mode, double-click to segment.
 from PyQt5.QtWidgets import (
+    QApplication,
     QMainWindow,
     QWidget,
     QHBoxLayout,
@@ -30,6 +32,10 @@ from SAGE.core.controller import SegmentationController
 from SAGE.core.renderer import Renderer
 from SAGE.ui.canvas import Canvas
 from SAGE.ui.filmstrip import Filmstrip
+from SAGE.ui.cluster_filmstrip import ClusterStripPanel
+from SAGE.ui.propagate_panel import PropagatePanel
+from SAGE.ui.propagation_mixin import PropagationMixin
+from SAGE.ui import cluster_propagate as cprop
 from SAGE.ui.sidebar import Sidebar, MASK_STATE_LOCKED, MASK_STATE_LOADED, MASK_STATE_PERSISTS
 from SAGE.utils.mask_ops import compute_mask_stats
 from SAGE.utils.coco_buffer import CocoBuffer, ann_to_mask
@@ -37,7 +43,7 @@ from SAGE.ui.mask_item import MaskItem
 from SAGE.settings_manager import SettingsManager
 
 
-class MainWindow(QMainWindow):
+class MainWindow(PropagationMixin, QMainWindow):
     def __init__(self, model_manager, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Segmentation & Annotation for Geospatial Ecohydrology (SAGE)")
@@ -77,6 +83,11 @@ class MainWindow(QMainWindow):
         _early_settings = self._read_sage_settings()
         if "mask_opacity_percent" in _early_settings:
             self._opacity_percent = int(_early_settings["mask_opacity_percent"])
+        # Theme mode, read early so the window is built in the right palette
+        # rather than flashing light then switching.
+        self._theme_mode = _early_settings.get("theme_mode", "light")
+        if self._theme_mode not in ("light", "dark"):
+            self._theme_mode = "light"
 
         central = QWidget()
 
@@ -112,6 +123,7 @@ class MainWindow(QMainWindow):
         self.canvas = Canvas(
             on_left_click=self._on_left_click,
             on_right_click=self._on_right_click_handler,
+            on_double_click=self._on_canvas_double_click,
             parent=self
         )
         # Expand to fill the window, and allow it to shrink so the window can
@@ -129,8 +141,54 @@ class MainWindow(QMainWindow):
         canvas_col.addWidget(self.canvas, stretch=1)
 
         self.filmstrip = Filmstrip(parent=self)
-        self.filmstrip.image_clicked.connect(self._load_new_image)
+        self.filmstrip.image_clicked.connect(self._on_annotation_strip_clicked)
+        # Right-click context menu. Installed from here rather than inside
+        # Filmstrip so the widget stays a plain thumbnail list.
+        # Extended selection so a right-click can act on several frames at
+        # once. Plain single clicks are unchanged; ctrl/shift extend.
+        from PyQt5.QtWidgets import QAbstractItemView
+        self.filmstrip.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.filmstrip.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.filmstrip.customContextMenuRequested.connect(
+            self._on_filmstrip_context_menu)
         canvas_col.addWidget(self.filmstrip)
+
+        # Colour-cluster strip. Exploration surface only - nothing downstream
+        # reads from it yet. Scroll is synced to the thumbnail strip above so
+        # the two line up cell for cell.
+        # "annotations" shows the image with mask overlays; "clusters" shows
+        # the colour-cluster map for the same frame. Which strip was clicked
+        # last sets the mode, so the strips act as a view toggle.
+        self._canvas_view = "annotations"
+        # filename -> masks list, held in memory only until accepted.
+        self._staged_masks = {}
+        # True while a propagation run is in flight. _load_new_image flushes
+        # the outgoing frame to the COCO buffer, which would write staged --
+        # not yet accepted -- masks straight to disk, defeating the whole
+        # point of staging and leaving the next run unable to segment because
+        # the pixels are already owned.
+        self._suppress_flush = False
+
+        self.cluster_strip = ClusterStripPanel(parent=self)
+        self.cluster_strip.image_clicked.connect(self._on_cluster_strip_clicked)
+        self.cluster_strip.params_changed.connect(self._on_cluster_params_changed)
+
+        self.propagate_panel = PropagatePanel(parent=self)
+        self.propagate_panel.derive_requested.connect(self._on_derive_prompts)
+        self.propagate_panel.step_requested.connect(lambda: self._propagate_frames(1))
+        self.propagate_panel.run_requested.connect(self._propagate_frames)
+        self.propagate_panel.accept_requested.connect(self._on_accept_staged)
+        self.propagate_panel.discard_requested.connect(self._on_discard_staged)
+        canvas_col.addWidget(self.cluster_strip)
+        # Hidden by default. Propagation still uses its colour space and K;
+        # View > Cluster filmstrip shows it (and its controls) when wanted.
+        self._cluster_strip_pending = None      # (folder, names) waiting to be clustered
+        self.cluster_strip.setVisible(False)
+
+        self.filmstrip.horizontalScrollBar().valueChanged.connect(
+            self.cluster_strip.strip.horizontalScrollBar().setValue)
+        self.cluster_strip.strip.horizontalScrollBar().valueChanged.connect(
+            self.filmstrip.horizontalScrollBar().setValue)
 
         layout.addLayout(canvas_col, stretch=4)
 
@@ -154,6 +212,8 @@ class MainWindow(QMainWindow):
         self.sidebar.mask_selected.connect(self._on_mask_selected)
         self.sidebar.mask_reclicked.connect(self._on_mask_reclicked)
         self.sidebar.mask_unlabeled_requested.connect(self._mask_unlabeled)
+        self.sidebar.mask_unlabeled_all_requested.connect(
+            self._mask_unlabeled_all)
         self.sidebar.mask_renamed.connect(self._on_mask_renamed)
         self.sidebar.label_class_renamed.connect(self._on_label_class_renamed)
 
@@ -196,6 +256,21 @@ class MainWindow(QMainWindow):
         # overridden here with literal grays (#a6a6a6 / #cccccc) that stayed
         # pale in dark mode.
         layout.addWidget(self._sidebar_scroll, stretch=1)
+        # The panel used to sit outside the scroll area so its buttons could
+        # not be scrolled away -- but on a short window that clipped the log
+        # and staged list instead, hiding the very messages explaining why a
+        # run stopped. Its own scroll area keeps all of it reachable.
+        _prop_scroll = QScrollArea()
+        _prop_scroll.setWidget(self.propagate_panel)
+        _prop_scroll.setWidgetResizable(True)
+        _prop_scroll.setFrameShape(QScrollArea.NoFrame)
+        _prop_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # 200 was too short: the panel is several hundred pixels tall, so the
+        # commit buttons sat below the fold and the only way to reach them was
+        # to shrink the window. Taller minimum plus the buttons moved above
+        # the staged list keeps them on screen.
+        _prop_scroll.setMinimumHeight(340)
+        layout.addWidget(_prop_scroll)
         main_layout.addLayout(layout, stretch=1)
 
         self.setCentralWidget(central)
@@ -278,6 +353,38 @@ class MainWindow(QMainWindow):
         import_action.triggered.connect(self._import_labels)
         file_menu.addAction(import_action)
 
+        file_menu.addSeparator()
+        # Dataset export. A submenu rather than a single action so further
+        # formats slot in without rearranging the File menu.
+        export_menu = file_menu.addMenu("Export Dataset")
+        yolo_action = QAction("YOLO segmentation…", self)
+        yolo_action.setStatusTip(
+            "Write an Ultralytics YOLO segmentation dataset "
+            "(images/, labels/, data.yaml)")
+        yolo_action.triggered.connect(self._export_yolo_dataset)
+        export_menu.addAction(yolo_action)
+
+        # ---------------------------------------------------------
+        # Menu bar: View — theme toggle
+        # ---------------------------------------------------------
+        view_menu = menu_bar.addMenu("View")
+        self.dark_mode_action = QAction("Dark mode", self)
+        self.dark_mode_action.setCheckable(True)
+        self.dark_mode_action.setChecked(self._theme_mode == "dark")
+        self.dark_mode_action.setShortcut("Ctrl+D")
+        self.dark_mode_action.setStatusTip("Switch between the light and dark colour theme")
+        self.dark_mode_action.toggled.connect(self._on_dark_mode_toggled)
+        view_menu.addAction(self.dark_mode_action)
+        self.cluster_strip_action = QAction("Cluster filmstrip", self)
+        self.cluster_strip_action.setCheckable(True)
+        self.cluster_strip_action.setStatusTip(
+            "Show the colour-cluster filmstrip and its colour space / K controls used by propagation")
+        self.cluster_strip_action.toggled.connect(self._on_cluster_strip_toggled)
+        view_menu.addAction(self.cluster_strip_action)
+        if self._read_sage_settings().get("show_cluster_filmstrip", False):
+            self.cluster_strip_action.setChecked(True)      # as left last session
+
+        # Help is built last so it stays the rightmost menu.
         help_menu = menu_bar.addMenu("Help")
         about_action = QAction("About SAGE…", self)
         about_action.setStatusTip("Version and attribution")
@@ -285,6 +392,11 @@ class MainWindow(QMainWindow):
         help_menu.addAction(about_action)
 
         self.showMaximized()
+
+        # Apply the saved theme now that the window, sidebar, and filmstrip all
+        # exist. Startup default in main.py is light; this repaints to the saved
+        # choice (a no-op when that choice is light).
+        self._apply_theme_mode(self._theme_mode)
 
         # Load saved folder path and populate
         saved_folder = self.settings_manager.get_folder_path()
@@ -330,6 +442,44 @@ class MainWindow(QMainWindow):
         current.update(data)
         with open(self._sage_settings_path, "w", encoding="utf-8") as f:
             json.dump(current, f, indent=2)
+
+    def _apply_theme_mode(self, mode: str):
+        """Repaint the whole app in `mode` ('light' or 'dark'). Applies the
+        stylesheet at the QApplication level so every widget cascades, then
+        nudges the components that paint themselves in code (sidebar icons and
+        label swatches, filmstrip dot) to re-read the palette."""
+        from SAGE.ui.theme import apply_theme
+        mode = "dark" if str(mode).lower() == "dark" else "light"
+        self._theme_mode = mode
+        app = QApplication.instance()
+        if app is not None:
+            apply_theme(app, mode)
+        else:
+            apply_theme(self, mode)
+        if hasattr(self.sidebar, "_refresh_themed_painting"):
+            self.sidebar._refresh_themed_painting()
+        if hasattr(self.filmstrip, "refresh_theme"):
+            self.filmstrip.refresh_theme()
+
+    def _on_dark_mode_toggled(self, checked: bool):
+        self._apply_theme_mode("dark" if checked else "light")
+        self._write_sage_settings({"theme_mode": self._theme_mode})
+
+    def _on_cluster_strip_toggled(self, checked: bool):
+        """Show or hide the cluster filmstrip. Thumbnails are clustered only
+        while it is shown; hiding it returns the canvas to the mask view."""
+        self.cluster_strip.setVisible(checked)
+        if checked and self._cluster_strip_pending is not None:
+            folder, names = self._cluster_strip_pending
+            self._cluster_strip_pending = None
+            self.cluster_strip.populate(folder, names)
+            if self.current_image_path:
+                self.cluster_strip.select_name(os.path.basename(self.current_image_path))
+        if not checked and self._canvas_view == "clusters":
+            self._canvas_view = "annotations"
+            self._cluster_pixmap = None
+            self._update_canvas()
+        self._write_sage_settings({"show_cluster_filmstrip": bool(checked)})
 
     def _autoload_labels(self):
         """On startup, load the last used labels file if it still exists."""
@@ -426,6 +576,87 @@ class MainWindow(QMainWindow):
         layout.addWidget(btn)
 
         dlg.exec_()
+
+    def _export_yolo_dataset(self):
+        """Write the current annotations as a YOLO segmentation dataset."""
+        from SAGE.utils.export_yolo import export_yolo, collect_frames
+        from PyQt5.QtWidgets import QFileDialog
+
+        folder = self.folder_edit.text().strip()
+        if not folder:
+            QMessageBox.information(self, "Export YOLO", "Open an image folder first.")
+            return
+
+        # Anything still open is only in the controller, not in mask_store.
+        if self.current_image_path and self.controller is not None:
+            self._flush_current_to_buffer()
+            self.mask_store[self.current_image_path] = copy.deepcopy(
+                self.controller.masks)
+
+        # The buffer is the authority: mask_store only holds frames opened in
+        # this session, so exporting from it alone would ship a fraction of
+        # the dataset.
+        if self._coco_buffer is None:
+            self._coco_buffer = CocoBuffer(folder)
+            self._coco_buffer.load()
+
+        pairs = self.sidebar.get_label_classes_with_ids()
+        id_to_name = {int(cid): name for name, cid in pairs}
+        id_to_name.update({int(cid): name
+                           for name, cid in self._coco_buffer.categories()})
+
+        frames = collect_frames(folder, self.mask_store, self._coco_buffer,
+                                load_image_rgb, id_to_name=id_to_name)
+        if not frames:
+            QMessageBox.information(self, "Export YOLO",
+                "Nothing to export -- no annotated frames found.")
+            return
+        annotated = sum(1 for v in frames.values() if v)
+        if not pairs:
+            QMessageBox.information(self, "Export YOLO", "No label classes defined.")
+            return
+
+        out_dir = QFileDialog.getExistingDirectory(
+            self, "Choose an empty folder for the YOLO dataset", folder)
+        if not out_dir:
+            return
+
+        # Empty frames are a real choice, not a detail: an empty .txt teaches
+        # the model "nothing here", while omitting the frame drops it from
+        # training. The two give different models.
+        ans = QMessageBox.question(
+            self, "Frames with no annotations",
+            "Include frames that have no annotations?\n\n"
+            "Yes  - write an empty label file (kept as negative samples)\n"
+            "No   - leave those frames out of the dataset",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+
+        lines = []
+        try:
+            res = export_yolo(
+                out_dir=out_dir,
+                source_folder=folder,
+                frames=frames,
+                label_pairs=pairs,
+                image_loader=load_image_rgb,
+                write_empty=(ans == QMessageBox.Yes),
+                progress=lines.append,
+            )
+        except Exception as e:
+            QMessageBox.critical(self, "Export YOLO", f"Export failed:\n\n{e}")
+            return
+
+        mapping = "\n".join(f"  {i}: {n}" for i, n in enumerate(res["classes"]))
+        warn = ("\n\nDropped masks with labels not in the class list: "
+                + ", ".join(res["unknown_labels"])) if res["unknown_labels"] else ""
+        QMessageBox.information(
+            self, "Export YOLO",
+            f"Found {len(frames)} frame(s), {annotated} with annotations.\n\n"
+            f"Wrote {res['images_written']} frame(s) and {res['polygons']} "
+            f"polygon(s) to:\n{res['out_dir']}\n\n"
+            f"Empty label files: {res['empty_labels']}\n"
+            f"Skipped: {res['skipped']}\n\n"
+            f"Class indices (from label ID order):\n{mapping}" + warn)
 
     def _export_labels(self):
         pairs = self.sidebar.get_label_classes_with_ids()
@@ -1038,6 +1269,10 @@ class MainWindow(QMainWindow):
 
         self.filmstrip.populate(folder, image_files,
                                 annotated=self._annotated_image_names())
+        if self.cluster_strip.isVisible():
+            self.cluster_strip.populate(folder, image_files)
+        else:
+            self._cluster_strip_pending = (folder, list(image_files))
 
         if image_files:
             self._load_new_image(image_files[0])
@@ -1071,6 +1306,25 @@ class MainWindow(QMainWindow):
             return
         self.controller.add_point(x, y, is_fg=True)
         self._update_canvas()
+
+    def _on_canvas_double_click(self, x, y):
+        """Left double-click: segment from a single positive point.
+
+        The preceding press has already added a point through the normal
+        path, so the work here is to make sure that point is the ONLY one --
+        a double-click means "just this spot", and leaving earlier points in
+        place would silently combine them into one mask.
+        """
+        if self.controller is None:
+            return
+        if self.sidebar.get_active_label() is None:
+            QMessageBox.warning(self, "No Label Defined",
+                "Please define at least one label class before annotating.")
+            return
+        self.controller.clear_points()
+        self.controller.add_point(x, y, is_fg=True)
+        self._update_canvas()
+        self._run_segmentation()
 
     def _on_right_click_handler(self, x_or_mask_id, y=None):
         """
@@ -1172,6 +1426,143 @@ class MainWindow(QMainWindow):
             return
         self.sidebar.refresh_masks()
         self._update_canvas()
+
+    def _mask_unlabeled_all(self):
+        """Fill the unlabeled remainder with 'Other' on every annotated frame.
+
+        Frames with no annotations are skipped: filling one would make it
+        entirely "Other", which is a legitimate negative sample but almost
+        never what a bulk operation is meant to produce, and it is tedious to
+        undo across many files.
+        """
+        from PyQt5.QtWidgets import QApplication
+        from SAGE.utils.coco_buffer import ann_to_mask
+
+        folder = self.folder_edit.text().strip()
+        if not folder:
+            QMessageBox.information(self, "Mask Unlabeled (All Images)",
+                                    "Open an image folder first.")
+            return
+        if self._coco_buffer is None:
+            QMessageBox.information(self, "Mask Unlabeled (All Images)",
+                                    "No annotations loaded.")
+            return
+
+        # The open frame's edits are only in the controller until it is
+        # flushed, so do that first or they are missed.
+        if self.current_image_path and self.controller is not None:
+            self._flush_current_to_buffer()
+
+        other_color = self.sidebar.get_color_for_label("Other")
+        name_to_id = {n: i for n, i in self.sidebar.get_label_classes_with_ids()}
+        id_to_name = {int(i): n for n, i in name_to_id.items()}
+        self._coco_buffer.set_categories(
+            self.sidebar.get_label_classes_with_ids())
+
+        # Flush this session's masks into the buffer before surveying.
+        # The survey below reads only the buffer, so any frame whose masks
+        # still live in mask_store is invisible to it -- which is why this
+        # offered 13 frames when 138 were annotated. save_all_coco already
+        # does this before saving; the batch has to as well.
+        for path, masks in list(self.mask_store.items()):
+            fname = os.path.basename(path)
+            try:
+                img = load_image_rgb(path)
+                h, w = img.shape[:2]
+            except Exception:
+                continue
+            self._coco_buffer.flush_image(fname, masks, h, w, name_to_id)
+
+        # Survey first so the confirmation can state the real count.
+        todo = []
+        for img in self._coco_buffer.doc.get("images", []):
+            fname, h, w = img.get("file_name"), img.get("height"), img.get("width")
+            if not fname or not h or not w:
+                continue
+            anns = self._coco_buffer.annotations_for(fname)
+            real = [a for a in anns
+                    if (a.get("label")
+                        or id_to_name.get(int(a.get("category_id", -1)))) != "Other"]
+            if real:
+                todo.append((fname, h, w))
+
+        if not todo:
+            QMessageBox.information(self, "Mask Unlabeled (All Images)",
+                "No annotated frames found. Frames with no annotations are "
+                "skipped, since filling one would make it entirely 'Other'.")
+            return
+
+        # Staged frames are deliberately excluded: they are uncommitted, and
+        # writing an Other fill for them into the buffer would commit them
+        # behind the user's back. Say so rather than silently skipping.
+        staged_note = ""
+        if self._staged_masks:
+            staged_note = (f"\n\n{len(self._staged_masks)} staged frame(s) are "
+                           f"excluded -- accept them first to include them.")
+
+        if QMessageBox.question(
+                self, "Mask Unlabeled (All Images)",
+                f"Fill the unlabeled remainder with 'Other' on "
+                f"{len(todo)} annotated frame(s)?\n\n"
+                "Any existing 'Other' region is regenerated. Changes are "
+                "unsaved until you save." + staged_note,
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No) != QMessageBox.Yes:
+            return
+
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        changed = skipped = failed = 0
+        try:
+            for i, (fname, h, w) in enumerate(todo, 1):
+                self.statusBar().showMessage(
+                    f"Mask Unlabeled: {i} of {len(todo)} — {fname}")
+                QApplication.processEvents()
+                try:
+                    entries, union = [], np.zeros((h, w), dtype=bool)
+                    for ann in self._coco_buffer.annotations_for(fname):
+                        label = ann.get("label") or id_to_name.get(
+                            int(ann.get("category_id", -1)), "Region")
+                        # Drop any prior "Other" -- it is regenerated below,
+                        # and keeping it would make the complement empty.
+                        if label == "Other":
+                            continue
+                        m = ann_to_mask(ann, h, w)
+                        if not m.any():
+                            continue
+                        entries.append({"label": label, "mask": m,
+                                        "color": self.sidebar.get_color_for_label(label)})
+                        union |= m
+
+                    complement = ~union
+                    if not complement.any():
+                        skipped += 1          # already labeled edge to edge
+                        continue
+                    entries.append({"label": "Other", "mask": complement,
+                                    "color": other_color})
+                    self._coco_buffer.flush_image(fname, entries, h, w, name_to_id)
+                    changed += 1
+                except Exception as e:
+                    print(f"[SAGE] Mask Unlabeled failed on {fname}: {e}")
+                    failed += 1
+        finally:
+            QApplication.restoreOverrideCursor()
+            self.statusBar().clearMessage()
+
+        # The open frame was rewritten in the buffer; reload so the canvas
+        # matches what is stored rather than showing pre-fill masks.
+        if self.current_image_path:
+            cur = os.path.basename(self.current_image_path)
+            if any(f == cur for f, _h, _w in todo):
+                self.mask_store.pop(self.current_image_path, None)
+                self._load_new_image(cur)
+
+        self.filmstrip.set_annotated_set(self._annotated_image_names())
+        QMessageBox.information(
+            self, "Mask Unlabeled (All Images)",
+            f"Filled {changed} frame(s).\n"
+            f"Already fully labeled: {skipped}\n"
+            f"Failed: {failed}\n\n"
+            "Save to write these to instances_default.json.")
 
     def _on_canvas_mask_clicked(self, mask_id: int):
         """Select tool: a mask was clicked on the canvas — highlight its list
@@ -1354,9 +1745,229 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------
     # Rendering
     # ---------------------------------------------------------
+    # ---------------------------------------------------------
+    # Cluster-driven propagation (staged; nothing auto-committed)
+    # ---------------------------------------------------------
+    # ---------------------------------------------------------
+    # Canvas view mode: annotations vs colour clusters
+    # ---------------------------------------------------------
+    def _annotated_indices(self):
+        """Filmstrip rows carrying the annotated dot, in strip order."""
+        from SAGE.ui.filmstrip import ROLE_ANNOTATED
+        return [i for i in range(self.filmstrip.count())
+                if self.filmstrip.item(i).data(ROLE_ANNOTATED)]
+
+    def _goto_annotated(self, which):
+        """Scroll to and open an annotated frame.
+
+        which: "first", "last", "next" or "prev" (relative to the open frame).
+        Scrolls even when the target is already current, since the point of
+        the action is often to bring it back into view after scrolling away.
+        """
+        from SAGE.ui.filmstrip import ROLE_NAME
+        idxs = self._annotated_indices()
+        if not idxs:
+            self.statusBar().showMessage("No annotated frames yet.", 4000)
+            return
+
+        cur_name = os.path.basename(self.current_image_path or "")
+        cur = next((i for i in range(self.filmstrip.count())
+                    if self.filmstrip.item(i).data(ROLE_NAME) == cur_name), -1)
+
+        if which == "first":
+            target = idxs[0]
+        elif which == "last":
+            target = idxs[-1]
+        elif which == "next":
+            later = [i for i in idxs if i > cur]
+            if not later:
+                self.statusBar().showMessage(
+                    "No annotated frame after this one.", 4000)
+                return
+            target = later[0]
+        else:
+            earlier = [i for i in idxs if i < cur]
+            if not earlier:
+                self.statusBar().showMessage(
+                    "No annotated frame before this one.", 4000)
+                return
+            target = earlier[-1]
+
+        item = self.filmstrip.item(target)
+        name = item.data(ROLE_NAME)
+        # Centre it rather than just nudging it into view -- a frame flush
+        # against the edge is easy to miss.
+        self.filmstrip.scrollToItem(item, self.filmstrip.PositionAtCenter)
+        self.filmstrip.setCurrentRow(target)
+        self.cluster_strip.select_name(name)
+        if name != cur_name:
+            self._load_new_image(name)
+        pos_in = idxs.index(target) + 1
+        self.statusBar().showMessage(
+            f"Annotated frame {pos_in} of {len(idxs)}: {name}", 5000)
+
+    def _on_filmstrip_context_menu(self, pos):
+        """Right-click a thumbnail: delete every mask on that frame."""
+        from PyQt5.QtWidgets import QMenu
+        from SAGE.ui.filmstrip import ROLE_NAME, ROLE_ANNOTATED
+
+        item = self.filmstrip.itemAt(pos)
+        if item is None:
+            return
+
+        # Act on the whole selection when the clicked item is part of it, so
+        # a multi-frame cleanup is one action rather than one per frame.
+        selected = [i for i in self.filmstrip.selectedItems()]
+        targets = selected if item in selected and len(selected) > 1 else [item]
+        names = [i.data(ROLE_NAME) for i in targets if i.data(ROLE_NAME)]
+        if not names:
+            return
+        annotated = [i.data(ROLE_NAME) for i in targets if i.data(ROLE_ANNOTATED)]
+
+        menu = QMenu(self)
+        n_ann = len(self._annotated_indices())
+        go_first = menu.addAction("Go to first annotated frame")
+        go_prev = menu.addAction("Go to previous annotated frame")
+        go_next = menu.addAction("Go to next annotated frame")
+        go_last = menu.addAction("Go to last annotated frame")
+        for a in (go_first, go_prev, go_next, go_last):
+            a.setEnabled(n_ann > 0)
+        menu.addSeparator()
+        label = ("Delete all masks" if len(names) == 1
+                 else f"Delete all masks on {len(names)} frames")
+        act = menu.addAction(label)
+        # Nothing to delete is a disabled item rather than a hidden one, so
+        # the menu does not appear to be broken on an unannotated frame.
+        act.setEnabled(bool(annotated))
+        if not annotated:
+            act.setText(label + "  (none)")
+        chosen = menu.exec_(self.filmstrip.viewport().mapToGlobal(pos))
+        for a, which in ((go_first, "first"), (go_prev, "prev"),
+                         (go_next, "next"), (go_last, "last")):
+            if chosen is a:
+                self._goto_annotated(which)
+                return
+        if chosen is not act or not annotated:
+            return
+
+        detail = (annotated[0] if len(annotated) == 1
+                  else f"{len(annotated)} frames")
+        if QMessageBox.question(
+                self, "Delete all masks",
+                f"Delete every mask on {detail}?\n\n"
+                "This clears the annotations for those frames. It is not "
+                "written to instances_default.json until you save.",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No) != QMessageBox.Yes:
+            return
+
+        self._delete_all_masks_for(annotated)
+
+    def _delete_all_masks_for(self, names):
+        """Clear masks for the given filenames across every place they live:
+        the open controller, the session store, and the COCO buffer."""
+        folder = self.folder_edit.text().strip()
+        current = os.path.basename(self.current_image_path or "")
+        cleared = 0
+
+        for name in names:
+            path = os.path.join(folder, name)
+
+            # 1. the open image, if it is one of them
+            if name == current and self.controller is not None:
+                self.controller.masks = []
+                self.controller.clear_points()
+                self.selected_mask_id = -1
+                self._mask_items_sig = None
+                self.controller.dirty = True
+
+            # 2. this session's store
+            self.mask_store.pop(path, None)
+
+            # 3. the disk buffer -- flushing an empty list is what actually
+            #    removes the annotations; popping mask_store alone would let
+            #    them reappear on revisit.
+            if self._coco_buffer is not None:
+                try:
+                    img = load_image_rgb(path)
+                    h, w = img.shape[:2]
+                    name_to_id = {n: i for n, i
+                                  in self.sidebar.get_label_classes_with_ids()}
+                    self._coco_buffer.flush_image(name, [], h, w, name_to_id)
+                except Exception as e:
+                    print(f"[SAGE] could not clear {name} in buffer: {e}")
+
+            self.filmstrip.set_annotated(name, False)
+            cleared += 1
+
+        if current in names and self.controller is not None:
+            self._loaded_signature = self._masks_signature()
+            self.sidebar.refresh_masks()
+            self._update_canvas()
+
+        self.statusBar().showMessage(
+            f"Cleared masks on {cleared} frame(s). Save to write to disk.", 5000)
+
+    def _on_annotation_strip_clicked(self, filename):
+        """Clicking the top strip returns the canvas to mask view."""
+        self._canvas_view = "annotations"
+        self._cluster_pixmap = None
+        if self.current_image_path and os.path.basename(self.current_image_path) == filename:
+            self._update_canvas()
+        else:
+            self._load_new_image(filename)
+
+    def _on_cluster_strip_clicked(self, filename):
+        """Clicking the cluster strip shows that frame's cluster map."""
+        self._canvas_view = "clusters"
+        self._cluster_pixmap = None
+        if self.current_image_path and os.path.basename(self.current_image_path) == filename:
+            self._update_canvas()
+        else:
+            self._load_new_image(filename)
+
+    def _on_cluster_params_changed(self):
+        """Colour space / K / warm-start changed: drop the cached map so the
+        canvas follows the strip instead of showing a stale clustering."""
+        self._cluster_pixmap = None
+        if self._canvas_view == "clusters":
+            self._update_canvas()
+
+    def _cluster_pixmap_for_current(self):
+        """Cluster map for the open image at canvas resolution.
+
+        Clustered at the strip's sample width for consistency with the strip,
+        then upscaled without smoothing so cluster boundaries stay crisp
+        rather than being blended into colours no cluster actually has."""
+        if getattr(self, "_cluster_pixmap", None) is not None:
+            return self._cluster_pixmap
+        if not self.current_image_path:
+            return None
+        from SAGE.ui.cluster_filmstrip import cluster_image, render_cluster_map
+        strip = self.cluster_strip.strip
+        res = cluster_image(self.current_image_path, strip.space, strip.k)
+        if res is None:
+            return None
+        labels, centers, _shares = res
+        h, w = self.image_np.shape[:2]
+        pix = render_cluster_map(labels, centers, strip.space, w, h,
+                                 smooth=False)
+        self._cluster_pixmap = pix
+        return pix
+
     def _update_canvas(self):
         if self.controller is None or self.renderer is None:
             return
+
+        if self._canvas_view == "clusters":
+            pix = self._cluster_pixmap_for_current()
+            if pix is not None:
+                self.canvas.set_pixmap(pix)
+                # Seed points still belong to the frame, so keep them visible
+                # for comparing prompt placement against the cluster map.
+                self.canvas.update_seed_points(self.controller.fg_points,
+                                               self.controller.bg_points)
+                return
 
         base_pixmap = self.renderer.base_pixmap()
         masks = self.controller.get_visible_masks()
@@ -1459,6 +2070,22 @@ class MainWindow(QMainWindow):
 
     def keyPressEvent(self, event):
         key = event.key()
+
+        # Home/End with Alt - jump to the first/last annotated frame;
+        # bracket keys step between them. Useful when one annotated frame is
+        # buried in the middle of several hundred thumbnails.
+        if key == Qt.Key_Home and event.modifiers() & Qt.AltModifier:
+            self._goto_annotated("first")
+            return
+        if key == Qt.Key_End and event.modifiers() & Qt.AltModifier:
+            self._goto_annotated("last")
+            return
+        if key == Qt.Key_BracketRight:
+            self._goto_annotated("next")
+            return
+        if key == Qt.Key_BracketLeft:
+            self._goto_annotated("prev")
+            return
 
         # Esc - stop an in-progress flash
         if key == Qt.Key_Escape and self._flash_timer.isActive():
@@ -1731,6 +2358,8 @@ class MainWindow(QMainWindow):
 
     def _flush_current_to_buffer(self):
         """Write the open image's masks to the disk buffer as polygons+RLE+bbox."""
+        if getattr(self, "_suppress_flush", False):
+            return
         if self._coco_buffer is None or self.current_image_path is None:
             return
         # Only flush images whose mask CONTENT actually changed since load/save.
@@ -1804,6 +2433,13 @@ class MainWindow(QMainWindow):
         # Flush outgoing image's masks to the disk buffer (frees RAM), then
         # drop them from mask_store so only the open image stays rasterized.
         if self.current_image_path and self.controller is not None:
+            # Edits made while viewing a staged frame update the staged copy,
+            # so reviewing one and adjusting it does not lose the change --
+            # and still does not commit it.
+            prev_name = os.path.basename(self.current_image_path)
+            if prev_name in self._staged_masks:
+                self._staged_masks[prev_name] = copy.deepcopy(
+                    self.controller.masks)
             self._flush_current_to_buffer()
             self.mask_store.pop(self.current_image_path, None)
 
@@ -1812,8 +2448,10 @@ class MainWindow(QMainWindow):
 
         # Keep filmstrip selection in sync (e.g. when loaded programmatically)
         self.filmstrip.select_name(filename)
+        self.cluster_strip.select_name(filename)
 
         # Load new image
+        self._cluster_pixmap = None   # cached cluster map belongs to the old frame
         self.image_np = load_image_rgb(full_path)
 
         # Reset controller + renderer
@@ -1825,11 +2463,28 @@ class MainWindow(QMainWindow):
         self.controller.set_opacity(int(self._opacity_percent / 100 * 255))
         self.renderer = Renderer(self.image_np)
 
-        # Restore masks: prefer in-session store, else rasterize from buffer.
-        if full_path in self.mask_store:
+        # Restore masks. Staged propagation results come first: they are the
+        # newest thing known about the frame, and they are deliberately kept
+        # out of mask_store and the buffer until accepted -- so without this
+        # the frame would come back empty and look like the run had failed.
+        _src = "none"
+        if filename in self._staged_masks:
+            self.controller.masks = copy.deepcopy(self._staged_masks[filename])
+            _src = "staged (RAM only, lost on exit)"
+        elif full_path in self.mask_store:
             self.controller.masks = copy.deepcopy(self.mask_store[full_path])
+            _src = "mask_store (session)"
         elif self._coco_buffer is not None:
             self.controller.masks = self._masks_from_buffer(filename)
+            _src = "coco buffer"
+        # Which of the three stores actually served this frame. The three
+        # are indistinguishable on screen, so when the buffer count and what
+        # is visible disagree, this is the only way to tell them apart.
+        print(f"[load] {filename}: masks from {_src} "
+              f"({len(self.controller.masks)} mask(s)); "
+              f"buffer has {len(self._coco_buffer.doc.get('images', [])) if self._coco_buffer else 0} "
+              f"image(s), staged={len(self._staged_masks)}, "
+              f"mask_store={len(self.mask_store)}", flush=True)
         # Restored state is not an edit; snapshot it as the clean baseline.
         self.controller.dirty = False
         self._loaded_signature = self._masks_signature()

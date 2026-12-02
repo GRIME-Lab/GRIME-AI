@@ -70,6 +70,7 @@ PLUGIN = {
     "class":       "ImageSidecarGeneratorTab",
     "description": "Write a sidecar CSV mapping image filenames to canonical USGS UTC timestamps",
     "surface":     "tools",
+    "plugin_lib":  "1.0",
     "api_version": 2,
 }
 
@@ -84,31 +85,19 @@ CROP_BOTTOM = 0.12
 
 OCR_TESSERACT = "Tesseract"
 OCR_EASYOCR = "EasyOCR"
-# Models live beside the plugins folder, under the application's user root, so
-# this works for any build without naming the application here. Sets left by
-# other tools are used where they are, rather than downloading a second copy.
-EASYOCR_MODEL_DIR = str(USER_ROOT / "EasyOCR")
+# EasyOCR: one reader shared with the other plugins, and its model folders, from
+# plugin_lib.ocr (model search folders, EASYOCR_MODEL_PATH, EASYOCR_ALLOW_DOWNLOAD).
+from plugin_lib.ocr import (EASYOCR_MODEL_DIR, EASYOCR_ENV_DIR, EASYOCR_ALLOW_DOWNLOAD, EASYOCR_SEARCH_DIRS,
+                            easyocr_model_dir, approve_model_download, get_reader as _get_easyocr_reader)
 # Deployments that pre-install the models (conda, Docker, an air-gapped machine)
 # set these: EASYOCR_MODEL_PATH names the folder holding craft_mlt_25k.pth and
 # english_g2.pth, and EASYOCR_ALLOW_DOWNLOAD=0 forbids fetching them at runtime.
-EASYOCR_ENV_DIR = os.environ.get("EASYOCR_MODEL_PATH", "")
-EASYOCR_ALLOW_DOWNLOAD = os.environ.get("EASYOCR_ALLOW_DOWNLOAD", "1").strip().lower() \
-    not in ("0", "false", "no", "off")
-EASYOCR_SEARCH_DIRS = [
-    EASYOCR_ENV_DIR,
-    EASYOCR_MODEL_DIR,
-    str(Path.home() / "Documents" / "GRIME-AI" / "EasyOCR"),
-    str(Path.home() / "Documents" / "OpsiLumAI" / "EasyOCR"),
-    str(Path.home() / ".EasyOCR" / "model"),
-]
 SETTINGS_FILE = str(USER_ROOT / "Settings" / "image_timestamp_sidecar.json")
 
 RE_CANONICAL_TS = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})Z$")
 RE_WATERMARK_TS = re.compile(r"(\d{4})[\/\-](\d{2})[\/\-](\d{2})\s+(\d{2})[:\.](\d{2})[:\.](\d{2})")
 # Legacy USGS local-time filename: 2019-06-01_12-00-00-0000-05-00
 RE_OLD_USGS_TS = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})-\d+-(\d{2})-(\d{2})$")
-
-_easyocr_reader = None
 
 
 def _load_settings() -> dict:
@@ -147,51 +136,7 @@ def _local_to_utc(local_dt, iana_tz):
     return local_dt.replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
 
 
-def easyocr_model_dir():
-    """The first folder holding EasyOCR model files, or None if there is none."""
-    for folder in EASYOCR_SEARCH_DIRS:
-        try:
-            if os.path.isdir(folder) and any(f.endswith(".pth") for f in os.listdir(folder)):
-                return folder
-        except Exception:
-            continue
-    return None
-
-
 # Set by the GUI when the user agrees to fetch the models for this run.
-_download_approved = False
-
-
-def approve_model_download(approved=True):
-    global _download_approved
-    _download_approved = bool(approved)
-
-
-def _get_easyocr_reader(allow_download=None):
-    """
-    The shared EasyOCR reader, using whichever model folder already has the
-    models. With none found, the models are fetched once into the application's
-    own folder (about 100 MB, needs a network connection).
-    """
-    global _easyocr_reader
-    if _easyocr_reader is None:
-        import easyocr
-        if allow_download is None:
-            allow_download = EASYOCR_ALLOW_DOWNLOAD and _download_approved
-        folder = easyocr_model_dir()
-        download = folder is None and allow_download
-        if folder is None:
-            if not allow_download:
-                raise FileNotFoundError(
-                    "EasyOCR models were not found and were not downloaded. "
-                    "Put craft_mlt_25k.pth and english_g2.pth in "
-                    + (EASYOCR_ENV_DIR or EASYOCR_MODEL_DIR)
-                    + ", or set EASYOCR_MODEL_PATH to the folder holding them.")
-            folder = EASYOCR_MODEL_DIR
-            os.makedirs(folder, exist_ok=True)
-        _easyocr_reader=easyocr.Reader(["en"],gpu=False,verbose=False,
-            model_storage_directory=folder,download_enabled=download)
-    return _easyocr_reader
 
 
 # Set by _ocr_watermark when it fails, so the status log can say why.

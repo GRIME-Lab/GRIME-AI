@@ -52,6 +52,9 @@ from appcore.app_identity import PLUGINS_DIR
 from appcore.dialogs.api_keys.api_key_manager import APIKeyManager
 from appcore.dialogs.api_keys.api_key_verifier import verify_usgs_key
 
+from plugin_lib.qt_helpers import import_map_widget as _import_map_widget
+from plugin_lib.usgs import dataretrieval_config as _dataretrieval_config, flatten_qualifier as _flatten_qualifier
+
 try:
     import dataretrieval
     from dataretrieval import waterdata as wd
@@ -66,6 +69,7 @@ PLUGIN = {
     "class":       "NWISDownloaderTab",
     "description": "Pick USGS gages on a map and download their data (raw and reformatted)",
     "surface":     "tools",
+    "plugin_lib":  "1.0",
     "api_version": 2,
 }
 
@@ -152,27 +156,11 @@ def _save_settings(settings: dict):
 # ======================================================================================================================
 # Host map widget
 # ======================================================================================================================
-def _import_map_widget():
-    """Locate openstreetmap_viewer.py inside the host package and return its OpenStreetMapWidget class."""
-    import appcore
-    root = Path(appcore.__file__).resolve().parent
-    for path in root.rglob("openstreetmap_viewer.py"):
-        parts = path.relative_to(root).with_suffix("").parts
-        module = importlib.import_module("appcore." + ".".join(parts))
-        return module.OpenStreetMapWidget
-    raise ImportError("openstreetmap_viewer.py was not found in the application package.")
 
 
 # ======================================================================================================================
 # Helpers
 # ======================================================================================================================
-def _dataretrieval_config():
-    """Context manager applying the stored USGS API key (if any) to dataretrieval calls on this thread."""
-    kwargs = {"progress": False}
-    key = APIKeyManager().get_usgs_key()
-    if key:
-        kwargs["api_key"] = key
-    return dataretrieval.configure(dataretrieval.Configuration(**kwargs))
 
 
 def normalize_site_id(text: str) -> str:
@@ -208,21 +196,6 @@ def _code(value, width):
     if re.fullmatch(r"\d+\.0+", text):
         text = text.split(".")[0]
     return text.zfill(width) if text.isdigit() else text
-
-
-def _flatten_qualifier(value):
-    """"['ESTIMATED', 'ICE']" or a list -> 'ESTIMATED; ICE'."""
-    if value is None or (isinstance(value, float) and pd.isna(value)):
-        return ""
-    if isinstance(value, (list, tuple)):
-        items = value
-    else:
-        text = str(value).strip()
-        if text.lower() in ("", "nan", "none", "[]"):
-            return ""
-        items = re.findall(r"'([^']*)'|\"([^\"]*)\"", text)
-        items = [a or b for a, b in items] or [text.strip("[]")]
-    return "; ".join(str(i).strip() for i in items if str(i).strip())
 
 
 def _col(df, name):

@@ -13,7 +13,7 @@
 # NAIP aerial imagery and 3DEP elevation data for a reach, from The National
 # Map. No account and no API key: TNMAccess is open.
 #
-# The reach is given as an NWIS gage number with a buffer, or as a bounding
+# The reach is given as a USGS gage number with a buffer, or as a bounding
 # box. Using the gage number means the same number that pulls stage for a site
 # also pulls the imagery over it.
 #
@@ -101,6 +101,7 @@ PLUGIN = {
     "description": "NAIP imagery and 3DEP elevation data for a reach, from The National Map",
     "surface":     "tools",
     "size":        [1300, 850],
+    "plugin_lib":  "1.0",
     "api_version": 2,
 }
 
@@ -222,7 +223,7 @@ class AerialElevationDownloaderTab(QWidget):
         area = QGroupBox("Area of interest")
         grid = QGridLayout(area)
         self._edit_gage = QLineEdit()
-        self._edit_gage.setPlaceholderText("NWIS gage number, e.g. 06768000")
+        self._edit_gage.setPlaceholderText("USGS gage number, e.g. 06768000")
         self._spin_buffer = QDoubleSpinBox()
         self._spin_buffer.setRange(0.1, 50.0)
         self._spin_buffer.setValue(2.0)
@@ -373,7 +374,7 @@ class AerialElevationDownloaderTab(QWidget):
     def _locate_gage(self):
         gage = self._edit_gage.text().strip()
         if not gage:
-            QMessageBox.warning(self, "Gage", "Enter an NWIS gage number.")
+            QMessageBox.warning(self, "Gage", "Enter a USGS gage number.")
             return
         try:
             longitude, latitude, name = tnm.gage_location(gage)

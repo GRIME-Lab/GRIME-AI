@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>GaugeMeasurementsTab</class>
+ <widget class="QWidget" name="GaugeMeasurementsTab">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>1000</width><height>760</height></rect>
+  </property>
+  <property name="windowTitle"><string>Extract Gauge Measurements</string></property>
+  <layout class="QVBoxLayout" name="verticalLayoutTab">
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayoutFolderPath">
+     <item>
+      <widget class="QLineEdit" name="lineEdit_gauge_images_folder">
+       <property name="placeholderText"><string>Predictions folder (original, _mask.png, _overlay.png)…</string></property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="pushButton_browse_gauge_images_folder">
+       <property name="text"><string>Browse</string></property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="pushButton_toggle_overlay">
+       <property name="text"><string>Show Overlay</string></property>
+       <property name="checkable"><bool>true</bool></property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="pushButton_toggle_ocr">
+       <property name="text"><string>Show OCR</string></property>
+       <property name="checkable"><bool>true</bool></property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayoutMain">
+     <item>
+      <widget class="QGraphicsView" name="graphicsView_display">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>1</horstretch><verstretch>1</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="minimumSize"><size><width>400</width><height>400</height></size></property>
+       <property name="styleSheet"><string>QGraphicsView { background:#111; }</string></property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QGroupBox" name="groupBox_reading">
+       <property name="minimumSize"><size><width>240</width><height>0</height></size></property>
+       <property name="maximumSize"><size><width>260</width><height>16777215</height></size></property>
+       <property name="title"><string>Reading</string></property>
+       <layout class="QVBoxLayout" name="verticalLayoutReading">
+        <item><widget class="QLabel" name="label_d"><property name="text"><string>d (units below zero)</string></property></widget></item>
+        <item><widget class="QLineEdit" name="lineEdit_d"><property name="readOnly"><bool>true</bool></property><property name="placeholderText"><string>—</string></property></widget></item>
+        <item><widget class="QLabel" name="label_last_number"><property name="text"><string>Last number</string></property></widget></item>
+        <item><widget class="QLineEdit" name="lineEdit_last_number"><property name="readOnly"><bool>true</bool></property><property name="placeholderText"><string>—</string></property></widget></item>
+        <item><widget class="QLabel" name="label_state"><property name="text"><string>State</string></property></widget></item>
+        <item><widget class="QLineEdit" name="lineEdit_state"><property name="readOnly"><bool>true</bool></property><property name="placeholderText"><string>—</string></property></widget></item>
+        <item>
+         <spacer name="verticalSpacer_reading">
+          <property name="orientation"><enum>Qt::Vertical</enum></property>
+          <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+         </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pushButton_export_measurements">
+          <property name="text"><string>Export All Readings…</string></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_note">
+          <property name="wordWrap"><bool>true</bool></property>
+          <property name="styleSheet"><string>QLabel { color:#666; }</string></property>
+          <property name="text"><string>d = distance from the 0 mark down to the staff bottom, in gauge units. Scale is read from the gauge's above-zero numbers via OCR.</string></property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QListWidget" name="listWidget_filmstrip">
+     <property name="minimumSize"><size><width>0</width><height>150</height></size></property>
+     <property name="maximumSize"><size><width>16777215</width><height>150</height></size></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

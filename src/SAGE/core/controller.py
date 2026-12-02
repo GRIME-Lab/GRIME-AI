@@ -1,4 +1,5 @@
 # sam2_gui/core/controller.py
+# Enhancements contributed by Blade Vision Systems, LLC: prompt-point clamping and de-duplication.
 import itertools
 import numpy as np
 from SAGE.utils.mask_ops import compute_mask_stats
@@ -26,10 +27,23 @@ class SegmentationController:
 
     # ---- point management ----
     def add_point(self, x, y, is_fg=True):
+        """Record a prompt point, clamped to the image and stored as plain
+        ints.
+
+        Points reach here from three places: mouse clicks, seed masks, and
+        automated derivation. The last can produce numpy scalars and, if a
+        scale factor is ever slightly off, coordinates a pixel outside the
+        image. Those go straight into SAM2's native code, where an
+        out-of-range index is not an exception but a hard process exit -- so
+        validate here rather than trusting every caller.
+        """
+        h, w = self.image_np.shape[:2]
+        xi = int(min(max(int(round(float(x))), 0), w - 1))
+        yi = int(min(max(int(round(float(y))), 0), h - 1))
         if is_fg:
-            self.fg_points.append((x, y))
+            self.fg_points.append((xi, yi))
         else:
-            self.bg_points.append((x, y))
+            self.bg_points.append((xi, yi))
 
     def clear_points(self):
         self.fg_points.clear()
@@ -79,6 +93,12 @@ class SegmentationController:
         anything outside itself."""
         if not self.fg_points and not self.bg_points:
             return None
+
+        # Duplicate prompts at the same pixel are meaningless to SAM2 and
+        # inflate the point count for nothing; automated derivation can emit
+        # them when two regions round to the same grid cell.
+        self.fg_points = list(dict.fromkeys(self.fg_points))
+        self.bg_points = list(dict.fromkeys(self.bg_points))
 
         # Owned pixels = union of every other mask (excluding the 'Other' fill).
         # Passed to the backend as a hint AND hard-subtracted below, so a new
