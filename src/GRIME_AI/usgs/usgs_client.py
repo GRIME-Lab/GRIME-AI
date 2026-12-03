@@ -1,5 +1,5 @@
 from typing import Callable, Optional, Tuple, List
-from PyQt5.QtGui import QPixmap
+from PyQt5.QtGui import QPixmap, QImage
 
 from .usgs_service import USGSService
 from .usgs_types import CameraInfo
@@ -37,6 +37,19 @@ class USGSClient:
     def initialize(self) -> None:
         """Initialize the underlying service (fetch camera dictionary)."""
         self._svc.initialize()
+        self._initialized = True
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    def fetch_cameras(self) -> dict:
+        """Fetch the camera list without using it yet ({} on failure). Safe in a background thread."""
+        return self._svc.fetch_cameras()
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    def set_cameras(self, cam_dict: dict) -> None:
+        """Use a camera list from fetch_cameras."""
+        self._svc.set_cameras(cam_dict)
         self._initialized = True
 
     # ------------------------------------------------------------------------
@@ -184,6 +197,23 @@ class USGSClient:
         """Return available NWIS time series parameters for the site."""
         info: CameraInfo = self._svc.camera_info(cam_id)
         return self._svc.get_available_parameters(info.nwis_id)
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    def get_midday_image(self, site_name: str, window_hours: float, search_days: int,
+                         list_keys: int, timeout_s: float) -> Tuple[int, Optional[QImage], bool]:
+        """
+        Same as get_midday_pixmap, but returns a QImage, which (unlike QPixmap) may be made in a
+        background thread. Convert it with QPixmap.fromImage on the GUI thread.
+        """
+        info = self._svc.camera_info(site_name)
+        latest, is_midday = self._svc.midday_image(site_name, info.tz, window_hours, search_days,
+                                                   list_keys, timeout_s)
+        if latest.error_code == 404 or latest.content is None:
+            return 404, None, False
+        img = QImage()
+        img.loadFromData(latest.content)
+        return (0, img, is_midday) if not img.isNull() else (404, None, False)
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------

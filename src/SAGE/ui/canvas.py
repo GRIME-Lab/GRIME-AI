@@ -1,3 +1,4 @@
+# Enhancements contributed by Blade Vision Systems, LLC: double-click to segment.
 from PyQt5.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsEllipseItem, QGraphicsTextItem
 from PyQt5.QtCore import Qt, QPointF, pyqtSignal, QRectF
 from PyQt5.QtGui import QPixmap, QPen, QPainterPath, QColor, QBrush, QFont, QImage
@@ -14,7 +15,8 @@ class Canvas(QGraphicsView):
     mask_clicked = pyqtSignal(int)                # Select mode: mask_id clicked on canvas
     annotation_blocked = pyqtSignal()             # drawing attempted on already-annotated pixels
 
-    def __init__(self, on_left_click, on_right_click, parent=None):
+    def __init__(self, on_left_click, on_right_click, parent=None,
+                 on_double_click=None):
         super().__init__(parent)
         self._scene = QGraphicsScene(self)
         self.setScene(self._scene)
@@ -23,6 +25,9 @@ class Canvas(QGraphicsView):
         self._scene.addItem(self._pixmap_item)
 
         self._on_left_click = on_left_click
+        # Left double-click: drop one positive point and segment immediately.
+        # Optional so the canvas still works standalone.
+        self._on_double_click = on_double_click
         self._on_right_click = on_right_click
 
         self._panning = False
@@ -201,6 +206,34 @@ class Canvas(QGraphicsView):
                 self._close_manual_polygon()
             event.accept()
             return
+
+        # Left-double-click in a point-placing mode: one gesture to drop a
+        # single positive and run segmentation.
+        #
+        # Qt delivers press -> release -> doubleclick, so the first press has
+        # already placed a point via the normal path. That point is left in
+        # place and the handler simply segments from it, rather than clearing
+        # and re-adding, which would fight the paint-stroke bookkeeping.
+        if (event.button() == Qt.LeftButton
+                and self._on_double_click is not None
+                and self._tool_mode == "draw"
+                and self._segmentation_mode not in (
+                    "polygon", "manual_polygon", "manual_draw",
+                    "manual_freeform", "edge_trace")):
+            # A paint stroke may be mid-flight from the preceding press.
+            self._painting = False
+            if self._paint_path_item is not None:
+                self._scene.removeItem(self._paint_path_item)
+                self._paint_path_item = None
+            self._paint_points = []
+            pos = self.mapToScene(event.pos())
+            x, y = pos.x(), pos.y()
+            if (self._orig_width is None
+                    or (0 <= x < self._orig_width and 0 <= y < self._orig_height)):
+                if not self._pixel_is_owned(x, y):
+                    self._on_double_click(x, y)
+                    event.accept()
+                    return
 
         # Right-double-click: Delete mask — search all items at position
         if event.button() == Qt.RightButton:

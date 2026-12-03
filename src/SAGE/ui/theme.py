@@ -1,4 +1,5 @@
 # SAGE/ui/theme.py
+# Enhancements contributed by Blade Vision Systems, LLC: filmstrip selection ring and canvas styling.
 """
 Light / dark QSS theme for the SAGE panel.
 
@@ -22,10 +23,17 @@ Usage:
     label.setStyleSheet(f"color: {c['warn_tx']};")
 """
 
-# Corner radius of filmstrip thumbnails and their item cells, px. Shared by the
-# QSS below and by filmstrip.py so the cell, the image and the annotated border
-# all round the same way.
+# Corner radius of filmstrip thumbnail images, px. Shared with filmstrip.py
+# so the image and the annotated border round the same way.
 THUMB_RADIUS = 6
+
+# Filmstrip item frame (the hover / selection ring), px. Used by the QSS below
+# and by filmstrip.py, which sizes each cell so the ring fits around the image
+# and the index number sits below the ring.
+FILMSTRIP_ITEM_MARGIN = 1
+FILMSTRIP_ITEM_BORDER = 2
+FILMSTRIP_ITEM_PADDING = 2
+FILMSTRIP_ITEM_INSET = FILMSTRIP_ITEM_MARGIN + FILMSTRIP_ITEM_BORDER + FILMSTRIP_ITEM_PADDING
 
 _LIGHT = {
     "page":        "#e8eae6",
@@ -65,7 +73,7 @@ _LIGHT = {
     "pill":        "#eef0ec",
     "pill_tx":     "#6b7269",
     "swatch_bd":   "#cfd4cb",
-    "canvas_bg":   "#20241f",
+    "canvas_bg":   "#dcdfd9",
     # ---- filmstrip: annotated-image number + border (orange; avoids red
     #      and green for colour-blind viewers) ----
     "annotated":   "#c86400",
@@ -109,7 +117,7 @@ _DARK = {
     "pill":        "#2b302b",
     "pill_tx":     "#8b928a",
     "swatch_bd":   "#3d443d",
-    "canvas_bg":   "#141613",
+    "canvas_bg":   "#181b18",
     # ---- filmstrip: annotated-image number + border (lighter orange so it
     #      reads on the dark background) ----
     "annotated":   "#e69f00",
@@ -233,6 +241,13 @@ QMainWindow {{ background: {c['page']}; }}
         border-radius: 4px;
         padding: 4px 6px;
     }}
+    /* Canvas: a soft recessed surround rather than stark white, so the image
+       reads as the focus instead of competing with the page. */
+    QGraphicsView {{
+        background: {c['canvas_bg']};
+        border: 1px solid {c['border']};
+        border-radius: 6px;
+    }}
     QScrollBar:vertical {{ background: {c['card']}; width: 10px; margin: 0; }}
     QScrollBar::handle:vertical {{
         background: {c['btn_border']};
@@ -351,16 +366,17 @@ QMainWindow {{ background: {c['page']}; }}
         background: {c['pill']};
         border: 1px solid transparent;
         border-radius: 9px;
-        padding: 3px 10px;
+        padding: 3px 14px;
         color: {c['pill_tx']};
         font-size: 11px;
+        font-weight: 500;
+        min-width: 44px;
     }}
     QPushButton#seedPill:hover {{ background: {c['btn_hover']}; }}
     QPushButton#seedPill:checked {{
         background: {c['accent_bg']};
         border: 1px solid {c['accent_bd']};
         color: {c['accent_tx']};
-        font-weight: 500;
     }}
     QPushButton#seedPill:disabled {{ color: {c['disabled_tx']}; background: {c['pill']}; }}
     QWidget#seedRow {{
@@ -371,14 +387,28 @@ QMainWindow {{ background: {c['page']}; }}
     QLabel#seedCaption {{ color: {c['text_muted']}; font-size: 10px; }}
 
     /* =======================================================
-       Filmstrip: rounded item cells to match the rounded thumbnails
+       Filmstrip thumbnails
+       Icon-mode list: the item frame carries the selection ring, and its
+       radius must match the rounded thumbnail pixmaps (6px) so the ring
+       hugs the image instead of boxing it.
        ======================================================= */
+    QListWidget#filmstrip {{
+        background: {c['page']};
+        border: none;
+    }}
     QListWidget#filmstrip::item {{
-        border-radius: {THUMB_RADIUS}px;
+        background: transparent;
+        border: {FILMSTRIP_ITEM_BORDER}px solid transparent;
+        border-radius: {THUMB_RADIUS + FILMSTRIP_ITEM_PADDING}px;
+        padding: {FILMSTRIP_ITEM_PADDING}px;
+        margin: {FILMSTRIP_ITEM_MARGIN}px;
+    }}
+    QListWidget#filmstrip::item:hover {{
+        border: {FILMSTRIP_ITEM_BORDER}px solid {c['border']};
     }}
     QListWidget#filmstrip::item:selected {{
-        background: {c['sel_row']};
-        border-radius: {THUMB_RADIUS}px;
+        background: transparent;
+        border: {FILMSTRIP_ITEM_BORDER}px solid {c['accent_bd']};
     }}
     """
 

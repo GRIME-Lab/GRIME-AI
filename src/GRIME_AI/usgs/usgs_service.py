@@ -175,11 +175,40 @@ class USGSService:
 
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
+    def api_headers(self) -> dict:
+        """Public access to the X-Api-Key header for callers outside this class."""
+        return self._api_headers()
+
+    # --------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------
+    def list_files_url(self) -> str:
+        """listFiles URL for the endpoint stored in settings (APIKeyManager).
+        New NIMS API: <endpoint>/listFiles. Legacy AWS Lambda: <endpoint>/prod/listFiles.
+        """
+        if "api.waterdata.usgs.gov" in self._endpoint:
+            return f"{self._endpoint}/listFiles"
+        return f"{self._endpoint}/prod/listFiles"
+
+    # --------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------
     def initialize(self) -> None:
-        """Fetch the camera list.  Tries the new NIMS endpoint first,
-        falls back to the legacy AWS Lambda endpoint if it fails.
-        The active endpoint is whatever was loaded from APIKeyManager
-        (defaults to ENDPOINT_NEW).
+        """Fetch the camera list and use it (see fetch_cameras and set_cameras)."""
+        self.set_cameras(self.fetch_cameras())
+
+    # --------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------
+    def set_cameras(self, cam_dict: Dict[str, dict]) -> None:
+        """Use this camera list (all cameras, hidden ones included), e.g. one fetched in the background."""
+        self._all_camera_dict = dict(cam_dict or {})
+        self._apply_hidden_filter()
+
+    # --------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------
+    def fetch_cameras(self) -> Dict[str, dict]:
+        """Fetch and return the camera list without storing it ({} on failure), so it can run in a
+        background thread and a failed fetch leaves the current list in place.
+        Tries the new NIMS endpoint first, falls back to the legacy AWS Lambda endpoint if it fails.
+        The active endpoint is whatever was loaded from APIKeyManager (defaults to ENDPOINT_NEW).
         """
         cam_dict: Dict[str, dict] = {}
 
@@ -223,8 +252,7 @@ class USGSService:
                 print(f"[USGSService] {label} endpoint failed: {e}")
                 cam_dict = {}
 
-        self._all_camera_dict = cam_dict
-        self._apply_hidden_filter()
+        return cam_dict
 
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
@@ -723,12 +751,7 @@ class USGSService:
         """
         import time as time_module
 
-        if "api.waterdata.usgs.gov" in self._endpoint:
-            # New NIMS API - ISO 8601 timestamps, no /prod/ prefix
-            url = f"{self._endpoint}/listFiles?camId={site_name}{after}{before}"
-        else:
-            # Legacy AWS Lambda endpoint
-            url = f"{self._endpoint}/prod/listFiles?camId={site_name}{after}{before}"
+        url = f"{self.list_files_url()}?camId={site_name}{after}{before}"
 
         # ============================================================================
         # RETRY LOGIC FOR NETWORK ISSUES
