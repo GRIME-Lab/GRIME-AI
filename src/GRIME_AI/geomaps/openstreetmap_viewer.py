@@ -573,7 +573,9 @@ class OpenStreetMapWidget(QWidget):
                     var markers = {json.dumps(markers)};
                     markers.forEach(function(m) {{
                         if (!window.gaFirstTime({json.dumps((group or '') + '|' + cluster)}, m[0], m[1], m[2])) return;
-                        L.marker([m[0], m[1]], {{icon: icon}}).addTo(target).bindPopup(m[2]);
+                        var mk = L.marker([m[0], m[1]], {{icon: icon}});
+                        mk.addTo(target).bindPopup(m[2]);
+                        window.gaTrack({json.dumps((group or '') + '|' + cluster)}, mk, target);
                     }});
                 }})();
             """
@@ -618,11 +620,28 @@ class OpenStreetMapWidget(QWidget):
                                   if cluster else "window.map"};
                     if (!window.gaFirstTime({json.dumps((group or '') + '|' + (cluster or 'map'))}, {lat}, {lng}, '{label}')) return;
                     var opts = iconVar ? {{icon: iconVar}} : {{}};
-                    L.marker([{lat}, {lng}], opts).addTo(target).bindPopup('{label}');
+                    var mk = L.marker([{lat}, {lng}], opts);
+                    mk.addTo(target).bindPopup('{label}');
+                    window.gaTrack({json.dumps((group or '') + '|' + (cluster or 'map'))}, mk, target);
                 }})();
             """
             self.view.page().runJavaScript(js)
         self._queue_or_run(_impl, lat, lng, color, label, group, cluster)
+
+    def clear_group(self, group):
+        """
+        Remove every pin added with this group (add_pin and the add_*_pins methods), e.g. before
+        adding refetched pins. The group's layer-panel checkbox stays, shown or hidden as the user left it.
+        """
+        def _impl(group):
+            self.view.page().runJavaScript(f"window.gaClearGroup({json.dumps(group)});")
+        self._queue_or_run(_impl, group)
+
+    def redraw_watersheds(self):
+        """Fetch the watershed boundaries in view again (the "unavailable" notice clears once they load)."""
+        def _impl():
+            self.view.page().runJavaScript("if (window.gaWsLayer) window.gaWsLayer.redraw();")
+        self._queue_or_run(_impl)
 
     # --------------------------------------------------------------------------------------------------------------
     # Public API: interactive marker layers (clickable, hover tooltips, removable, recolorable)
@@ -933,6 +952,30 @@ class OpenStreetMapWidget(QWidget):
                         if (window.gaSeen[k]) return false;
                         window.gaSeen[k] = true;
                         return true;
+                    };
+                    // Pins added by add_pin / add_*_pins, per cluster id ("group|cluster"), so a group can be cleared.
+                    window.gaPins = {};
+                    window.gaTrack = function (clusterId, marker, container) {
+                        var entry = window.gaPins[clusterId] || (window.gaPins[clusterId] = {container: container, markers: []});
+                        entry.markers.push(marker);
+                    };
+                    // Remove every pin of a group. Its layer-panel entry and cluster layers stay, so pins
+                    // added afterwards go back into them and the user's shown/hidden choice is kept.
+                    window.gaClearGroup = function (groupName) {
+                        var prefix = groupName + '|';
+                        Object.keys(window.gaPins).forEach(function (id) {
+                            if (id.indexOf(prefix) !== 0) return;
+                            var entry = window.gaPins[id];
+                            if (typeof entry.container.removeLayers === 'function') {
+                                entry.container.removeLayers(entry.markers);   // marker cluster: one batch
+                            } else {
+                                entry.markers.forEach(function (m) { entry.container.removeLayer(m); });
+                            }
+                            delete window.gaPins[id];
+                        });
+                        Object.keys(window.gaSeen).forEach(function (k) {
+                            if (k.indexOf(prefix) === 0) delete window.gaSeen[k];
+                        });
                     };
                     window.gaClusterIcon = function (icon, count) {
                         var o = (icon && icon.options) || L.Icon.Default.prototype.options;
