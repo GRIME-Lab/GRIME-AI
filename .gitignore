@@ -20,3 +20,29 @@ src/GRIME_AI/neon/site_summary.xlsx
 src/GRIME_AI/neon/test_snippets.py
 /src/SAGE/sage_settings.json
 /src/GRIME_AI/sage_settings.json
+
+# Test run output
+/.coverage
+/htmlcov/
+/test-results.xml
+/coverage.xml
+.pytest_cache/
+
+# Python packaging
+*.egg-info/
+.eggs/
+
+# Other tool caches
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Editors and OS files
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Logs and local secrets
+*.log
+.env
