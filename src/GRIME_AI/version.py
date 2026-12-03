@@ -1,4 +1,4 @@
-SW_VERSION = "2.2.4.2"
+SW_VERSION = "2.2.4.3"
 RELEASE = "nightly"
 SHA = "c5aa0b2fce182f7c9392f256a7a77ae9d7ded934"
 BUILD_DATE = "2026-12-03"

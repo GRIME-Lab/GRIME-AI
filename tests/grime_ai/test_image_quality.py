@@ -28,7 +28,7 @@ def test_too_dark():
 def test_too_light():
     result = brightness_only().analyze(np.full((64, 64), 250, dtype=np.uint8))
     assert result["is_too_light"] and not result["is_too_dark"]
-    assert result["reason"] == "Too Light"
+    assert result["reason"] == "Too Bright"
 
 
 def test_brightness_of_uniform_image():
