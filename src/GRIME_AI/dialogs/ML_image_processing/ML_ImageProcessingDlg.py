@@ -417,6 +417,18 @@ class ML_ImageProcessingDlg(QDialog):
         # PROGRAM CAN INSPECT THE RETURN RESULT
         super().reject()
 
+    # ------------------------------------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------------------------------------
+    def keyPressEvent(self, event):
+        # Escape and Enter must not close this dialog. QDialog closes on Escape, and Enter in a text field (e.g. the
+        # training images folder) presses the dialog's default button, which closed it and threw away the user's
+        # setup. The text field still gets its Enter (editingFinished), and a focused button still responds to
+        # Enter. The Close button and the title-bar X still close the dialog.
+        if event.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter):
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     # ******************************************************************************************************************
     # *   CREATE COCO FILE      *      CREATE COCO FILE      *      CREATE COCO FILE      *      CREATE COCO FILE      *
     # ******************************************************************************************************************
