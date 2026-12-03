@@ -353,6 +353,9 @@ SITE_PREVIEW_FALLBACK_TITLE = "Site Preview (last available image)"   # no midda
 NO_IMAGE_MESSAGE    = "No image available."      # internet is up, but the site has no image
 NO_INTERNET_MESSAGE = "No internet available."   # the internet can't be reached
 
+# PhenoCam tab, before a site is selected
+PHENOCAM_SELECT_SITE_MESSAGE = "Select a site to see its preview"
+
 
 def _phenocam_setting(key):
     """JsonEditor value for key if one is stored, else the PhenoCam or USGS tab default."""
@@ -738,6 +741,7 @@ class ZoomImagePanel(QtWidgets.QWidget):
         self._label = message_label
         self._pixmap = None
         self._fit = True
+        self._changes = 0   # counts setPixmap/showMessage calls; see snapshot()
 
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -794,6 +798,7 @@ class ZoomImagePanel(QtWidgets.QWidget):
         """Show an image. A different image opens in Fit; the same image keeps the current zoom."""
         if pixmap is None or pixmap.isNull():
             return
+        self._changes += 1
         same = self._pixmap is not None and self._pixmap.cacheKey() == pixmap.cacheKey()
         if not same:
             self._pixmap = pixmap
@@ -807,6 +812,7 @@ class ZoomImagePanel(QtWidgets.QWidget):
 
     def showMessage(self, text):
         """Show a text message in place of the image."""
+        self._changes += 1
         self._label.clear()
         self._label.setText(text)
         self._stack.setCurrentWidget(self._label)
@@ -814,6 +820,22 @@ class ZoomImagePanel(QtWidgets.QWidget):
 
     def pixmap(self):
         return self._pixmap
+
+    def snapshot(self):
+        """What the panel shows now, for restore(). Take it after showing a temporary message."""
+        showing_image = self._stack.currentWidget() is self._view
+        return {"changes": self._changes, "image": self._pixmap if showing_image else None,
+                "text": self._label.text()}
+
+    def restore(self, snap, before):
+        """Show what the panel showed before (snapshot `before`), unless something else has been
+        shown since snapshot `snap` was taken (e.g. a site preview that finished meanwhile)."""
+        if snap is None or before is None or self._changes != snap["changes"]:
+            return
+        if before["image"] is not None:
+            self.setPixmap(before["image"])   # same image keeps the user's zoom
+        else:
+            self.showMessage(before["text"])
 
     # ---- zoom ---------------------------------------------------------------------------------------------------
     def _scale(self):
@@ -873,7 +895,7 @@ class PhenoCamPreviewFetcher(QtCore.QThread):
     newest day that has one. If no day in the search has a midday image, the newest image
     is shown instead and is_midday is False.
     """
-    result = QtCore.pyqtSignal(object, str, bool)  # (QPixmap or None, error text, is_midday)
+    result = QtCore.pyqtSignal(object, str, bool)  # (QImage or None, error text, is_midday)
     def __init__(self, site_name, parent=None, roi_name=None, last_date=None, search_days=30):
         super().__init__(parent)
         self.site_name = site_name
@@ -971,7 +993,8 @@ class PhenoCamPreviewFetcher(QtCore.QThread):
             data = urllib.request.urlopen(img_url, timeout=15).read()
             qimg = QtGui.QImage()
             qimg.loadFromData(data)
-            self.result.emit(QtGui.QPixmap.fromImage(qimg) if not qimg.isNull() else None,
+            # QImage, not QPixmap: QPixmap may only be made on the GUI thread (the receiver converts it)
+            self.result.emit(qimg if not qimg.isNull() else None,
                              "" if not qimg.isNull() else "Could not decode image.", is_midday)
         except Exception as e:
             self.unavailable_message = _image_unavailable_message(self._internet_check)
@@ -1219,7 +1242,7 @@ class NEONPreviewFetcher(QtCore.QThread):
 
 class USGSLatestImageFetcher(QtCore.QThread):
     """Fetches the midday USGS camera image in a background thread."""
-    result = QtCore.pyqtSignal(int, object, bool)  # (error_code, QPixmap or None, is_midday)
+    result = QtCore.pyqtSignal(int, object, bool)  # (error_code, QImage or None, is_midday)
 
     def __init__(self, usgs_client, cam_id: str, parent=None):
         super().__init__(parent)
@@ -1235,7 +1258,7 @@ class USGSLatestImageFetcher(QtCore.QThread):
 
     def run(self):
         try:
-            code, pix, is_midday = self._usgs.get_midday_pixmap(self._cam_id, *self._midday)
+            code, pix, is_midday = self._usgs.get_midday_image(self._cam_id, *self._midday)   # QImage
         except Exception:
             code, pix, is_midday = 404, None, False
         if code == 404 or pix is None:
@@ -1264,7 +1287,7 @@ class USGSImageRangeFetcher(QtCore.QThread):
 
 
 class PhenoCamStartupFetcher(QtCore.QThread):
-    """Fetches the PhenoCam site table in a background thread at startup."""
+    """Fetches the PhenoCam site table (map pins) in a background thread (at startup and on Refresh)."""
     result = QtCore.pyqtSignal(object)  # dict or None
 
     def __init__(self, neon_api, parent=None):
@@ -1284,28 +1307,123 @@ class PhenoCamStartupFetcher(QtCore.QThread):
         self.result.emit(data)
 
 
-class USGSStartupFetcher(QtCore.QThread):
-    """Fetches USGS HIVIS camera dictionary in a background thread at startup."""
-    result = QtCore.pyqtSignal(object, object, object)  # (hivis, cameraDictionary, cameraList)
+class PhenoCamCamerasFetcher(QtCore.QThread):
+    """Fetches the PhenoCam camera and ROI lists for the PhenoCam site tree in a background thread
+    (at startup and on Refresh). The two lists are fetched at the same time."""
+    result = QtCore.pyqtSignal(object, object)  # (cameras DataFrame, ROI lists DataFrame); None on failure
 
-    def __init__(self, usgs_client, parent=None):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._internet_check = _internet_check_settings()
+        self.unavailable_message = NO_IMAGE_MESSAGE   # set in run() when the camera list can't be read
+
+    def run(self):
+        from concurrent.futures import ThreadPoolExecutor
+        cameras, rois = None, None
+        try:
+            # One Phenocam_API per request: each has its own HTTP session, and a session is not
+            # safe to share between threads.
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                f_cameras = pool.submit(Phenocam_API().get_cameras, all_records=True)
+                f_rois = pool.submit(Phenocam_API().get_roilists, all_records=True)
+                cameras = f_cameras.result()
+                try:
+                    rois = f_rois.result()
+                except Exception as e:
+                    print(f"[PhenoCamCamerasFetcher] ROI lists: {e}")
+        except Exception as e:
+            print(f"[PhenoCamCamerasFetcher] Error: {e}")
+            cameras = None
+        if cameras is None or getattr(cameras, "empty", True):
+            cameras = None
+            self.unavailable_message = _image_unavailable_message(self._internet_check)
+        if rois is None and cameras is not None:
+            import pandas as pd
+            rois = pd.DataFrame()   # the tree is still built, without ROI links
+        self.result.emit(cameras, rois)
+
+
+# Weather station networks shown in the map's MESONET group:
+# (name, module, class, module constant holding the pin icon SVG or None, OpenStreetMapWidget method)
+MESONET_NETWORKS = (
+    ("SD Mesonet",        "appcore.geomaps.SDMESONET", "SDMesonet",       None,            "add_sdmesonet_pins"),
+    ("NE Mesonet",        "appcore.geomaps.NEMESONET", "NEMesonet",       "CORN_SVG",      "add_nemesonet_pins"),
+    ("AZMet",             "appcore.geomaps.AZMET",     "AZMet",           "SAGUARO_SVG",   "add_azmet_pins"),
+    ("Kansas Mesonet",    "appcore.geomaps.KSMESONET", "KSMesonet",       "SUNFLOWER_SVG", "add_kansas_pins"),
+    ("ISU Soil Moisture", "appcore.geomaps.ISUSM",     "ISUSoilMoisture", "IOWA_CORN_SVG", "add_isusm_pins"),
+)
+
+
+class MesonetFetcher(QtCore.QThread):
+    """Fetches every MESONET_NETWORKS station list at the same time, in the background.
+    networkDone is emitted as each network finishes; done after the last one."""
+    networkDone = QtCore.pyqtSignal(str, object, object)   # (network name, DataFrame or None, icon SVG or None)
+    done = QtCore.pyqtSignal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+    @staticmethod
+    def _fetch(network):
+        import importlib
+        name, module, cls, svg_name, _method = network
+        try:
+            mod = importlib.import_module(module)
+            df = getattr(mod, cls)().get_dataframe()
+            return name, df, (getattr(mod, svg_name) if svg_name else None)
+        except Exception as e:
+            print(f"{name} pins skipped: {e}")
+            return name, None, None
+
+    def run(self):
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        with ThreadPoolExecutor(max_workers=len(MESONET_NETWORKS)) as pool:
+            futures = [pool.submit(self._fetch, n) for n in MESONET_NETWORKS]
+            for f in as_completed(futures):
+                self.networkDone.emit(*f.result())
+        self.done.emit()
+
+
+class USGSStartupFetcher(QtCore.QThread):
+    """Fetches the USGS HIVIS camera dictionary, and the camera list the USGS client uses (time zones,
+    image folders, newest image dates), at the same time in a background thread (at startup and on Refresh)."""
+    result = QtCore.pyqtSignal(object, object, object, object)  # (hivis, cameraDictionary, cameraList, client cameras)
+
+    def __init__(self, usgs_client, parent=None, show_hidden=False):
         super().__init__(parent)
         self._usgs = usgs_client
+        self._show_hidden = bool(show_hidden)   # keep the user's "Show hidden cameras" choice on Refresh
         self._internet_check = _internet_check_settings()
         self.unavailable_message = NO_IMAGE_MESSAGE   # set in run() when no cameras are found
 
-    def run(self):
+    def _fetch_hivis(self):
         try:
             from appcore.usgs.usgs_hivis import USGS_HIVIS
             hivis    = USGS_HIVIS()
-            cam_dict = hivis.get_camera_dictionary()
-            cam_list = hivis.get_camera_list()
+            if self._show_hidden and not hivis.toggle_show_hidden():
+                hivis.toggle_show_hidden()   # the toggle started from "shown"; set it back to shown
+            return hivis, hivis.get_camera_dictionary(), hivis.get_camera_list()
         except Exception as e:
             print(f"[USGSStartupFetcher] Error: {e}")
-            hivis, cam_dict, cam_list = None, {}, []
+            return None, {}, []
+
+    def _fetch_client_cameras(self):
+        try:
+            return self._usgs.fetch_cameras()
+        except Exception as e:
+            print(f"[USGSStartupFetcher] USGS client camera list: {e}")
+            return {}
+
+    def run(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_hivis = pool.submit(self._fetch_hivis)
+            f_client = pool.submit(self._fetch_client_cameras)
+            hivis, cam_dict, cam_list = f_hivis.result()
+            client_cams = f_client.result()
         if not cam_dict:
             self.unavailable_message = _image_unavailable_message(self._internet_check)
-        self.result.emit(hivis, cam_dict, cam_list)
+        self.result.emit(hivis, cam_dict, cam_list, client_cams)
 
 
 def _fix_mojibake(text):
@@ -1364,6 +1482,32 @@ class NEONSitesProductsFetcher(QtCore.QThread):
         except Exception as e:
             print(f"[NEONSitesProductsFetcher] {e}")
             self.result.emit(None)
+
+
+class NEONSiteInfoFetcher(QtCore.QThread):
+    """Fetches one NEON site's information (site details and its data products) in the background
+    when the site is selected."""
+    result = QtCore.pyqtSignal(str, object, str)  # (site code, site JSON or None, reason it failed)
+
+    def __init__(self, site_code, parent=None):
+        super().__init__(parent)
+        self.site_code = site_code
+        self._internet_check = _internet_check_settings()
+        self.unavailable_message = NO_IMAGE_MESSAGE   # set in run() when the site information can't be read
+
+    def run(self):
+        reason = ""
+        try:
+            api = NEON_API()
+            site_json = api.FetchSiteInfoFromNEON(self.site_code)
+            if not (site_json or {}).get('data'):
+                reason = api.last_error or 'NEON returned no information for this site.'
+                site_json = None
+        except Exception as e:
+            site_json, reason = None, str(e)
+        if site_json is None:
+            self.unavailable_message = _image_unavailable_message(self._internet_check)
+        self.result.emit(self.site_code, site_json, reason)
 
 
 class NEONStartupFetcher(QtCore.QThread):
@@ -1538,6 +1682,16 @@ class MainWindow(QMainWindow):
         self.cameraDictionary = {}
         self.phenocam_site_dictionary = {}
         self.NEON_siteList = []
+
+        # Online data sources: loaded = data shown at least once; loading = a fetch is running.
+        # Startup and Connectivity > Refresh share the same fetchers (see _refresh_data).
+        self._usgs_loaded = self._phenocam_loaded = self._neon_loaded = False
+        self._usgs_loading = self._phenocam_loading = self._neon_loading = False
+        self._neon_products_loading = self._mesonet_loading = False
+        self._refresh_pending = set()     # sources a refresh is waiting on
+        self._refresh_failures = []       # (source name, message) reported when the refresh ends
+        self._refresh_snapshots = {}      # source -> image panel contents to put back after the refresh
+        self._mesonet_frames = {}         # network name -> (station DataFrame, icon SVG), the last good fetch
 
         # ------------------------------------------------------------------------------------------------------------------
         # CREATE REQUIRED FOLDERS IN THE USER'S DOCUMENTS FOLDER
@@ -1778,7 +1932,7 @@ class MainWindow(QMainWindow):
             _move_action("action_Sync_JSON_Annotations", self._menu_annotations)
             # Connectivity
             _move_action("_action_api_keys",  self._menu_connectivity)
-            _move_action("action_RefreshNEON", self._menu_connectivity)
+            self._build_refresh_menu()   # Connectivity > Refresh > All, USGS, PhenoCam, NEON
             # Productivity
             _move_action("_action_recipe_manager",     self._menu_productivity)
             _move_action("_action_site_config_editor", self._menu_productivity)
@@ -1867,7 +2021,7 @@ class MainWindow(QMainWindow):
         # USGS
         # ------------------------------------------------------------------------------------------------------------------
         self.usgs = USGSClient()
-        self.usgs.initialize()
+        # The client's camera list is fetched in the background with the HIVIS cameras (USGSStartupFetcher)
         self._nwis_fetcher = None   # holds the active NWISParameterFetcher thread
         self._usgs_image_fetcher = None  # holds the active USGSLatestImageFetcher thread
         self.USGS_listboxSites.itemClicked.connect(self._usgs_tree_item_clicked)
@@ -1899,9 +2053,7 @@ class MainWindow(QMainWindow):
         # ------------------------------------------------------------------------------------------------------------------
         # NIMS — fetch camera data in background thread
         self.USGS_listboxSites.clear()
-        self._usgs_startup_fetcher = USGSStartupFetcher(self.usgs, parent=self)
-        self._usgs_startup_fetcher.result.connect(self._on_usgs_startup_result)
-        self._usgs_startup_fetcher.start()
+        self._start_usgs_fetch()
 
 
         # ------------------------------------------------------------------------------------------------------------------
@@ -1945,14 +2097,9 @@ class MainWindow(QMainWindow):
         geojson_str = None
         self.init_openstreetmap(self.cameraDictionary, redList=[], geojson_str=geojson_str)
 
-        # Fetch NEON field site table in background — populates NEON tab and triggers PhenoCam fetch
-        print("Fetching NEON Field Site Table in background...")
         self._neon_api = NEON_API()
-        self._neon_startup_fetcher = NEONStartupFetcher(self._neon_api, parent=self)
-        self._neon_startup_fetcher.result.connect(self._on_neon_startup_result)
-        self._neon_startup_fetcher.start()
 
-        # Load persisted API keys and inject into clients at startup
+        # Load persisted API keys and inject into clients at startup (before the NEON fetch starts)
         try:
             _key_mgr  = APIKeyManager()
             _neon_tok = _key_mgr.get_neon_token()
@@ -1969,6 +2116,11 @@ class MainWindow(QMainWindow):
                 self.usgs.set_endpoint(_usgs_ep)
         except Exception as _e:
             print(f"[WARN] Could not load API keys at startup: {_e}")
+
+        # Fetch the NEON field site table and the PhenoCam site lists in the background, at the same time
+        print("Fetching NEON field site table and PhenoCam site lists in background...")
+        self._start_neon_fetch()
+        self._start_phenocam_fetch()
 
         # Warn if NEON token is missing (mandatory as of June 30 2026)
         try:
@@ -2294,12 +2446,260 @@ class MainWindow(QMainWindow):
             msgBox = App_QMessageBox(title, text)
             msgBox.displayMsgBox()
 
-    def _on_usgs_startup_result(self, hivis, camera_dict, camera_list):
-        """Callback when USGS HIVIS data has been fetched in background."""
+    # ------------------------------------------------------------------------------------------------------------------
+    # ONLINE DATA SOURCES: USGS, PhenoCam, NEON and the map's station networks (MESONET).
+    # Each source is fetched in the background, all at the same time, at startup and on
+    # Connectivity > Refresh. A refresh keeps the user's checked sites, date and time ranges,
+    # search text and selection; checked sites the source no longer lists are dropped.
+    # If a refresh fails, what was already loaded is kept.
+    # ------------------------------------------------------------------------------------------------------------------
+    def _start_usgs_fetch(self):
+        self._usgs_loading = True
+        fetcher = USGSStartupFetcher(self.usgs, parent=self, show_hidden=getattr(self, "_usgs_show_hidden", False))
+        fetcher.result.connect(self._on_usgs_startup_result)
+        self._usgs_startup_fetcher = fetcher
+        fetcher.start()
+
+    def _start_neon_fetch(self):
+        self._neon_loading = True
+        fetcher = NEONStartupFetcher(self._neon_api, parent=self)
+        fetcher.result.connect(self._on_neon_startup_result)
+        self._neon_startup_fetcher = fetcher
+        fetcher.start()
+
+    def _start_neon_products_fetch(self):
+        """Products for every NEON site in one request, in the background."""
+        self._neon_products_loading = True
+        fetcher = NEONSitesProductsFetcher(parent=self)
+        fetcher.result.connect(self._neon_products_received)
+        self._neon_products_fetcher = fetcher
+        fetcher.start()
+
+    def _start_phenocam_fetch(self):
+        """The PhenoCam site table (map pins) and the camera and ROI lists (site tree), at the same time."""
+        self._phenocam_loading = True
+        self._pc_fetched = {}
+        table = PhenoCamStartupFetcher(NEON_API(), parent=self)
+        table.result.connect(lambda data: self._on_phenocam_part("table", data))
+        cameras = PhenoCamCamerasFetcher(parent=self)
+        cameras.result.connect(lambda cams, rois: self._on_phenocam_part("cameras", (cams, rois)))
+        self._phenocam_startup_fetcher = table
+        self._phenocam_cameras_fetcher = cameras
+        table.start()
+        cameras.start()
+
+    def _start_mesonet_fetch(self):
+        self._mesonet_loading = True
+        self._mesonet_is_refresh = "Mesonet" in self._refresh_pending
+        self._mesonet_failed = []
+        fetcher = MesonetFetcher(parent=self)
+        fetcher.networkDone.connect(self._on_mesonet_network)
+        fetcher.done.connect(self._on_mesonet_done)
+        self._mesonet_fetcher = fetcher
+        fetcher.start()
+
+    # ---- Refresh menu ------------------------------------------------------------------------------------------------
+    REFRESH_SOURCES = ("USGS", "PhenoCam", "NEON")
+
+    def _build_refresh_menu(self):
+        """Connectivity > Refresh > All, USGS, PhenoCam, NEON. NEON uses the .ui's Refresh NEON action."""
+        menu = QMenu("Refresh", self)
+        neon = getattr(self, "action_RefreshNEON", None)
+        if neon is not None:
+            try:
+                self.menuTools.removeAction(neon)
+            except Exception:
+                pass
+            neon.setText("NEON")
+            neon.setStatusTip("Refetch the NEON field sites and data products")
+        items = [("All", "Refetch USGS, PhenoCam, NEON and every network on the map", self.menubar_RefreshAll),
+                 ("USGS", "Refetch the USGS HIVIS cameras", self.menubar_RefreshUSGS),
+                 ("PhenoCam", "Refetch the PhenoCam sites", self.menubar_RefreshPhenoCam)]
+        for text, tip, slot in items:
+            action = QAction(text, self)
+            action.setStatusTip(tip)
+            action.triggered.connect(slot)
+            setattr(self, f"_action_refresh_{text.lower()}", action)
+            menu.addAction(action)
+        if neon is not None:
+            menu.addAction(neon)
+        self._menu_refresh = menu
+        self._menu_connectivity.addMenu(menu)
+
+    def menubar_RefreshAll(self):
+        self._refresh_data(self.REFRESH_SOURCES + ("Mesonet",), watersheds=True)
+
+    def menubar_RefreshUSGS(self):
+        self._refresh_data(("USGS",))
+
+    def menubar_RefreshPhenoCam(self):
+        self._refresh_data(("PhenoCam",))
+
+    def menubar_RefreshNEON(self):
+        self._refresh_data(("NEON",))
+
+    def _source_image_panel(self, source):
+        name = {"USGS": "usgs_image_panel", "PhenoCam": "phenocam_image_panel", "NEON": "neon_image_panel"}.get(source)
+        return getattr(self, name, None) if name else None
+
+    def _source_loading(self, source):
+        if source == "NEON":
+            return self._neon_loading or self._neon_products_loading
+        return getattr(self, f"_{source.lower()}_loading", False)
+
+    def _refresh_data(self, sources, watersheds=False):
+        """Refetch sources ("USGS", "PhenoCam", "NEON", "Mesonet") from their online sources, all at once.
+        A source still being fetched (at startup or by an earlier refresh) is left to finish."""
+        starters = {"USGS": self._start_usgs_fetch, "PhenoCam": self._start_phenocam_fetch,
+                    "NEON": self._start_neon_refresh, "Mesonet": self._start_mesonet_fetch}
+        for source in sources:
+            if source in self._refresh_pending or self._source_loading(source):
+                continue
+            self._refresh_pending.add(source)
+            panel = self._source_image_panel(source)
+            if panel is not None:
+                before = panel.snapshot()
+                panel.showMessage(f"Refreshing {source} sites...")
+                self._refresh_snapshots[source] = (panel.snapshot(), before)
+            starters[source]()
+        if watersheds:
+            self.osm_widget.redraw_watersheds()
+
+    def _start_neon_refresh(self):
+        self._neon_refresh_parts = {"sites", "products"}
+        self._neon_refresh_failure = None
+        self._start_neon_fetch()
+        self._start_neon_products_fetch()
+
+    def _neon_part_done(self, part, failure=None):
+        """NEON's refresh is finished when both the site list and the data products are back."""
+        if "NEON" not in self._refresh_pending:
+            return
+        self._neon_refresh_parts.discard(part)
+        if failure is not None and self._neon_refresh_failure is None:
+            self._neon_refresh_failure = failure
+        if not self._neon_refresh_parts:
+            self._refresh_source_done("NEON", self._neon_refresh_failure)
+
+    def _refresh_source_done(self, source, failure=None, label=None):
+        """End of one source's refresh. failure: the unavailable message (or any text) when it failed."""
+        if source not in self._refresh_pending:
+            return
+        self._refresh_pending.discard(source)
+        snap, before = self._refresh_snapshots.pop(source, (None, None))
+        panel = self._source_image_panel(source)
+        if panel is not None:
+            panel.restore(snap, before)   # back to the preview shown before the refresh, unless replaced since
+        if failure is not None:
+            self._refresh_failures.append((label or source, failure))
+        if not self._refresh_pending:
+            self._report_refresh_failures()
+
+    def _report_refresh_failures(self):
+        failures, self._refresh_failures = self._refresh_failures, []
+        if not failures:
+            return
+        names = ", ".join(name for name, _ in failures)
+        if all(message == NO_INTERNET_MESSAGE for _, message in failures):
+            text = f"No internet access is available.\n\n{names} could not be refreshed."
+        else:
+            text = f"{names} could not be refreshed."
+        App_QMessageBox("Refresh", text).displayMsgBox()
+
+    # ---- Map pins ----------------------------------------------------------------------------------------------------
+    def _map_add_usgs_pins(self):
+        for name, coords in self.cameraDictionary.items():
+            try:
+                self.osm_widget.add_pin(
+                    coords["lat"], coords["lng"], color="usgs_green",
+                    label=self._osm_pin_label(name, coords, href=self._usgs_href(coords)), group="USGS")
+            except Exception as _e:
+                print(f"[WARN] USGS pin {name!r} skipped: {_e}")
+
+    def _map_add_phenocam_pins(self):
+        from urllib.parse import urljoin
+        _pc_base = "https://phenocam.nau.edu"
+        for site_id, info in self.phenocam_site_dictionary.items():
+            try:
+                _link = info.get("link") if hasattr(info, "get") else None
+                href = urljoin(_pc_base, _link) if _link else f"{_pc_base}/webcam/sites/{site_id}/"
+                self.osm_widget.add_pin(
+                    info["lat"], info["lon"], color="yellow",
+                    label=self._osm_pin_label(site_id, info, href=href, base_url=_pc_base), group="PhenoCam")
+            except Exception as _e:
+                print(f"[WARN] PhenoCam pin {site_id!r} skipped: {_e}")
+
+    def _map_add_neon_pins(self):
+        for coords in self.NEON_siteList:
+            try:
+                self.osm_widget.add_pin(coords.latitude, coords.longitude, color="gold",
+                                        label=coords.siteName, group="NEON")
+            except Exception as _e:
+                print(f"[WARN] NEON pin {getattr(coords, 'siteName', '')!r} skipped: {_e}")
+
+    def _map_add_mesonet_pins(self, name):
+        df, svg = self._mesonet_frames[name]
+        network = next(n for n in MESONET_NETWORKS if n[0] == name)
+        add = getattr(self.osm_widget, network[4])
+        try:
+            if network[3] is None:
+                add(df, group="MESONET")
+            else:
+                add(df, svg, group="MESONET")
+        except Exception as e:
+            print(f"{name} pins skipped: {e}")
+
+    def _on_mesonet_network(self, name, df, svg):
+        if df is None or getattr(df, "empty", True):
+            self._mesonet_failed.append(name)
+            return   # a refresh keeps the network's earlier pins
+        self._mesonet_frames[name] = (df, svg)
+        if not self._mesonet_is_refresh:
+            self._map_add_mesonet_pins(name)   # at startup each network appears as soon as it arrives
+
+    def _on_mesonet_done(self):
+        self._mesonet_loading = False
+        if not self._mesonet_is_refresh:
+            return
+        # Replace the whole group once every network is back; a network that failed keeps its earlier pins.
+        self.osm_widget.clear_group("MESONET")
+        for network in MESONET_NETWORKS:
+            if network[0] in self._mesonet_frames:
+                self._map_add_mesonet_pins(network[0])
+        for name in self._mesonet_failed:
+            self._refresh_failures.append((name, "unavailable"))
+        self._refresh_source_done("Mesonet")
+
+    # ---- USGS --------------------------------------------------------------------------------------------------------
+    def _on_usgs_startup_result(self, hivis, camera_dict, camera_list, client_cams=None):
+        """USGS HIVIS data fetched in the background (at startup or by Refresh)."""
+        fetcher = self._usgs_startup_fetcher
+        self._usgs_loading = False
+        refreshing = "USGS" in self._refresh_pending
+        # The client's camera list (time zones, image folders, newest image dates) is replaced only
+        # when it was read, so a failed refresh keeps the current one.
+        if client_cams:
+            self.usgs.set_cameras(client_cams)
+
+        if (hivis is None or not camera_dict) and self._usgs_loaded:
+            # Refresh failed: the cameras already listed are kept
+            self._refresh_source_done("USGS", fetcher.unavailable_message)
+            return
+
         if hivis is None:
-            self._show_image_message("usgs", self._usgs_startup_fetcher.unavailable_message)
-            self._report_startup_failure(self._usgs_startup_fetcher.unavailable_message,
-                                         'USGS NIMS Error', 'Unable to access USGS NIMS/HIVIS Database!')
+            self._show_image_message("usgs", fetcher.unavailable_message)
+            self._usgs_startup_ready = True
+            self._check_and_dismiss_splash()
+            if refreshing:
+                self._refresh_source_done("USGS", fetcher.unavailable_message)
+            else:
+                self._report_startup_failure(fetcher.unavailable_message,
+                                             'USGS NIMS Error', 'Unable to access USGS NIMS/HIVIS Database!')
+            return
+
+        if self._usgs_loaded:
+            self._usgs_apply_refresh(hivis, camera_dict, camera_list)
+            self._refresh_source_done("USGS")
             return
 
         self.myHIVIS         = hivis
@@ -2326,28 +2726,91 @@ class MainWindow(QMainWindow):
         self.USGS_updateSiteInfo(1)
 
         # Add USGS pins to map now that we have the camera dictionary
-        for name, coords in self.cameraDictionary.items():
-            try:
-                self.osm_widget.add_pin(
-                    coords["lat"], coords["lng"], color="usgs_green",
-                    label=self._osm_pin_label(name, coords, href=self._usgs_href(coords)), group="USGS")
-            except Exception as _e:
-                print(f"[WARN] USGS pin {name!r} skipped: {_e}")
+        self.osm_widget.clear_group("USGS")
+        self._map_add_usgs_pins()
 
+        self._usgs_loaded = bool(self.cameraDictionary)
         self._usgs_startup_ready = True
         self._check_and_dismiss_splash()
 
         if not self.cameraDictionary:
-            self._show_image_message("usgs", self._usgs_startup_fetcher.unavailable_message)
-            self._report_startup_failure(self._usgs_startup_fetcher.unavailable_message)
+            self._show_image_message("usgs", fetcher.unavailable_message)
+            if refreshing:
+                self._refresh_source_done("USGS", fetcher.unavailable_message)
+            else:
+                self._report_startup_failure(fetcher.unavailable_message)
+            return
+        self._refresh_source_done("USGS")
 
+    def _usgs_apply_refresh(self, hivis, camera_dict, camera_list):
+        """Replace the USGS cameras with refetched ones, keeping the user's checks, ranges,
+        search text and selection. Checked cameras no longer listed are dropped."""
+        tree = self.USGS_listboxSites
+        current = tree.currentItem()
+        while current is not None and current.parent() is not None:
+            current = current.parent()
+        current_id = current.data(0, QtCore.Qt.UserRole) if current is not None else None
+
+        self.myHIVIS          = hivis
+        self.cameraDictionary = camera_dict
+        self.cameraList       = camera_list
+        try:
+            self.usgs._svc.hivis = self.myHIVIS
+        except Exception as e:
+            print(f"[USGS refresh] Could not connect HIVIS to USGS service: {e}")
+
+        for cam_id in [c for c in self._usgs_rows if c not in self.cameraList]:
+            self._usgs_remove_row(cam_id)
+
+        self._populate_usgs_sites_tree()   # checks come from _usgs_rows; re-applies the search
+        for i in range(tree.topLevelItemCount()):
+            item = tree.topLevelItem(i)
+            if item.data(0, QtCore.Qt.UserRole) == current_id:
+                tree.blockSignals(True)
+                tree.setCurrentItem(item)
+                tree.blockSignals(False)
+                break
+
+        # Image dates and counts are online data too: fetch them again for the checked cameras
+        if hasattr(self, "_usgs_range_cache"):
+            self._usgs_range_cache.clear()
+        self._usgs_count_cache.clear()
+        t = self.table_USGS_Sites
+        for r in range(1, t.rowCount()):
+            for c in (self.USGS_COL_MIN_DATE, self.USGS_COL_MAX_DATE):
+                cell = t.item(r, c)
+                if cell is not None:
+                    cell.setText("Loading...")
+                    cell.setToolTip("")
+        for cam_id in list(self._usgs_rows):
+            self._usgs_fetch_range(cam_id)
+        if self._usgs_rows:
+            self._usgs_schedule_count()
+
+        self.osm_widget.clear_group("USGS")
+        self._map_add_usgs_pins()
+
+    # ---- NEON --------------------------------------------------------------------------------------------------------
     def _on_neon_startup_result(self, status, site_list):
-        """Callback when NEON field site table has been fetched in background."""
+        """NEON field site table fetched in the background (at startup or by Refresh)."""
+        fetcher = self._neon_startup_fetcher
+        self._neon_loading = False
+
+        if not site_list and self._neon_loaded:
+            # Refresh failed: the sites already listed are kept
+            self._neon_part_done("sites", fetcher.unavailable_message)
+            return
+
+        if site_list and self._neon_loaded:
+            self._neon_apply_refresh(site_list)
+            self._neon_part_done("sites")
+            return
+
         self.NEON_siteList = site_list if site_list else []
 
         if not self.NEON_siteList:
             print("NEON Field Site Table from NEON website FAILED...")
-            self._show_image_message("neon", self._neon_startup_fetcher.unavailable_message)
+            self._show_image_message("neon", fetcher.unavailable_message)
         else:
             print("Populate NEON Sites tab on GUI...")
             self.NEON_listboxSites.clear()
@@ -2359,8 +2822,8 @@ class MainWindow(QMainWindow):
             self._neon_apply_filter()
 
             # Add NEON map pins
-            for coords in self.NEON_siteList:
-                self.osm_widget.add_pin(coords.latitude, coords.longitude, color="gold", label=coords.siteName, group="NEON")
+            self.osm_widget.clear_group("NEON")
+            self._map_add_neon_pins()
 
             try:
                 default_item = self.NEON_listboxSites.topLevelItem(2)
@@ -2370,62 +2833,155 @@ class MainWindow(QMainWindow):
                     self.NEON_SiteClicked(default_item)
             except Exception:
                 pass
-
-        # Chain: now fetch PhenoCam in background
-        self._phenocam_startup_fetcher = PhenoCamStartupFetcher(self._neon_api, parent=self)
-        self._phenocam_startup_fetcher.result.connect(self._on_phenocam_startup_result)
-        self._phenocam_startup_fetcher.start()
+            self._neon_loaded = True
 
         self._neon_startup_ready = True
         self._check_and_dismiss_splash()
         #JES self._check_startup_complete()
 
-        # REPORT THE FAILURE HERE, ON THE GUI THREAD, AFTER THE PHENOCAM FETCH HAS STARTED
-        # AND NEON IS MARKED READY, SO THE DIALOG DOES NOT HOLD UP THE REST OF STARTUP.
+        # REPORT THE FAILURE HERE, ON THE GUI THREAD, AFTER NEON IS MARKED READY,
+        # SO THE DIALOG DOES NOT HOLD UP THE REST OF STARTUP.
         if not self.NEON_siteList:
-            self._report_startup_failure(self._neon_startup_fetcher.unavailable_message,
-                                         'NEON Field Sites Error', 'Unable to access NEON field site information!')
+            if "NEON" in self._refresh_pending:
+                self._neon_part_done("sites", fetcher.unavailable_message)
+            else:
+                self._report_startup_failure(fetcher.unavailable_message,
+                                             'NEON Field Sites Error', 'Unable to access NEON field site information!')
+            return
+        self._neon_part_done("sites")
 
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def _on_phenocam_startup_result(self, data):
-        """Callback when PhenoCam site table has been fetched in background."""
-        if not data:
+    def _neon_apply_refresh(self, site_list):
+        """Replace the NEON sites with refetched ones, keeping the user's checked products, ranges,
+        search text and selection. Checked products of sites no longer listed are dropped."""
+        tree = self.NEON_listboxSites
+        current = tree.currentItem()
+        while current is not None and current.parent() is not None:
+            current = current.parent()
+        current_id = current.data(0, QtCore.Qt.UserRole) if current is not None else None
+
+        self.NEON_siteList = site_list
+        site_ids = {site.siteID for site in site_list}
+        for key in [k for k in self._neon_rows if k[0] not in site_ids]:
+            self._neon_remove_row(key)
+
+        tree.blockSignals(True)
+        tree.clear()
+        for site in self.NEON_siteList:
+            tree.addTopLevelItem(self._neon_build_site_item(site))   # product checks come from _neon_rows
+        tree.collapseAll()
+        for i in range(tree.topLevelItemCount()):
+            if tree.topLevelItem(i).data(0, QtCore.Qt.UserRole) == current_id:
+                tree.setCurrentItem(tree.topLevelItem(i))
+                break
+        tree.blockSignals(False)
+        self._neon_apply_filter()
+
+        self.osm_widget.clear_group("NEON")
+        self._map_add_neon_pins()
+
+    # ---- PhenoCam ----------------------------------------------------------------------------------------------------
+    def _on_phenocam_part(self, part, value):
+        """The PhenoCam site table and the camera lists arrive separately; both are needed."""
+        self._pc_fetched[part] = value
+        if len(self._pc_fetched) == 2:
+            cameras, rois = self._pc_fetched["cameras"]
+            self._on_phenocam_startup_result(self._pc_fetched["table"], cameras, rois)
+
+    def _on_phenocam_startup_result(self, data, cameras=None, rois=None):
+        """PhenoCam site table (map pins) and camera/ROI lists (site tree) fetched in the background,
+        at startup or by Refresh. Each part replaces what is shown only when it was read."""
+        self._phenocam_loading = False
+        refreshing = "PhenoCam" in self._refresh_pending
+        loaded = self._phenocam_loaded
+        table_ok, tree_ok = bool(data), cameras is not None
+        failure = None
+        if not tree_ok:
+            failure = self._phenocam_cameras_fetcher.unavailable_message
+        elif not table_ok:
+            failure = self._phenocam_startup_fetcher.unavailable_message
+
+        if table_ok:
+            self.phenocam_site_dictionary = data
+            self.osm_widget.clear_group("PhenoCam")
+            self._map_add_phenocam_pins()
+        elif not loaded:
             print("ERROR: Unable to access PhenoCam site information on PhenoCam server!")
+            self.phenocam_site_dictionary = {}
+
+        if tree_ok:
+            panel_built = hasattr(self, "phenocam_table")
+            if loaded:
+                self._phenocam_apply_refresh(cameras, rois)
+            else:
+                self.populate_phenocam_tree(cameras, rois)
+                if not panel_built:
+                    self.setup_phenocam_right_panel()   # also restores the saved selections
+                else:
+                    # The tab was built empty after a failed startup: restore the saved selections now
+                    self._phenocam_restore_state()
+                    self.phenocam_image_panel.showMessage(PHENOCAM_SELECT_SITE_MESSAGE)
+                self._phenocam_loaded = True
+        elif not hasattr(self, "phenocam_table"):
             # DEGRADE, DON'T BLOCK. PhenoCam being unreachable must not hold the
             # whole app at the splash screen: NEON and every other feature are
-            # independent of it. Mark this startup stage complete (with an empty
-            # site table) so the splash can dismiss and the app proceeds with
-            # PhenoCam features simply unavailable.
-            self.phenocam_site_dictionary = {}
-            # Build the tab anyway so it shows its own layout (Site Preview title, search,
-            # download table) instead of the placeholder labels from the .ui file.
+            # independent of it. Build the tab anyway so it shows its own layout
+            # (Site Preview title, search, download table) instead of the
+            # placeholder labels from the .ui file.
             try:
                 self.setup_phenocam_right_panel()
-                self.phenocam_image_panel.showMessage(self._phenocam_startup_fetcher.unavailable_message)
+                self.phenocam_image_panel.showMessage(failure)
             except Exception as _e:
                 print(f"[PhenoCam startup] Could not build the PhenoCam tab: {_e}")
-            self._phenocam_startup_ready = True
-            self._check_and_dismiss_splash()
-            self._report_startup_failure(self._phenocam_startup_fetcher.unavailable_message)
-            return
-        self.phenocam_site_dictionary = data
-        for site_id, info in self.phenocam_site_dictionary.items():
-            try:
-                from urllib.parse import urljoin
-                _pc_base = "https://phenocam.nau.edu"
-                _link = info.get("link") if hasattr(info, "get") else None
-                href = urljoin(_pc_base, _link) if _link else f"{_pc_base}/webcam/sites/{site_id}/"
-                self.osm_widget.add_pin(
-                    info["lat"], info["lon"], color="yellow",
-                    label=self._osm_pin_label(site_id, info, href=href, base_url=_pc_base), group="PhenoCam")
-            except Exception as _e:
-                print(f"[WARN] PhenoCam pin {site_id!r} skipped: {_e}")
-        self.populate_phenocam_tree()
-        self.setup_phenocam_right_panel()
+        elif not loaded:
+            self.phenocam_image_panel.showMessage(failure)
 
         self._phenocam_startup_ready = True
         self._check_and_dismiss_splash()
+        if refreshing:
+            self._refresh_source_done("PhenoCam", failure)
+        elif failure is not None:
+            self._report_startup_failure(failure)
+
+    def _phenocam_apply_refresh(self, cameras, rois):
+        """Replace the PhenoCam sites with refetched ones, keeping the user's checked sites, ranges,
+        search text and selection. Checked sites no longer listed are dropped."""
+        tree = self.treeWidget_PhenoCam
+        current_site = self._phenocam_get_selected_sitename()
+        current_roi = self._phenocam_get_selected_roi_name()
+
+        self.populate_phenocam_tree(cameras, rois)   # checks come from _pc_rows; drops rows of vanished sites
+
+        for i in range(tree.topLevelItemCount()):
+            site_item = tree.topLevelItem(i)
+            if site_item.data(0, QtCore.Qt.UserRole) != current_site:
+                continue
+            target = site_item
+            if current_roi:
+                for c in range(site_item.childCount()):
+                    if site_item.child(c).data(0, QtCore.Qt.UserRole + 2) == current_roi:
+                        target = site_item.child(c)
+                        break
+            tree.blockSignals(True)
+            tree.setCurrentItem(target)
+            tree.blockSignals(False)
+            break
+
+        # First and last image dates and the image counts are online data too: read them again
+        for worker in (self._pc_daily_worker, self._pc_count_worker):
+            if worker is not None:
+                worker.cancel()
+        self._pc_daily_worker = None
+        self._pc_count_worker = None
+        self._pc_daily.clear()
+        self._pc_day_cache.clear()
+        self._pc_day_failed.clear()
+        t = self.phenocam_table
+        for r in range(1, t.rowCount()):
+            dates = self._phenocam_records.get(t.item(r, 0).text(), {}).get("dates", {})
+            t.item(r, 1).setText(dates.get("first", ""))
+            t.item(r, 2).setText(dates.get("last", ""))
+        self._phenocam_schedule_count()
+        self._phenocam_schedule_save()
 
     def _check_and_dismiss_splash(self):
         """Dismiss splash only when USGS, NEON, and PhenoCam have all completed."""
@@ -2528,45 +3084,10 @@ class MainWindow(QMainWindow):
         except Exception as _e:
             print(f"[WARN] NEON pins skipped: {_e}")
 
-        # POPULATE THE MAP WITH BLUE PINS FOR SD MESONET STATIONS
-        try:
-            from appcore.geomaps.SDMESONET import SDMesonet
-            sd_df = SDMesonet().get_dataframe()
-            self.osm_widget.add_sdmesonet_pins(sd_df, group="MESONET")
-        except Exception as e:
-            print(f"SD Mesonet pins skipped: {e}")
-
-        # POPULATE THE MAP WITH EAR-OF-CORN PINS (RED HUSKS, YELLOW CORN) FOR NE MESONET STATIONS
-        try:
-            from appcore.geomaps.NEMESONET import NEMesonet, CORN_SVG
-            ne_df = NEMesonet().get_dataframe()
-            self.osm_widget.add_nemesonet_pins(ne_df, CORN_SVG, group="MESONET")
-        except Exception as e:
-            print(f"NE Mesonet pins skipped: {e}")
-
-        # POPULATE THE MAP WITH SAGUARO PINS FOR ARIZONA AZMET STATIONS
-        try:
-            from appcore.geomaps.AZMET import AZMet, SAGUARO_SVG
-            az_df = AZMet().get_dataframe()
-            self.osm_widget.add_azmet_pins(az_df, SAGUARO_SVG, group="MESONET")
-        except Exception as e:
-            print(f"AZMet pins skipped: {e}")
-
-        # POPULATE THE MAP WITH SUNFLOWER PINS FOR KANSAS MESONET STATIONS
-        try:
-            from appcore.geomaps.KSMESONET import KSMesonet, SUNFLOWER_SVG
-            ks_df = KSMesonet().get_dataframe()
-            self.osm_widget.add_kansas_pins(ks_df, SUNFLOWER_SVG, group="MESONET")
-        except Exception as e:
-            print(f"Kansas Mesonet pins skipped: {e}")
-
-        # POPULATE THE MAP WITH BLACK-AND-GOLD CORN PINS FOR ISU SOIL MOISTURE (IOWA) STATIONS
-        try:
-            from appcore.geomaps.ISUSM import ISUSoilMoisture, IOWA_CORN_SVG
-            ia_df = ISUSoilMoisture().get_dataframe()
-            self.osm_widget.add_isusm_pins(ia_df, IOWA_CORN_SVG, group="MESONET")
-        except Exception as e:
-            print(f"ISU Soil Moisture pins skipped: {e}")
+        # POPULATE THE MAP WITH THE WEATHER STATION NETWORKS (SD MESONET, NE MESONET, AZMET, KANSAS MESONET,
+        # ISU SOIL MOISTURE). All are fetched at the same time in the background; each network's pins appear
+        # as soon as it arrives (see MESONET_NETWORKS).
+        self._start_mesonet_fetch()
 
         # ADD A PIN FOR FLAGSTAFF, AZ WHERE NORTHERN ARIZONA UNIVERSITY IS LOCATED.
         self.osm_widget.add_pin(35.1878, -111.6528, color="blue", label="Northern Arizona University")
@@ -2574,7 +3095,7 @@ class MainWindow(QMainWindow):
         # CENTER MAP ON LINCOLN, NE WHERE THE UNIVERSITY OF NEBRASKA-LINCOLN IS LOCATED.
         self.osm_widget.set_center(40.8136, -96.7026, zoom=12, add_marker=True, label="Lincoln, NE", color="red")
 
-    def populate_phenocam_tree(self):
+    def populate_phenocam_tree(self, cameras_df=None, rois_df=None):
         """
         Populate the PhenoCam tree widget.
           Top-level items : site name only
@@ -2584,9 +3105,12 @@ class MainWindow(QMainWindow):
              └─ Hyperlink items (opened in browser on click)
         """
         import pandas as pd
-        api = Phenocam_API()
-        cameras_df = api.get_cameras(all_records=True)
-        rois_df    = api.get_roilists(all_records=True)
+        if cameras_df is None:   # lists not fetched in the background (PhenoCamCamerasFetcher)
+            api = Phenocam_API()
+            cameras_df = api.get_cameras(all_records=True)
+            rois_df    = api.get_roilists(all_records=True)
+        if rois_df is None:
+            rois_df = pd.DataFrame()
 
         def get_col(*candidates):
             for c in candidates:
@@ -2670,7 +3194,9 @@ class MainWindow(QMainWindow):
             site_item = QTreeWidgetItem([str(site_name)])
             site_item.setData(0, QtCore.Qt.UserRole, str(site_name))
             site_item.setFlags(site_item.flags() | QtCore.Qt.ItemIsUserCheckable)
-            site_item.setCheckState(0, QtCore.Qt.Unchecked)
+            # Checked if it has a row in the download table (keeps the user's checks on Refresh)
+            site_item.setCheckState(0, QtCore.Qt.Checked if str(site_name) in getattr(self, "_pc_rows", {})
+                                    else QtCore.Qt.Unchecked)
 
             row = group.iloc[0]
 
@@ -2780,7 +3306,7 @@ class MainWindow(QMainWindow):
         self.treeWidget_PhenoCam.collapseAll()
         self.treeWidget_PhenoCam.blockSignals(False)
         if hasattr(self, "phenocam_table"):
-            self._phenocam_rebuild_table()
+            self._phenocam_rebuild_table()   # drops rows of sites no longer listed
             self._phenocam_apply_filter()
 
         ###JES - THIS INTERACTION WITH THE PHENOCAM SERVERS TAKES ON THE ORDER OF 4 MINUTES; SO I
@@ -2901,7 +3427,7 @@ class MainWindow(QMainWindow):
         # Zoomable panel around the label (label shows messages; the panel shows the image)
         self.phenocam_image_panel = ZoomImagePanel(self.phenocam_preview_label)
         self.phenocam_image_panel.setMinimumHeight(int(_phenocam_setting("PhenoCam_Preview_Min_Height_px")))
-        self.phenocam_image_panel.showMessage("Select a site to see its preview")
+        self.phenocam_image_panel.showMessage(PHENOCAM_SELECT_SITE_MESSAGE)
         self._phenocam_pixmap = None
 
         # Title over the image, matching the NEON and USGS tabs
@@ -3445,7 +3971,12 @@ class MainWindow(QMainWindow):
             return
         site = item.data(0, QtCore.Qt.UserRole)
         if item.checkState(0) == QtCore.Qt.Checked:
+            newly_checked = site not in self._pc_rows
             self._phenocam_add_site_row(site)
+            # The user checked a site: show its preview (selecting it loads the preview).
+            # Checks set by code (restoring saved selections) leave the preview alone.
+            if newly_checked and not self._pc_restoring and self.treeWidget_PhenoCam.currentItem() is not item:
+                self.treeWidget_PhenoCam.setCurrentItem(item)
         else:
             self._phenocam_remove_site_row(site)
         self._phenocam_apply_filter()
@@ -3678,6 +4209,8 @@ class MainWindow(QMainWindow):
         def _on_result(pixmap, err, is_midday):
             if self._phenocam_preview_fetcher is not fetcher:
                 return   # result from a site the user has since moved away from
+            if isinstance(pixmap, QtGui.QImage):
+                pixmap = QtGui.QPixmap.fromImage(pixmap)   # made here, on the GUI thread
             if pixmap is None:
                 self._phenocam_pixmap = None
                 self.phenocam_image_title_label.setText(SITE_PREVIEW_TITLE)
@@ -4213,9 +4746,7 @@ class MainWindow(QMainWindow):
         self._neon_layout_built = True
 
         # Products for every site in one request, in the background
-        self._neon_products_fetcher = NEONSitesProductsFetcher(parent=self)
-        self._neon_products_fetcher.result.connect(self._neon_products_received)
-        self._neon_products_fetcher.start()
+        self._start_neon_products_fetch()
         self._neon_apply_filter()
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -4327,19 +4858,46 @@ class MainWindow(QMainWindow):
         tree.blockSignals(False)
 
     def _neon_products_received(self, data):
+        self._neon_products_loading = False
         if data is None:
-            print("[NEON] Could not load the data product lists; product branches stay empty.")
-            tree = self.NEON_listboxSites
-            for i in range(tree.topLevelItemCount()):
-                branch = self._neon_branch(tree.topLevelItem(i), "products")
-                if branch is not None:
-                    branch.setText(0, "Data products (unavailable)")
+            if self._neon_products:
+                print("[NEON] Could not refresh the data product lists; the earlier lists are kept.")
+            else:
+                print("[NEON] Could not load the data product lists; product branches stay empty.")
+                tree = self.NEON_listboxSites
+                for i in range(tree.topLevelItemCount()):
+                    branch = self._neon_branch(tree.topLevelItem(i), "products")
+                    if branch is not None:
+                        branch.setText(0, "Data products (unavailable)")
+            self._neon_part_done("products", "unavailable")
             return
         self._neon_products = data
+        # Checked products that no longer exist are dropped; the rest take the new availability.
+        for key, info in list(self._neon_rows.items()):
+            site, code = key
+            prod = next((p for p in data.get(site, {}).get("products", []) if p["code"] == code), None)
+            if prod is None:
+                self._neon_remove_row(key)
+            else:
+                self._neon_update_row_product(key, prod)
         tree = self.NEON_listboxSites
         for i in range(tree.topLevelItemCount()):
             self._neon_fill_products(tree.topLevelItem(i))
         self._neon_apply_filter()
+        self._neon_part_done("products")
+
+    def _neon_update_row_product(self, key, prod):
+        """A checked product's table row takes the product's refetched availability."""
+        self._neon_rows[key]["product"] = prod
+        months = prod.get("months", [])
+        t = self.NEON_selected_products
+        for r in range(1, t.rowCount()):
+            it = t.item(r, 0)
+            if it is not None and it.data(QtCore.Qt.UserRole) == key:
+                avail = t.item(r, 2)
+                if avail is not None:
+                    avail.setText(f"{sorted(months)[0]} to {sorted(months)[-1]}" if months else "")
+                break
 
     def _neon_checked_count(self):
         return len(self._neon_rows)
@@ -4618,7 +5176,13 @@ class MainWindow(QMainWindow):
             return
         site = item.data(0, QtCore.Qt.UserRole)
         if item.checkState(0) == QtCore.Qt.Checked:
+            newly_checked = (site, prod["code"]) not in self._neon_rows
             self._neon_add_row(site, prod)
+            # The user checked a product: select its site, which shows the site's preview.
+            # Checks set by code block the tree's signals.
+            site_item = item.parent().parent() if item.parent() is not None else None
+            if newly_checked and site_item is not None and self.NEON_listboxSites.currentItem() is not site_item:
+                self.NEON_listboxSites.setCurrentItem(site_item)
         else:
             self._neon_remove_row((site, prod["code"]))
         self._neon_apply_filter()
@@ -4660,72 +5224,76 @@ class MainWindow(QMainWindow):
         return jobs
 
     def NEON_SiteClicked(self, item, previous=None):
+        """A NEON site was selected: fetch its information in the background, then show its details,
+        its products and its preview. Only the most recently selected site's result is used."""
         global SITECODE
-        global gWebImagesAvailable
-        global gProcessClick
-        global gWebImageCount
 
         if item is None or item.parent() is not None:
             return
 
         print("NEON Site selected...")
-        try:
-            # gProcessClick is checked to see if another process is already handling a click event (gProcessClick == 0).
-            # If not, it sets gProcessClick to 1 to prevent concurrent clicks.
+        site_code = item.data(0, QtCore.Qt.UserRole) or item.text(0).split(' - ')[0]
+        SITECODE = site_code
 
-            if gProcessClick == 0:
-                gProcessClick = 1
+        previous = getattr(self, "_neon_preview_fetcher", None)
+        if previous is not None and hasattr(previous, "cancel"):
+            previous.cancel()
+        self._neon_preview_fetcher = None   # ignore a preview search still running for the previous site
+        self._show_image_message("neon", "Loading site preview...")
+        self.labelLatestImageTitle.setText(SITE_PREVIEW_TITLE)
 
-                # --------------------------------------------------------------------------------
-                # --------------------------------------------------------------------------------
-                print("Updating site info...")
+        print(f'Fetching site info from NEON server for {site_code}...')
+        fetcher = NEONSiteInfoFetcher(site_code, parent=self)
+        fetcher.result.connect(lambda code, js, reason, f=fetcher: self._neon_site_info_received(code, js, reason, f))
+        fetcher.finished.connect(fetcher.deleteLater)
+        self._neon_site_info_fetcher = fetcher
+        fetcher.start()
 
-                start_time = time.time()
-                SITECODE = NEON_updateSiteInfo(self)
-                end_time = time.time()
-                print ("NEON Site Info Elapsed Time: ", end_time - start_time)
+    def _neon_site_info_received(self, site_code, site_json, reason, fetcher):
+        global SITECODE
+        global DOMAINCODE
+        global gWebImagesAvailable
 
-                # --------------------------------------------------------------------------------
-                # --------------------------------------------------------------------------------
-                print("Updating site products...")
-                time.sleep(2.0)
+        if getattr(self, "_neon_site_info_fetcher", None) is not fetcher:
+            return   # result for a site the user has since moved away from
+        self._neon_site_info_fetcher = None
 
-                start_time = time.time()
-                num_matches, matches = self.NEON_updateSiteProducts(item)
-                end_time = time.time()
-                print ("NEON Site Products Elapsed Time: ", end_time - start_time)
+        if site_json is None:
+            gWebImagesAvailable = 0
+            self._show_image_message("neon", fetcher.unavailable_message)
+            App_QMessageBox('NEON Site Information',
+                            f'Could not retrieve information for NEON site {site_code}.\n\n{reason}',
+                            buttons=QMessageBox.Close).displayMsgBox()
+            print("NEON site selection complete.")
+            return
 
-                # --------------------------------------------------------------------------------
-                # --------------------------------------------------------------------------------
-                if num_matches > 0:
-                    strFirstProductID = matches[0]
-                    strProductID = strFirstProductID.split('.')[1]
-                    self._show_image_message("neon", "Loading site preview...")
-                    self.labelLatestImageTitle.setText(SITE_PREVIEW_TITLE)
-                    # NEON cameras are PhenoCam cameras, so the PhenoCam tab's midday search is reused.
-                    previous = getattr(self, "_neon_preview_fetcher", None)
-                    if previous is not None and hasattr(previous, "cancel"):
-                        previous.cancel()
-                    neon_camera = f"NEON.{DOMAINCODE}.{SITECODE}.DP1.{strProductID}"
-                    self._neon_preview_fetcher = PhenoCamPreviewFetcher(
-                        neon_camera, self,
-                        search_days=int(_phenocam_setting("PhenoCam_Preview_Search_Days")))
-                    fetcher = self._neon_preview_fetcher
-                    self._neon_preview_fetcher.result.connect(
-                        lambda pix, err, is_midday, f=fetcher: self._neon_preview_received(pix, err, is_midday, f))
-                    self._neon_preview_fetcher.start()
-                else:
-                    gWebImagesAvailable = 0
-                    previous = getattr(self, "_neon_preview_fetcher", None)
-                    if previous is not None and hasattr(previous, "cancel"):
-                        previous.cancel()
-                    self._neon_preview_fetcher = None   # ignore a search still running for the previous site
-                    self.labelLatestImageTitle.setText(SITE_PREVIEW_TITLE)
-                    self._show_image_message("neon", NO_IMAGE_MESSAGE)
+        SITECODE = site_code
+        DOMAINCODE = site_json['data']['domainCode']
 
-                gProcessClick = 0
-        except Exception:
-            gProcessClick = 0
+        tree = self.NEON_listboxSites
+        site_item = next((tree.topLevelItem(i) for i in range(tree.topLevelItemCount())
+                          if tree.topLevelItem(i).data(0, QtCore.Qt.UserRole) == site_code), None)
+        if site_item is not None:
+            NEON_updateSiteInfo(self, site_json, site_item)
+
+        num_matches, matches = self.NEON_updateSiteProducts(site_item, site_json)
+
+        if num_matches > 0:
+            strFirstProductID = matches[0]
+            strProductID = strFirstProductID.split('.')[1]
+            # NEON cameras are PhenoCam cameras, so the PhenoCam tab's midday search is reused.
+            neon_camera = f"NEON.{DOMAINCODE}.{SITECODE}.DP1.{strProductID}"
+            self._neon_preview_fetcher = PhenoCamPreviewFetcher(
+                neon_camera, self,
+                search_days=int(_phenocam_setting("PhenoCam_Preview_Search_Days")))
+            preview = self._neon_preview_fetcher
+            preview.result.connect(
+                lambda pix, err, is_midday, f=preview: self._neon_preview_received(pix, err, is_midday, f))
+            preview.start()
+        else:
+            gWebImagesAvailable = 0
+            self.labelLatestImageTitle.setText(SITE_PREVIEW_TITLE)
+            self._show_image_message("neon", NO_IMAGE_MESSAGE)
 
         print("NEON site selection complete.")
 
@@ -5246,8 +5814,17 @@ class MainWindow(QMainWindow):
         if column != 0 or item.parent() is not None or not (item.flags() & QtCore.Qt.ItemIsUserCheckable):
             return
         cam_id = item.data(0, QtCore.Qt.UserRole)
+        # Clicking a checkbox also emits itemClicked (right after this); _usgs_tree_item_clicked skips that
+        # click so unchecking leaves the preview alone. Checks set by code block the tree's signals.
+        self._usgs_toggled_item = item
+        QtCore.QTimer.singleShot(0, lambda: setattr(self, "_usgs_toggled_item", None))
         if item.checkState(0) == QtCore.Qt.Checked:
+            newly_checked = cam_id not in self._usgs_rows
             self._usgs_add_row(cam_id)
+            if newly_checked and self.USGS_listboxSites.currentItem() is not item:
+                # The user checked a camera: select it and show its preview
+                self.USGS_listboxSites.setCurrentItem(item)
+                self.USGS_SiteClicked(item)
         else:
             self._usgs_remove_row(cam_id)
         self._usgs_apply_filter()
@@ -5655,6 +6232,10 @@ class MainWindow(QMainWindow):
             return
 
         show_hidden = self.myHIVIS.toggle_show_hidden()
+        self._usgs_show_hidden = bool(show_hidden)   # kept when the cameras are refreshed
+        # The USGS client keeps its own camera list; without this, hidden cameras shown in the tree
+        # have no camera info, time zone or image folder in the client.
+        self.usgs.set_show_hidden(show_hidden)
 
         # Refresh the cached dictionary/list to reflect the new filter
         self.cameraDictionary = self.myHIVIS.get_camera_dictionary()
@@ -5701,12 +6282,14 @@ class MainWindow(QMainWindow):
             self._show_image_message("usgs", "Loading site preview...")
             if hasattr(self, '_usgs_image_title_label'):
                 self._usgs_image_title_label.setText(SITE_PREVIEW_TITLE)
-            if self._usgs_image_fetcher and self._usgs_image_fetcher.isRunning():
-                self._usgs_image_fetcher.quit()
-                self._usgs_image_fetcher.wait()
-            self._usgs_image_fetcher = USGSLatestImageFetcher(self.usgs, strCamID, parent=self)
-            self._usgs_image_fetcher.result.connect(self._on_usgs_latest_image_received)
-            self._usgs_image_fetcher.start()
+            # A fetch still running for the previous camera finishes in the background and its
+            # result is ignored (waiting for it here froze the window).
+            fetcher = USGSLatestImageFetcher(self.usgs, strCamID, parent=self)
+            fetcher.result.connect(
+                lambda code, pix, is_midday, f=fetcher: self._on_usgs_latest_image_received(code, pix, is_midday, f))
+            fetcher.finished.connect(fetcher.deleteLater)
+            self._usgs_image_fetcher = fetcher
+            fetcher.start()
 
             # Update table (row 0 is "All checked sites" in the code-built layout)
             if not getattr(self, "_usgs_layout_built", False):
@@ -5723,10 +6306,14 @@ class MainWindow(QMainWindow):
         self.NEON_DisplayLatestImage()
         self.NEON_DisplayLatestImage()
 
-    def _on_usgs_latest_image_received(self, code: int, pix, is_midday: bool):
+    def _on_usgs_latest_image_received(self, code: int, pix, is_midday: bool, fetcher=None):
+        if fetcher is not None and fetcher is not self._usgs_image_fetcher:
+            return   # result for a camera the user has since moved away from
+        if isinstance(pix, QtGui.QImage):
+            pix = QtGui.QPixmap.fromImage(pix)   # made here, on the GUI thread
         if code == 404 or pix is None:
             self.USGS_latestImage = []
-            fetcher = self.sender()
+            fetcher = fetcher or self.sender()
             self._show_image_message("usgs", getattr(fetcher, "unavailable_message", NO_IMAGE_MESSAGE))
             if hasattr(self, '_usgs_image_title_label'):
                 self._usgs_image_title_label.setText(SITE_PREVIEW_TITLE)
@@ -5773,15 +6360,12 @@ class MainWindow(QMainWindow):
                     break
             return
 
-        # Cancel any running fetch and start a new one
-        if self._nwis_fetcher and self._nwis_fetcher.isRunning():
-            self._nwis_fetcher.quit()
-            self._nwis_fetcher.wait()
-
-        self._nwis_fetcher = NWISParameterFetcher(
-            self.usgs._svc, nwis_id, cam_id, parent=self)
-        self._nwis_fetcher.finished.connect(self._on_nwis_params_fetched)
-        self._nwis_fetcher.start()
+        # A fetch still running for another camera is not waited for (that froze the window);
+        # its result still fills in that camera's own time series list.
+        fetcher = NWISParameterFetcher(self.usgs._svc, nwis_id, cam_id, parent=self)
+        fetcher.finished.connect(self._on_nwis_params_fetched)
+        self._nwis_fetcher = fetcher
+        fetcher.start()
 
     def _on_nwis_params_fetched(self, params: list, cam_id: str):
         """
@@ -5861,6 +6445,9 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------------------------------------------------------
     def _usgs_tree_item_clicked(self, item, column):
         """Only trigger site selection for top-level items."""
+        if item is getattr(self, "_usgs_toggled_item", None):
+            self._usgs_toggled_item = None
+            return   # a checkbox click; _usgs_item_changed already handled the preview
         if item.parent() is None:
             self.USGS_SiteClicked(item)
 
@@ -6687,49 +7274,6 @@ class MainWindow(QMainWindow):
             for key, value in hyperparameters.items():
                 print(f"  {key}: {value}")
 
-
-    def menubar_RefreshNEON(self):
-        # INITIALIZE GUI CONTROLS
-        # frame.NEON_listboxSites.setCurrentRow(1)
-
-        # GET LIST OF ALL SITES ON NEON
-        # if frame.checkBoxNEONSites.isChecked():
-        myNEON_API = NEON_API()
-        _, siteList = myNEON_API.readFieldSiteTable()
-        # else:
-        # NEON_FormatProductTable(frame.tableProducts)
-
-        if len(siteList) == 0:
-            pass
-            # frame.radioButtonHardDriveImages.setChecked(True)
-            # frame.radioButtonHardDriveImages.setDisabled(False)
-        # IF THERE ARE FIELD SITE TABLES AVAILABLE, ENABLE GUI WIDGETS PERTAINING TO WEB SITE DATA/IMAGES
-        else:
-            self.NEON_listboxSites.clear()
-
-            for site in siteList:
-                self.NEON_listboxSites.addTopLevelItem(self._neon_build_site_item(site))
-
-            self.NEON_listboxSites.collapseAll()
-            self._neon_apply_filter()
-
-            #JES - TEMPORARILY SET BARCO LAKE AS THE DEFAULT SELECTION
-            try:
-                default_item = self.NEON_listboxSites.topLevelItem(2)
-                if default_item:
-                    self.NEON_listboxSites.setCurrentItem(default_item)
-                    self.NEON_listboxSites.show()
-                    self.NEON_SiteClicked(default_item)
-            except Exception:
-                pass
-                pass
-
-        print("Initialize USGS product table...")
-        self.USGS_InitProductTable()
-        self.USGS_FormatProductTable(self.table_USGS_Sites)
-        self.NEON_FormatProductTableHeader()
-
-        self.show()
 
 
     # ==================================================================================================================
@@ -7894,13 +8438,14 @@ class MainWindow(QMainWindow):
     # ======================================================================================================================
     #
     # ======================================================================================================================
-    def NEON_updateSiteProducts(self, item):
-        site_json = NEON_fetchSiteInfoOrWarn(SITECODE, 'NEON Site Products')
+    def NEON_updateSiteProducts(self, item, site_json=None):
+        if site_json is None:   # not fetched by the caller
+            site_json = NEON_fetchSiteInfoOrWarn(SITECODE, 'NEON Site Products')
 
         self.NEON_listboxSiteProducts.clear()
 
         if site_json is None:
-            return
+            return 0, []
 
         for product in site_json['data']['dataProducts']:
             strText = product['dataProductCode'] + ": " + product['dataProductTitle']
@@ -7960,6 +8505,8 @@ class MainWindow(QMainWindow):
         global gWebImagesAvailable
         if fetcher is not None and getattr(self, "_neon_preview_fetcher", None) is not fetcher:
             return   # result from a site the user has since moved away from
+        if isinstance(pixmap, QtGui.QImage):
+            pixmap = QtGui.QPixmap.fromImage(pixmap)   # made here, on the GUI thread
         if pixmap and not pixmap.isNull():
             gWebImagesAvailable = 1
             self.NEON_latestImage = pixmap
@@ -8633,20 +9180,22 @@ def top_colors(image, n):
 # ======================================================================================================================
 # THIS FUNCTION UPDATES THE GUI WITH THE INFO FOR A NEON SITE SELECTED BY THE END-USER.
 # ======================================================================================================================
-def NEON_updateSiteInfo(self):
-
-    # EXTRACT THE SITE ID FROM UserRole (avoids parsing the display label)
-    item = self.NEON_listboxSites.currentItem()
-    if item is None:
-        return None
-    top = item if item.parent() is None else item.parent()
-
+def NEON_updateSiteInfo(self, siteInfo=None, top=None):
+    """Add the site's API fields to its tree item. siteInfo and top (the site's tree item) are passed
+    when the information was already fetched; otherwise the selected site's is fetched here."""
     global SITECODE
+    if top is None:
+        # EXTRACT THE SITE ID FROM UserRole (avoids parsing the display label)
+        item = self.NEON_listboxSites.currentItem()
+        if item is None:
+            return None
+        top = item if item.parent() is None else item.parent()
     SITECODE = top.data(0, QtCore.Qt.UserRole) or top.text(0).split(' - ')[0]
-    print (f'Fetching site info from NEON server for {SITECODE}...')
-    siteInfo = NEON_fetchSiteInfoOrWarn(SITECODE, 'NEON Site Information')
     if siteInfo is None:
-        return None
+        print (f'Fetching site info from NEON server for {SITECODE}...')
+        siteInfo = NEON_fetchSiteInfoOrWarn(SITECODE, 'NEON Site Information')
+        if siteInfo is None:
+            return None
 
     global DOMAINCODE
     DOMAINCODE = siteInfo['data']['domainCode']

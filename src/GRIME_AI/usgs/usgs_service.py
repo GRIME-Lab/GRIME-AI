@@ -192,10 +192,23 @@ class USGSService:
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
     def initialize(self) -> None:
-        """Fetch the camera list.  Tries the new NIMS endpoint first,
-        falls back to the legacy AWS Lambda endpoint if it fails.
-        The active endpoint is whatever was loaded from APIKeyManager
-        (defaults to ENDPOINT_NEW).
+        """Fetch the camera list and use it (see fetch_cameras and set_cameras)."""
+        self.set_cameras(self.fetch_cameras())
+
+    # --------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------
+    def set_cameras(self, cam_dict: Dict[str, dict]) -> None:
+        """Use this camera list (all cameras, hidden ones included), e.g. one fetched in the background."""
+        self._all_camera_dict = dict(cam_dict or {})
+        self._apply_hidden_filter()
+
+    # --------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------
+    def fetch_cameras(self) -> Dict[str, dict]:
+        """Fetch and return the camera list without storing it ({} on failure), so it can run in a
+        background thread and a failed fetch leaves the current list in place.
+        Tries the new NIMS endpoint first, falls back to the legacy AWS Lambda endpoint if it fails.
+        The active endpoint is whatever was loaded from APIKeyManager (defaults to ENDPOINT_NEW).
         """
         cam_dict: Dict[str, dict] = {}
 
@@ -239,8 +252,7 @@ class USGSService:
                 print(f"[USGSService] {label} endpoint failed: {e}")
                 cam_dict = {}
 
-        self._all_camera_dict = cam_dict
-        self._apply_hidden_filter()
+        return cam_dict
 
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
