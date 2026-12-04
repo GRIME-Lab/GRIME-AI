@@ -845,7 +845,8 @@ class ColorSegFeatureExport:
     def calcEntropy(self, img):
         entropy = []
 
-        hist = cv2.calcHist([img], [0], None, [256], [0, 255])
+        # The upper bound is exclusive: [0, 256] puts each of the 256 gray levels, including 255, in its own bin.
+        hist = cv2.calcHist([img], [0], None, [256], [0, 256])
         total_pixel = img.shape[0] * img.shape[1]
 
         for item in hist:
@@ -940,8 +941,8 @@ class ColorSegFeatureExport:
         except Exception:
             pass
 
-        # Plot the F    self._book = load_workbook(self._handles.handle, **engine_kwargs)ourier radial profile
-        plt.figure(figsize=(6, 4))
+        # Plot the Fourier radial profile
+        fig = plt.figure(figsize=(6, 4))
         plt.plot(fourier_features, marker='o')
         plt.title(f"Fourier Radial Profile - {file_name}")
         plt.xlabel("Radial Bin")
@@ -951,15 +952,21 @@ class ColorSegFeatureExport:
         # Handle plot based on user option
         plot_filename = os.path.join(plot_folder, f"{file_name}_fourier_profile.png")
         if plot_option in ["file", "both"]:
-            plt.savefig(plot_filename)  # Save the plot to a file
+            fig.savefig(plot_filename)  # Save the plot to a file
+        png = None
         if plot_option in ["embed", "both"]:
-            plt.savefig("temp_plot.png")  # Temporary file to embed the plot
-            plt.close()
+            # Render to memory to embed the plot; no temporary file is left behind.
+            import io
+            png = io.BytesIO()
+            fig.savefig(png, format="png")
+            png.seek(0)
+        plt.close(fig)
 
+        if png is not None:
             # Open the workbook to embed the plot
             workbook = load_workbook(excel_filename)
             worksheet = workbook[f"{file_name}_Fourier"]
-            img = ExcelImage("temp_plot.png")
+            img = ExcelImage(png)
             worksheet.add_image(img, "B10")  # Embed image at cell B10
             workbook.save(excel_filename)
 

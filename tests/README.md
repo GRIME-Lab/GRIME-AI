@@ -124,6 +124,65 @@ Tests `Color.py`: image loading, K-means color quantization, dominant HSV colors
 | test_segment_colors_hue_wraps_around | Hues match across the 179 to 0 wrap, within 8 below and 15 above a cluster |
 | test_segment_colors_limits_are_parameters | The hue and saturation limits can be passed in |
 
+## test_color_seg_feature_export.py
+
+Tests `dialogs/color_segmentation/color_seg_feature_export.py`: per-image masks, masked texture, column layout, CSV rows and the XLSX workbook, on synthetic images whose answers are known.
+
+| Test | What it checks |
+| --- | --- |
+| test_load_image_mask_binary | A binary mask file marks every non-zero pixel as inside |
+| test_load_image_mask_class_index | A class-index mask marks only pixels equal to the chosen class |
+| test_load_image_mask_color_file_is_converted_to_gray | A color mask file is converted to gray before use |
+| test_load_image_mask_reasons | A missing, wrong-size or empty mask gives no mask and a reason |
+| test_erode_shrinks_by_kernel_and_treats_border_as_outside | Erosion removes the filter footprint and treats the image edge as outside |
+| test_masked_glcm_contrast_matches_unmasked_glcm | With a full mask, GLCM contrast equals the unmasked GLCM contrast |
+| test_masked_glcm_contrast_of_checkerboard | A checkerboard gives GLCM contrast 255²/2 |
+| test_masked_glcm_ignores_pixels_outside_mask | Noise outside the mask does not change GLCM contrast |
+| test_masked_texture_with_too_few_samples_is_none | Every texture method gives no value when too few pixels are inside |
+| test_masked_lbp_entropy_of_flat_region_is_zero | A flat region has LBP entropy 0 |
+| test_masked_wavelet_detail_var_of_flat_region_is_zero | A flat region has wavelet detail variance 0 |
+| test_block_all_marks_only_fully_inside_blocks | Wavelet blocks count only when every pixel is inside |
+| test_largest_inside_rect_matches_brute_force | The largest rectangle inside a mask matches a brute-force search |
+| test_largest_inside_rect_of_full_mask_is_whole_image | A full mask gives the whole image |
+| test_compute_texture_scalars_order_and_selection | Only the selected texture methods are computed, in a fixed order |
+| test_compute_texture_scalars_all_methods_on_flat_image | All texture methods run, and a flat image gives 0 |
+| test_compute_texture_scalars_too_small_writes_placeholder | An image too small for texture gives -999 for every method |
+| test_compute_texture_scalars_downsamples_large_images | Images are reduced to at most 512 pixels on the long side before texture |
+| test_entropy_of_flat_image_is_zero | A flat image has entropy 0 |
+| test_entropy_of_two_equal_levels_is_one_bit | Two equally common gray levels give 1 bit |
+| test_entropy_counts_white_pixels | Pixels at 255 are counted in the entropy |
+| test_entropy_accepts_inside_pixel_strip | Entropy works on the inside-pixel strip used for polygon ROIs |
+| test_create_hyperlink_is_one_quoted_csv_field | The image hyperlink is one quoted CSV field |
+| test_create_hyperlink_with_comma_in_path | A hyperlink to a path with a comma reads back as one CSV field |
+| test_region_layout_whole_image_columns | Whole-image columns and their order |
+| test_region_layout_roi_columns_are_prefixed_and_split_by_sheet | ROI columns carry the ROI name and go to the right XLSX sheet |
+| test_region_layout_mask_adds_area_columns | A per-image mask adds area columns |
+| test_texture_columns_need_the_texture_flag | Texture columns appear only when Texture is selected |
+| test_layout_order_whole_rois_then_mask | Columns run whole image, then each ROI, then the mask |
+| test_csv_line_inserts_blank_column_between_groups | A blank CSV column separates regions |
+| test_fmt | Values are written with the right number of decimals; -999 stays an integer |
+| test_flags_from_params | Feature switches are read from the color segmentation settings |
+| test_roi_specs_from_roi_objects | Rectangle and polygon ROIs become plain data for worker processes |
+| test_roi_values_use_only_pixels_inside_the_roi | Each ROI's greenness and intensity use only its own pixels |
+| test_polygon_roi_excludes_bounding_box_corners | A polygon ROI ignores pixels in its bounding box but outside the polygon |
+| test_hsv_hue_is_reported_in_degrees | Dominant hue is reported in degrees (green near 120) |
+| test_uniform_region_with_more_clusters_than_colors | Extra color clusters on a uniform region get -999 and coverage 0 |
+| test_roi_outside_image_gets_no_values | An ROI outside the image, or with no area, gets no values |
+| test_roi_smaller_than_clustering_needs_gets_no_values | An ROI too small for color clustering gets no values |
+| test_header_and_row_have_the_same_columns | The CSV header and each data row have the same columns |
+| test_feature_row_mask_region | Mask features include area, area fraction and greenness inside the mask |
+| test_feature_row_missing_mask_writes_placeholders | A missing mask writes -999 in every mask column |
+| test_compute_image_row_missing_file | A missing image gives no row |
+| test_compute_image_row_bad_image_does_not_raise | An unreadable image gives no row instead of stopping the export |
+| test_write_feature_xlsx_sheets_and_separators | The XLSX has the right sheets, hyperlinks, values and gray separator columns |
+| test_write_feature_xlsx_with_no_records | No XLSX is written when there are no rows |
+| test_extract_roi_features_writes_csv_and_xlsx_in_order | A folder export writes the CSV and XLSX in image order and skips missing images |
+| test_extract_features_with_nothing_selected_returns_early | Nothing is written when neither Whole Image nor an ROI is selected |
+| test_training_data_filenames_share_a_stem | The CSV and XLSX share one TrainingData_ file name |
+| test_extract_texture_and_save_file_option | The texture workbook and Fourier plot file are written |
+| test_extract_texture_and_save_closes_its_figure | Each plot is closed after it is saved |
+| test_extract_texture_and_save_embed_leaves_no_temp_file | An embedded plot leaves no temporary file behind |
+
 ## test_convergence_analysis.py
 
 Tests `ml_core/convergence_analysis.py`: trend fitting, noise, meaningful-improvement projection and early-stopping bookkeeping, on loss curves built from known formulas.
@@ -615,6 +674,39 @@ Tests `ml_core/seasonal_only.py`: keeping only images from selected seasons, usi
 | test_filter_season_only_single_season | The single-season version gives the same split |
 | test_unparseable_names_are_excluded | Names without a USGS date are excluded |
 
+## test_sensor_image_correlator.py
+
+Tests `SensorImageCorrelator.py`: matching USGS HIVIS image times to NWIS sensor readings, time zones, tolerance, match status, gaps and the CSV/XLSX report. Uses small sensor files written by the tests; no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_scan_images_parses_utc_and_skips_others | Image times are read from file names; other files and bad names are skipped |
+| test_scan_images_recursive | Subfolders are searched only when asked |
+| test_scan_images_missing_folder | A missing image folder gives no images |
+| test_sensor_times_converted_to_utc | Sensor times in UTC, CDT, CST, EDT and AKST convert to UTC |
+| test_unknown_time_zone_treated_as_utc_and_reported | An unknown time zone is treated as UTC and reported |
+| test_unparseable_sensor_rows_dropped_and_counted | Rows with bad times are dropped and counted |
+| test_sensor_rows_sorted_and_parameter_columns_found | Sensor rows are sorted by time and value columns are found |
+| test_sensor_file_without_datetime_column | A file without a datetime column is rejected |
+| test_raw_rdb_file_drops_format_row_and_names_parameters | A raw NWIS RDB file is read and its columns are named from its header |
+| test_reformatted_csv_takes_names_from_sibling_rdb | A CSV takes column names from an RDB file beside it |
+| test_water_data_api_csv_columns | The CSV GRIME AI writes from the USGS Water Data API is read |
+| test_parse_rdb_descriptions_skips_header_line | RDB parameter descriptions are read; the header line and a missing file give none |
+| test_detect_interval_is_median_spacing | The sampling interval is the median spacing |
+| test_detect_interval_ignores_repeated_times | Repeated times do not shrink the interval to zero |
+| test_detect_interval_needs_two_distinct_times | Fewer than two distinct times give no interval |
+| test_nearest_returns_signed_offset | The nearest time and its signed offset are found |
+| test_find_gaps_reports_missing_samples | Gaps longer than 1.5 intervals are reported with the number of missing samples |
+| test_correlate_report | Match status, offsets, summary counts, tolerance and gaps in the CSV and XLSX |
+| test_correlate_highlights_rows_by_status | Partial and unmatched rows are highlighted in the XLSX |
+| test_correlate_explicit_tolerance | A tolerance given by the user is used |
+| test_correlate_progress_errors_are_ignored | An error in the progress callback does not stop the report |
+| test_correlate_with_nothing_raises | No images and no sensor rows is an error |
+| test_correlate_with_sensor_header_only | A sensor file with no rows reports every image as No sensor data |
+| test_correlate_with_duplicate_images_in_subfolders | The same images in two subfolders are matched without error |
+| test_sensor_values_for_images_keeps_order | Sensor values come back in image order, with No timestamp for unnamed images |
+| test_sensor_values_for_images_partial_and_empty | Partial and empty readings are labeled |
+
 ## test_site_config_manager.py
 
 Tests `utils/site_config_manager.py`: the site config editor's core and command line. Datasets are small generated folders. The GUI editor is left for the GUI tests.
@@ -804,7 +896,7 @@ Tests `usgs/usgs_service.py`: camera list, hidden cameras, image dates, image li
 
 ## test_vegetation_indices.py
 
-Tests `vegetation_indices.py`: greenness indices on solid-color images with known answers.
+Tests `vegetation_indices.py`: all 39 greenness indices on solid-color images with known answers, checked against their published formulas.
 
 | Test | What it checks |
 | --- | --- |
@@ -819,3 +911,11 @@ Tests `vegetation_indices.py`: greenness indices on solid-color images with know
 | test_one_pixel_wide_images | One-pixel-wide images are handled |
 | test_zero_denominator_records_failure_value | A zero denominator records -999 |
 | test_ndvi_and_rgi_reference_values | NDVI and RGI match reference values |
+| test_reference_table_covers_every_index | Every index has a reference value |
+| test_every_index_matches_its_formula | All 39 indices match their published formulas |
+| test_every_index_is_independent_of_image_size | No index depends on image or ROI size |
+| test_vndvi_is_higher_for_greener_pixels | vNDVI is positive and higher for greener pixels |
+| test_inside_pixel_strip_gives_same_value_as_patch | The inside-pixel strip used for polygon ROIs gives the same values as the patch |
+| test_empty_image_records_failure_value | An empty image records -999 |
+| test_unknown_index_name_is_returned_unchanged | An unknown index name is left unchanged |
+| test_greenness_index_accessors | GreennessIndex stores and returns its name and value |

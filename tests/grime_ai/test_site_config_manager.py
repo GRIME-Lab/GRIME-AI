@@ -1,3 +1,12 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@huskers.unl.edu, johnstranzl@gmail.com
+# Created: Dec 4, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
 """utils/site_config_manager.py: the site config editor's core and command line: split checks, file round trips,
 training-folder discovery, label consistency, training categories and the CLI flags. The GUI editor is left for
 the GUI tests.

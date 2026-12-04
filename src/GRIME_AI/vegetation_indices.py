@@ -12,6 +12,9 @@ from typing import Final
 
 from appcore.App_Utils import App_Utils
 
+# Weight of red in the Vegetative Index, VEG = G / (R^a * B^(1 - a)). (Hague et al., 2006)
+VEG_ALPHA: Final[float] = 0.667
+
 
 '''
 https://www.plantsciencejournal.com/apdf/jpsp-aid1124.pdf
@@ -213,9 +216,13 @@ class Vegetation_Indices:
             CIVE = -999.0
         return CIVE
 
-    def compute_Excess_Blue(self, blue_sum, green_sum):
+    def compute_Excess_Blue(self, blue_sum, green_sum, red_sum):
+        '''
+        ExB = 1.4b - g, where b and g are chromatic coordinates (channel / (R + G + B)).
+        '''
         try:
-            ExB = 1.4 * blue_sum - green_sum
+            total = red_sum + green_sum + blue_sum
+            ExB = 1.4 * (blue_sum / total) - (green_sum / total)
         except ValueError:
             ExB = -999.0
         return ExB
@@ -269,9 +276,13 @@ class Vegetation_Indices:
             ExGR = -999.0
         return ExGR
 
-    def compute_Excess_Red(self, red_sum, green_sum):
+    def compute_Excess_Red(self, red_sum, green_sum, blue_sum):
+        '''
+        ExR = 1.4r - g, where r and g are chromatic coordinates (channel / (R + G + B)). (Meyer and Neto, 2008)
+        '''
         try:
-            ExR = 1.4 * red_sum - green_sum
+            total = red_sum + green_sum + blue_sum
+            ExR = 1.4 * (red_sum / total) - (green_sum / total)
         except ValueError:
             ExR = -999.0
         return ExR
@@ -313,7 +324,7 @@ class Vegetation_Indices:
 
     def compute_Overall_Hue_Index(self, red_sum, green_sum, blue_sum):
         try:
-            HUE = math.atan(2 * (blue_sum - green_sum - red_sum) / (3.5 * (green_sum - red_sum)))
+            HUE = math.atan(2 * (blue_sum - green_sum - red_sum) / (30.5 * (green_sum - red_sum)))
         except ValueError:
             HUE = -999.0
         return HUE
@@ -448,7 +459,7 @@ class Vegetation_Indices:
 
     def compute_Vegetative_Index(self, red_sum, green_sum, blue_sum):
         try:
-            VEG = green_sum / (red_sum**0.667 * blue_sum**0.334)
+            VEG = green_sum / (red_sum**VEG_ALPHA * blue_sum**(1.0 - VEG_ALPHA))
         except ValueError:
             VEG = -999.0
         return VEG
@@ -461,10 +472,14 @@ class Vegetation_Indices:
         return VIgreen
 
     def compute_Visible_NDVI(self, red_sum, green_sum, blue_sum):
+        '''
+        vNDVI = 0.5268 * r^-0.1294 * g^0.3389 * b^-0.3118, where r, g, b are chromatic
+        coordinates (channel / (R + G + B)). (Costa et al., 2020)
+        '''
         try:
-            vNDVI = 0.5268 * ((red_sum / (red_sum + green_sum + blue_sum)) -
-                             0.1294 * (green_sum / (red_sum + green_sum + blue_sum))**0.3389 *
-                             (blue_sum / (red_sum + green_sum + blue_sum)) - 0.3118)
+            total = red_sum + green_sum + blue_sum
+            vNDVI = (0.5268 * (red_sum / total) ** -0.1294 * (green_sum / total) ** 0.3389
+                     * (blue_sum / total) ** -0.3118)
         except ValueError:
             vNDVI = -999.0
 
@@ -486,8 +501,13 @@ class Vegetation_Indices:
             myApp_Utils = App_Utils()
             red, green, blue = myApp_Utils.separateChannels(image)
             red_sum, green_sum, blue_sum = myApp_Utils.sumChannels(red, green, blue)
+            # Per-pixel means, so no index depends on the number of pixels in the image or ROI.
+            # Ratio indices are unchanged; indices built on channel values (BI, IPCA, TGI, SAVI, VEG)
+            # would otherwise grow with the pixel count.
             # Plain floats: division by zero raises instead of silently producing inf/nan.
-            red_sum, green_sum, blue_sum = float(red_sum), float(green_sum), float(blue_sum)
+            n_pixels = float(red.size)
+            red_sum, green_sum, blue_sum = (float(red_sum) / n_pixels, float(green_sum) / n_pixels,
+                                            float(blue_sum) / n_pixels)
 
             if greenness.get_name() == self.NDVI:
                 greenness.set_value(self.compute_NDVI(red_sum, green_sum, blue_sum))
@@ -519,7 +539,7 @@ class Vegetation_Indices:
                 return greenness
 
             if greenness.get_name() == self.ExB:
-                greenness.set_value(self.compute_Excess_Blue(blue_sum, green_sum))
+                greenness.set_value(self.compute_Excess_Blue(blue_sum, green_sum, red_sum))
                 return greenness
 
             if greenness.get_name() == self.ExGR:
@@ -527,7 +547,7 @@ class Vegetation_Indices:
                 return greenness
 
             if greenness.get_name() == self.ExR:
-                greenness.set_value(self.compute_Excess_Red(red_sum, green_sum))
+                greenness.set_value(self.compute_Excess_Red(red_sum, green_sum, blue_sum))
                 return greenness
 
             if greenness.get_name() == self.GCC:

@@ -342,10 +342,15 @@ class SensorImageCorrelator:
     # ==================================================================================================================
     @staticmethod
     def _detect_interval(times: pd.Series) -> Optional[timedelta]:
-        """Median spacing between consecutive timestamps, or None if < 2 samples."""
+        """Median spacing between consecutive distinct timestamps, or None if there are
+        fewer than two distinct times. Repeated timestamps (e.g. the same image in two
+        subfolders) are ignored, so the interval is never zero."""
         if len(times) < 2:
             return None
         diffs = times.diff().dropna()
+        diffs = diffs[diffs > pd.Timedelta(0)]
+        if diffs.empty:
+            return None
         med = diffs.median()
         return med.to_pytimedelta() if hasattr(med, "to_pytimedelta") else med
 

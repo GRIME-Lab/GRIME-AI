@@ -1,3 +1,12 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@huskers.unl.edu, johnstranzl@gmail.com
+# Created: Oct 29, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
 """Greenness indices computed on synthetic solid-color images, where the exact answer is known."""
 import numpy as np
 import pytest
@@ -98,3 +107,106 @@ def test_ndvi_and_rgi_reference_values(vi):
     img = solid_rgb(40, 100, 60)
     assert vi.get_greenness(GreennessIndex(Vegetation_Indices.NDVI), img).get_value() == pytest.approx(60 / 140)
     assert vi.get_greenness(GreennessIndex(Vegetation_Indices.RGI), img).get_value() == pytest.approx(2.5)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Every index, through get_greenness
+# ----------------------------------------------------------------------------------------------------------------------
+ALL_INDEX_NAMES = [v for k, v in vars(Vegetation_Indices).items() if isinstance(v, str) and k == v]
+
+# Reference values for a solid (R, G, B) = (40, 100, 60) image, written from each published formula.
+# Lower-case r, g, b are chromatic coordinates (channel / (R + G + B)).
+R, G, B = 40.0, 100.0, 60.0
+r, g, b = R / 200.0, G / 200.0, B / 200.0
+REFERENCE = {
+    "BCC": b,
+    "BGI": B / G,
+    "BI": ((R ** 2 + G ** 2 + B ** 2) / 3) ** 0.5,
+    "BRVI": (B - R) / (B + R),
+    "CIVE": 0.441 * r - 0.881 * g + 0.385 * b + 18.78745,
+    "ExB": 1.4 * b - g,
+    "ExG": 2 * g - r - b,
+    "ExGR": (2 * g - r - b) - (1.4 * r - g),
+    "ExR": 1.4 * r - g,
+    "GCC": g,
+    "GLI": (2 * G - R - B) / (2 * G + R + B),
+    "GR": G / R,
+    "GRVI": (G - R) / (G + R),
+    "HI": (2 * R - G - B) / (G - B),
+    "HUE": float(np.arctan(2 * (B - G - R) / (30.5 * (G - R)))),
+    "IKAW": (R - B) / (R + B),
+    "IOR": R / B,
+    "IPCA": 0.994 * abs(R - B) + 0.961 * abs(G - B) + 0.914 * abs(G - R),
+    "MGRVI": (G ** 2 - R ** 2) / (G ** 2 + R ** 2),
+    "MPRI": (G - R) / (G + R),
+    "MVARI": (G - B) / (G + R - B),
+    "NDI": 128 * ((G - R) / (G + R) + 1),
+    "NDVI": (G - R) / (G + R),
+    "NGBDI": (G - B) / (G + B),
+    "NGRDI": (G - R) / (G + R),
+    "RCC": r,
+    "RGBVI": (G ** 2 - B * R) / (G ** 2 + B * R),
+    "RGI": G / R,
+    "PRI": R / G,
+    "SAVI": 1.5 * (G - R) / (G + R + 0.5),
+    "SCI": (R - G) / (R + G),
+    "SI": (R - B) / (R + B),
+    "TGI": G - 0.39 * R - 0.61 * B,
+    "VARI": (G - R) / (G + R - B),
+    "VDVI": (2 * G - R - B) / (2 * G + R + B),
+    "VEG": G / (R ** 0.667 * B ** 0.333),
+    "VIgreen": (G - R) / (G + R),
+    "vNDVI": 0.5268 * r ** -0.1294 * g ** 0.3389 * b ** -0.3118,
+    "WI": (G - B) / (R - G),
+}
+
+
+def test_reference_table_covers_every_index():
+    assert set(REFERENCE) == set(ALL_INDEX_NAMES)
+
+
+@pytest.mark.parametrize("name", sorted(REFERENCE))
+def test_every_index_matches_its_formula(vi, name):
+    value = vi.get_greenness(GreennessIndex(name), solid_rgb(40, 100, 60)).get_value()
+    assert value == pytest.approx(REFERENCE[name], rel=1e-9)
+
+
+@pytest.mark.parametrize("name", ALL_INDEX_NAMES)
+def test_every_index_is_independent_of_image_size(vi, name):
+    """Indices are compared across ROIs of different sizes, so none may depend on the pixel count."""
+    small = vi.get_greenness(GreennessIndex(name), solid_rgb(40, 100, 60, (4, 4))).get_value()
+    large = vi.get_greenness(GreennessIndex(name), solid_rgb(40, 100, 60, (300, 200))).get_value()
+    assert small == pytest.approx(large, rel=1e-12)
+
+
+def test_vndvi_is_higher_for_greener_pixels(vi):
+    green = vi.get_greenness(GreennessIndex(Vegetation_Indices.vNDVI), solid_rgb(40, 150, 40)).get_value()
+    gray = vi.get_greenness(GreennessIndex(Vegetation_Indices.vNDVI), solid_rgb(100, 100, 100)).get_value()
+    assert green > gray > 0
+
+
+def test_inside_pixel_strip_gives_same_value_as_patch(vi):
+    """Feature export passes polygon ROIs as an (N, 1, 3) strip of inside pixels."""
+    patch = solid_rgb(40, 100, 60, (6, 7))
+    strip = patch.reshape(-1, 1, 3)
+    for name in ALL_INDEX_NAMES:
+        assert vi.get_greenness(GreennessIndex(name), strip).get_value() == \
+            pytest.approx(vi.get_greenness(GreennessIndex(name), patch).get_value(), rel=1e-12), name
+
+
+def test_empty_image_records_failure_value(vi):
+    gi = GreennessIndex(Vegetation_Indices.GCC, value=0.42)
+    vi.get_greenness(gi, np.zeros((0, 0, 3), np.uint8))
+    assert gi.get_value() == -999.0
+
+
+def test_unknown_index_name_is_returned_unchanged(vi):
+    gi = vi.get_greenness(GreennessIndex("NOT_AN_INDEX"), solid_rgb(40, 100, 60))
+    assert gi.get_name() == "NOT_AN_INDEX" and gi.get_value() == -999.0
+
+
+def test_greenness_index_accessors():
+    gi = GreennessIndex("GCC")
+    assert gi.get_value() == -999.999 and repr(gi) == "GreennessIndex(name='GCC', value=-999.999)"
+    gi.set_value(0.5)
+    assert gi.get_value() == 0.5
