@@ -2,6 +2,26 @@
 
 Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`. Tests that use the `user_root` fixture run in a temporary GRIME-AI folder, never the real one.
 
+## test_api_key_verifier.py
+
+Tests `dialogs/api_keys/api_key_verifier.py`: NEON token and USGS key checks, request headers, result lines and rate-limit notes. HTTP requests are replaced by recorded responses; no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_mask_never_shows_the_key | A key is never shown, only masked |
+| test_rate_note | The rate-limit note states the multiple over anonymous use |
+| test_neon_without_token_sends_nothing | No request is sent without a NEON token |
+| test_neon_accepted | An accepted token gives OK with rate limit, remaining and reset, and the token is not shown |
+| test_neon_custom_endpoint | A custom NEON endpoint is used |
+| test_neon_rejected_shows_detail | A rejected token gives FAIL with the server's message |
+| test_neon_unexpected_status_and_missing_rate_headers | Other HTTP codes give UNEXPECTED; missing rate headers show Not available |
+| test_neon_request_errors | Network errors, timeouts and other errors give FAIL with a reason |
+| test_usgs_uses_current_water_data_api | The USGS check uses the current Water Data API |
+| test_usgs_key_accepted | An accepted USGS key gives OK with the API version |
+| test_usgs_anonymous | A missing or blank key is an anonymous request, reported as anonymous |
+| test_usgs_failures_show_detail | Rejected and unexpected responses give FAIL with the first 120 characters of the message |
+| test_usgs_network_error | A network error gives FAIL |
+
 ## test_app_utils.py
 
 Tests `App_Utils.py`: image helpers, file lists, GRIME AI folder setup, URL checks and date ranges. Runs in a temporary GRIME-AI folder with no network access.
@@ -397,6 +417,22 @@ Tests `ImageQualityCheck.py` (ImageQualityAnalyzer): image-quality triage on syn
 | test_fft_blur_skipped_with_too_few_images | FFT blur is skipped when the folder has too few images |
 | test_fft_blur_flags_blurred_images_in_folder | FFT blur flags the blurred frames in a fixed-camera folder |
 
+## test_image_triage.py
+
+Tests `ImageTriage.py` without the GUI: flagging, moving, the CSV/XLSX/JSON report and image alignment, on synthetic images whose answers are known. Runs in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_report_flags_dark_and_bright_images | Dark and bright images are marked Review; a good image is Nominal |
+| test_xlsx_and_settings_sidecar | The XLSX results and settings sheets and the JSON settings file are written |
+| test_flagged_images_are_moved | Flagged images are moved to MovedImages and the report shows where |
+| test_no_report_and_nothing_flagged | With no report and nothing flagged, no files are written |
+| test_recursive_search | Subfolders are searched only when asked |
+| test_shift_of_translated_image | A 12-pixel shift is measured |
+| test_alignment_of_rotated_image_leaves_input_unchanged | A 5-degree rotation is measured and the image is not drawn on |
+| test_featureless_images_do_not_stop_alignment | Images with too few features give no shift or rotation instead of stopping the run |
+| test_triage_with_alignment_writes_poly_and_warp | Alignment writes the feature-match and warped images and reports the rotation |
+
 ## test_lora_segmentation_losses.py
 
 Tests `ml_core/lora_segmentation_losses.py`: Dice, Tversky, focal and Lovasz losses on small tensors with known answers. Skipped when torch is not installed.
@@ -495,6 +531,71 @@ Tests `ml_core/model_card.py`: the Hugging Face style model card (Markdown) and 
 | test_front_matter_split_and_rows | The metadata header is split off and read into rows |
 | test_write_model_card_writes_markdown_and_pdf | The Markdown card and a PDF beside it are written |
 | test_write_model_card_without_pdf | The PDF can be turned off |
+
+## test_model_config_manager.py
+
+Tests `dialogs/ML_image_processing/model_config_manager.py`: the ML site configuration template, defaults, loading, saving, updating and backup.
+
+| Test | What it checks |
+| --- | --- |
+| test_template_version_and_structure | The template carries the software version and the model and path sections |
+| test_template_is_a_new_copy_each_time | Changing one template does not change the next |
+| test_get_default | Defaults are read from the template |
+| test_get_default_unknown_key_uses_fallback | An unknown key gives the fallback |
+| test_defaulted_keys_are_all_in_the_template | Every defaulted key is in the template |
+| test_set_defaults_matches_template_values | Defaults match the template values |
+| test_set_defaults_covers_output_and_blob_settings | Probability-map, diagnostic-panel and blob settings get defaults |
+| test_set_defaults_overwrite_resets_values_but_keeps_site_keys | Overwriting resets training settings and keeps site and folder settings |
+| test_set_defaults_without_overwrite_fills_only_missing_or_empty | Without overwrite, only missing or empty values are filled |
+| test_set_defaults_lists_are_not_shared_between_configs | Default lists are not shared between configurations |
+| test_set_defaults_nested_load_model | SAM2 checkpoint and model config defaults are filled in load_model |
+| test_set_defaults_with_load_model_null | A null load_model section is replaced instead of crashing |
+| test_flatten_nested_dicts_and_lists_of_dicts | Nested settings flatten to dotted and indexed names |
+| test_flatten_keeps_empty_lists | Empty lists are kept when flattening |
+| test_load_existing_config | An existing configuration file is read |
+| test_load_missing_file_creates_folders_and_template | A missing file is created with the template |
+| test_load_empty_or_invalid_file_writes_template | An empty or invalid file is replaced with the template |
+| test_load_as_dataframe | The configuration loads as a one-row table |
+| test_load_errors | A missing path or unknown return type is an error |
+| test_save_template | The template is saved with defaults |
+| test_save_config_round_trip | A saved configuration reads back the same; saving nothing is an error |
+| test_update_config_keeps_template_order_and_overlays | Updates keep template order, existing values and new values |
+| test_update_config_without_save_or_path | Updates without saving work; saving without a path is an error |
+| test_backup_config | The configuration is backed up and loaded |
+| test_backup_config_missing_or_invalid | A missing or invalid file gives an empty configuration |
+
+## test_model_training_visualization.py
+
+Tests `ml_core/model_training_visualization.py`: training graphs, rule-based training diagnostics, recommendations for the next run and the PDF report, on made-up training curves whose diagnosis is known. Every test checks that no figure is left open.
+
+| Test | What it checks |
+| --- | --- |
+| test_init_creates_graphs_folder_and_sorts_categories | The graphs folder is created and categories are sorted by ID |
+| test_make_title | Graph titles carry the site and model names |
+| test_info_box_lists_only_given_values | The settings box lists only the values given |
+| test_accuracy_and_loss_curves | Accuracy and loss graphs are saved with the site and learning rate in the name |
+| test_curves_with_no_data_write_nothing | Graphs with no data are skipped |
+| test_loss_curves_are_downsampled | Long loss series are reduced to the plotting limit |
+| test_confusion_matrix | The confusion matrix, plain and normalized, is saved with sample weights |
+| test_confusion_matrix_with_one_class_present | A confusion matrix with only background is drawn |
+| test_score_curves | Precision-recall, ROC and F1 curves are saved with sample weights; no prefix or no data saves nothing |
+| test_score_curves_convert_class_ids_to_binary | Category IDs are treated as background and target |
+| test_epoch_metric_curves_truncate_mismatched_lengths | IoU and Dice curves with mismatched lengths are cut to the shorter one |
+| test_insufficient_data | Too little data gives a warning and no recommendations |
+| test_good_convergence | Good curves are reported as good convergence |
+| test_overfitting | A large train/validation gap is overfitting, with weight decay and image count recommendations |
+| test_underfitting_with_low_learning_rate | Low validation accuracy is underfitting, with learning rate and epoch recommendations |
+| test_overfit_and_underfit_together_is_a_pipeline_mismatch | Overfitting and underfitting together point to a train/validation pipeline mismatch |
+| test_instability | A noisy validation curve is reported as unstable |
+| test_loss_divergence | Validation loss rising while training loss falls is reported |
+| test_dice_is_used_when_train_and_val_dice_are_given | Diagnostics use Dice when train and validation Dice are given |
+| test_low_iou_and_dice_findings | Low IoU and Dice are reported |
+| test_small_validation_set | Small validation sets are reported with what they cannot resolve |
+| test_threshold_offset_matters_only_with_a_dice_gain | A threshold away from 0.50 is reported only when it changes Dice enough |
+| test_settings_recommendations | Early stopping and scheduler patience recommendations |
+| test_still_improving_recommends_more_epochs | A still-falling loss recommends more epochs, with the time it will take |
+| test_save_training_report_pdf | The PDF training report is written |
+| test_save_training_report_with_no_epochs | No PDF is written when training stopped before the first epoch |
 
 ## test_neon_api.py
 
@@ -706,6 +807,29 @@ Tests `SensorImageCorrelator.py`: matching USGS HIVIS image times to NWIS sensor
 | test_correlate_with_duplicate_images_in_subfolders | The same images in two subfolders are matched without error |
 | test_sensor_values_for_images_keeps_order | Sensor values come back in image order, with No timestamp for unnamed images |
 | test_sensor_values_for_images_partial_and_empty | Partial and empty readings are labeled |
+
+## test_sensor_roi_analysis.py
+
+Tests `SensorROIAnalysis.py`: ROI water area against NWIS sensor parameters, statistics with known answers, the narrative, sheet names and the Excel report.
+
+| Test | What it checks |
+| --- | --- |
+| test_stage_statistics_are_exact_for_a_linear_relationship | Area exactly linear in stage gives r = 1 and the right slope and sensitivity |
+| test_discharge_power_law_is_recovered_by_log_log_fit | Curved discharge gives Spearman 1 and the discharge notes |
+| test_pure_power_law_exponent | The power-law exponent is recovered |
+| test_insufficient_data | Too few or constant values give no statistics |
+| test_limb_and_half_correlations_need_ten_pairs | Rising/falling and low/high correlations need 10 pairs |
+| test_saturation_is_narrated | A much stronger low-range relationship is described as saturation |
+| test_hysteresis_is_narrated_for_discharge_only | Hysteresis is described for discharge only |
+| test_temperature_note | Temperature is described as seasonal, not hydraulic |
+| test_timestamps_from_capture_columns_then_sensor_time_then_order | Times come from capture date and time, then sensor time, then row order |
+| test_feature_columns_exclude_sensors_area_and_bookkeeping | Only measured ROI features are correlated |
+| test_sheet_title | Sheet names are legal Excel names of at most 31 characters |
+| test_sheet_titles_are_unique | Repeated sheet names are numbered |
+| test_write_report_workbook | The workbook has the assessment, one sheet per parameter with charts, and the ROI Features sheet |
+| test_discharge_matching_stage_is_noted | Discharge that adds nothing beyond stage is noted |
+| test_write_report_finds_area_column_and_writes_pngs | Another area column is found and the PNG figures are written |
+| test_write_report_errors | A missing area column or no sensor columns is an error |
 
 ## test_site_config_manager.py
 

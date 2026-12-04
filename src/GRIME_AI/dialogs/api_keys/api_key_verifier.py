@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 _TIMEOUT = 10  # seconds
 
 _NEON_TEST_URL = "https://data.neonscience.org/api/v0/products/DP1.00001.001"
-_USGS_TEST_URL = "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items?limit=1"
+_USGS_TEST_URL = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items?limit=1"
 
 _ANON_NEON_LIMIT = 200
 _ANON_USGS_LIMIT = 200
@@ -138,6 +138,7 @@ def verify_neon_token(token: str, endpoint: str = "") -> tuple[bool, list[str]]:
 
 def verify_usgs_key(key: str, endpoint: str = "") -> tuple[bool, list[str]]:
     url = _USGS_TEST_URL
+    key = key.strip() if key else ""      # a blank key is an anonymous request
     masked = _mask(key.strip() if key else "")
     key_display = masked if key and key.strip() else "(none \u2014 anonymous request)"
 

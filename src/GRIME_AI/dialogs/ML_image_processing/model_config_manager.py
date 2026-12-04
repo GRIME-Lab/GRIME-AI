@@ -4,6 +4,21 @@ import pandas as pd
 from pathlib import Path
 from typing import Dict, Any, Union
 from datetime import datetime
+import copy
+
+# Training and inference settings that set_defaults() fills in. Site, folder and
+# selection keys (siteName, folder_path, selected_folders, ...) are never reset.
+DEFAULTED_KEYS = (
+    "learningRates", "weight_decay", "number_of_epochs", "batch_size", "backbone_size",
+    "loss_function", "use_lora", "lora_rank", "lora_alpha", "lora_dropout", "lora_bias",
+    "lora_target_modules", "max_best_checkpoints", "early_stopping", "patience",
+    "improvement_threshold_sigmas", "lr_scheduler_enabled", "lr_scheduler_factor",
+    "lr_scheduler_patience", "lr_scheduler_min_lr", "device", "save_model_masks",
+    "copy_original_model_image", "save_probability_maps", "save_diagnostic_panels",
+    "num_clusters", "validation_overlay_samples", "validation_overlay_mode",
+    "validation_overlay_interval", "val_split", "yolo_base_weights",
+    "blob_filter_radius", "blob_radius_mode",
+)
 
 # ======================================================================================================================
 # ======================================================================================================================
@@ -31,7 +46,9 @@ class ModelConfigManager:
             if isinstance(v, dict):
                 items.extend(ModelConfigManager._flatten_dict(v, new_key, sep=sep).items())
             elif isinstance(v, list):
-                if all(isinstance(i, dict) for i in v):
+                # An empty list is kept as a value; all() of an empty list is True, which
+                # would otherwise drop the key from the DataFrame.
+                if v and all(isinstance(i, dict) for i in v):
                     # Flatten list of dicts with index
                     for idx, subdict in enumerate(v):
                         items.extend(ModelConfigManager._flatten_dict(subdict, f"{new_key}[{idx}]", sep=sep).items())
@@ -50,45 +67,19 @@ class ModelConfigManager:
         Sets default values for core configuration keys (training + inference).
         If overwrite=False, only fills in missing or empty values.
         """
-        defaults = {
-            "learningRates": [0.0001],
-            "weight_decay": 0.01,
-            "number_of_epochs": 30,
-            "batch_size": 32,
-            "backbone_size": "b0",
-            "loss_function": "ce_dice",
-            "use_lora": False,
-            "lora_rank": 16,
-            "lora_alpha": 32,
-            "lora_dropout": 0.05,
-            "lora_bias": "none",
-            "lora_target_modules": ["query", "key", "value"],
-            "max_best_checkpoints": 3,
-            "early_stopping": True,
-            "patience": 5,
-            "improvement_threshold_sigmas": 3,
-            "lr_scheduler_enabled": True,
-            "lr_scheduler_factor": 0.5,
-            "lr_scheduler_patience": 2,
-            "lr_scheduler_min_lr": 0.0000001,
-            "device": "gpu",
-            "save_model_masks": True,
-            "copy_original_model_image": True,
-            "num_clusters": 3,
-            "validation_overlay_samples": 5,
-            "validation_overlay_mode": "last",
-            "validation_overlay_interval": 5,
-            "val_split": 0.2,
-            "yolo_base_weights": "",
-            "SAM2_CHECKPOINT": "checkpoints/sam2.1_hiera_large.pt",
-            "MODEL_CFG": "configs/sam2.1/sam2.1_hiera_l.yaml"
-        }
+        # Values come from create_template(), the single source of truth for defaults.
+        template = ModelConfigManager.create_template()
+        defaults = {key: copy.deepcopy(template[key]) for key in DEFAULTED_KEYS}
+        defaults["SAM2_CHECKPOINT"] = template["load_model"]["SAM2_CHECKPOINT"]
+        defaults["MODEL_CFG"] = template["load_model"]["MODEL_CFG"]
         for key, value in defaults.items():
             if overwrite or key not in config or config[key] in (None, "", []):
-                config[key] = value
+                config[key] = copy.deepcopy(value)
 
         # Handle nested load_model defaults
         if "load_model" in config:
+            if not isinstance(config["load_model"], dict):
+                config["load_model"] = {}
             if overwrite or not config["load_model"].get("SAM2_CHECKPOINT"):
                 config["load_model"]["SAM2_CHECKPOINT"] = defaults["SAM2_CHECKPOINT"]
             if overwrite or not config["load_model"].get("MODEL_CFG"):

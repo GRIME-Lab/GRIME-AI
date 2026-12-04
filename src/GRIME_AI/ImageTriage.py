@@ -23,6 +23,7 @@ from datetime import datetime
 from .app_identity import APP_DISPLAY_NAME
 
 PERCENT = 100.0     # the report shows the overexposed area and dominant color as percentages
+MIN_HOMOGRAPHY_POINTS = 4   # a homography needs at least four matched points
 
 
 class ImageTriage:
@@ -167,10 +168,12 @@ class ImageTriage:
 
                 baseFilename = os.path.basename(file)
 
-                if bSavePolylines:
+                # poly_img and warp_img are None when the image and reference share too few
+                # features to align (e.g. fog, night, a blank frame).
+                if bSavePolylines and poly_img is not None:
                     cv2.imwrite(os.path.join(polyFolder, baseFilename + "_poly.jpg"), poly_img)
 
-                if bCorrectAlignment and rotationAngle > rotationThreshold:
+                if bCorrectAlignment and warp_img is not None and rotationAngle > rotationThreshold:
                     cv2.imwrite(os.path.join(warpFolder, baseFilename + "_align.jpg"), warp_img)
 
                 grayImage = cv2.cvtColor(numpyImage, cv2.COLOR_RGB2GRAY)
@@ -420,20 +423,28 @@ class ImageTriage:
     #
     # ==================================================================================================================
     def checkImageShift(self, refImage, image):
-        refImageGray = cv2.cvtColor(refImage, cv2.COLOR_BGR2GRAY)
+        """Translation of a grayscale image relative to the RGB reference, in pixels.
+        (0.0, 0.0) when the two share too few features to estimate it."""
+        refImageGray = cv2.cvtColor(refImage, cv2.COLOR_RGB2GRAY)   # loadColorImage gives RGB
         imageGray    = image
 
         orb                      = cv2.ORB_create()
         keypoints1, descriptors1 = orb.detectAndCompute(refImageGray, None)
         keypoints2, descriptors2 = orb.detectAndCompute(imageGray,    None)
+        if descriptors1 is None or descriptors2 is None:
+            return 0.0, 0.0
 
         matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
         matches = sorted(matcher.match(descriptors1, descriptors2), key=lambda x: x.distance)
+        if len(matches) < MIN_HOMOGRAPHY_POINTS:
+            return 0.0, 0.0
 
         src_pts = np.float32([keypoints1[m.queryIdx].pt for m in matches]).reshape(-1, 1, 2)
         dst_pts = np.float32([keypoints2[m.trainIdx].pt for m in matches]).reshape(-1, 1, 2)
 
         M, _             = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
+        if M is None:
+            return 0.0, 0.0
         horizontal_shift = M[0, 2]
         vertical_shift   = M[1, 2]
 
@@ -443,17 +454,24 @@ class ImageTriage:
     #
     # ==================================================================================================================
     def checkImageAlignment(self, refImage, image):
-        refImageGray = cv2.cvtColor(refImage, cv2.COLOR_BGR2GRAY)
+        """Rotation (degrees) of an RGB image relative to the RGB reference, a picture of the
+        matched features and the image warped onto the reference (both BGR, for cv2.imwrite).
+        (0.0, None, None) when the two share too few features to align."""
+        refImageGray = cv2.cvtColor(refImage, cv2.COLOR_RGB2GRAY)   # loadColorImage gives RGB
         imageGray    = cv2.cvtColor(image,    cv2.COLOR_RGB2GRAY)
 
         orb_detector             = cv2.ORB_create(5000)
         keypoints1, descriptors1 = orb_detector.detectAndCompute(imageGray,    None)
         keypoints2, descriptors2 = orb_detector.detectAndCompute(refImageGray, None)
+        if descriptors1 is None or descriptors2 is None:
+            return 0.0, None, None
 
         matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
         matches = sorted(matcher.match(descriptors1, descriptors2), key=lambda x: x.distance)
         matches = matches[:int(len(matches) * 0.9)]
         no_of_matches = len(matches)
+        if no_of_matches < MIN_HOMOGRAPHY_POINTS:
+            return 0.0, None, None
 
         p1 = np.zeros((no_of_matches, 2))
         p2 = np.zeros((no_of_matches, 2))
@@ -466,6 +484,8 @@ class ImageTriage:
         src_pts = np.float32([keypoints1[m.queryIdx].pt for m in matches]).reshape(-1, 1, 2)
         dst_pts = np.float32([keypoints2[m.trainIdx].pt for m in matches]).reshape(-1, 1, 2)
         M, _    = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
+        if homography is None or M is None:
+            return 0.0, None, None
 
         rotation_angle = np.arctan2(M[1, 0], M[0, 0]) * 180 / np.pi
 
@@ -476,7 +496,10 @@ class ImageTriage:
         h, w  = refImage.shape[:2]
         pts   = np.float32([[0, 0], [0, h - 1], [w - 1, h - 1], [w - 1, 0]]).reshape(-1, 1, 2)
         dst   = cv2.perspectiveTransform(pts, M)
-        img2  = cv2.polylines(image, [np.int32(dst)], True, (0, 0, 255), 1, cv2.LINE_AA)
-        poly_img = cv2.drawMatches(refImage, keypoints1, image, keypoints2, matches[:20], None, flags=2)
+        # Draw on a copy: the caller goes on to measure the shift from the same image.
+        img2  = cv2.polylines(image.copy(), [np.int32(dst)], True, (0, 0, 255), 1, cv2.LINE_AA)
+        # keypoints1 belong to the image (match queryIdx) and keypoints2 to the reference (trainIdx).
+        poly_img = cv2.drawMatches(img2, keypoints1, refImage, keypoints2, matches[:20], None, flags=2)
+        poly_img = cv2.cvtColor(poly_img, cv2.COLOR_RGB2BGR)
 
         return rotation_angle, poly_img, warp_img

@@ -875,6 +875,7 @@ class ModelTrainingVisualization:
                 "severity": "warning",
                 "findings": [("warning", "Insufficient data to analyze training results.")],
                 "suggestions": ["Ensure training ran for at least 2 epochs with validation enabled."],
+                "recommendations": [],
                 "summary": "Insufficient data for analysis.",
                 "report_text": "No training data available for analysis."
             }
