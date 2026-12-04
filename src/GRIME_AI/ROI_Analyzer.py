@@ -283,7 +283,7 @@ class ROI_Analyzer:
 
     def _append_cluster(self, center_hsv, percentage):
         """Convert an HSV cluster center to RGB and append to result lists."""
-        center_uint8 = np.clip(center_hsv, 0, 255).astype(np.uint8)
+        center_uint8 = np.clip(np.rint(center_hsv), 0, 255).astype(np.uint8)
         center_hsv_arr = np.array([[center_uint8]])
         center_rgb = cv2.cvtColor(center_hsv_arr, cv2.COLOR_HSV2RGB)[0][0]
         self.dominant_hsv_list.append(tuple(int(x) for x in center_uint8))

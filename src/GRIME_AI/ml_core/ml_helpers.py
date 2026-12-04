@@ -43,6 +43,8 @@ def sample_pooled_prompts(category_id, category_centroids, image_w, image_h,
          pass an unseeded one during training so each epoch sees a different draw.
     """
     rng = rng or random.Random()
+    # Category ids may be stored as text (e.g. after a JSON round trip); compare them as integers.
+    category_centroids = {int(k): v for k, v in category_centroids.items()}
     positives = _centroids_to_px(category_centroids.get(int(category_id), []), image_w, image_h)
     if not positives:
         return None, None

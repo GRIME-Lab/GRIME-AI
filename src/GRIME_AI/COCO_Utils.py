@@ -308,7 +308,6 @@ class COCO_Utils:
             anns = coco.loadAnns(ann_ids)
 
             labels = []
-            mask_area = 0
 
             for ann in anns:
                 rle = coco.annToRLE(ann)
@@ -324,7 +323,9 @@ class COCO_Utils:
                     color_map[cat] = palette[len(color_map) % len(palette)]
 
                 color_mask[binary_mask] = color_map[cat]
-                mask_area += np.sum(binary_mask)
+
+            # Covered area counts each pixel once, however many annotations overlap it
+            mask_area = int(np.count_nonzero(gray_mask))
 
             # Save masks
             gray_path = os.path.join(output_dir, f"{base}_mask.png")

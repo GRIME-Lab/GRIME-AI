@@ -1,7 +1,6 @@
 """ml_core/model_card.py: the Hugging Face style model card (Markdown) and its PDF.
 
-Image names in the split manifests are real PhenoCam and USGS names. Tests marked xfail(strict=True)
-document known bugs. The PDF test is skipped when fpdf2 is not installed.
+Image names in the split manifests are real PhenoCam and USGS names. The PDF test is skipped when fpdf2 is not installed.
 """
 import pytest
 
@@ -53,8 +52,6 @@ def test_parse_timestamp(name, expected):
     assert (stamp and stamp.timetuple()[:6]) == expected
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: USGS names (2022-11-14T20-00-30Z) match neither timestamp pattern, so "
-                                       "USGS model cards have no date range, months or times of day.")
 def test_parse_timestamp_usgs():
     assert mc._parse_timestamp(USGS[0]).timetuple()[:6] == (2022, 11, 14, 20, 0, 30)
 

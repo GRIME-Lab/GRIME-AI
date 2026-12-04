@@ -1,6 +1,6 @@
 """ml_core/lora_segmentation_losses.py: Dice, Tversky, focal and Lovasz losses on small tensors with known answers.
 
-Skipped when torch is not installed. Tests marked xfail(strict=True) document known bugs.
+Skipped when torch is not installed.
 """
 import math
 
@@ -101,18 +101,12 @@ def test_lovasz_grad_of_empty_input():
     assert LovaszSoftmaxLoss().lovasz_grad(empty).numel() == 0
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: lovasz_grad returns the Jaccard values instead of their successive "
-                                       "differences, so a completely wrong prediction scores (N + 1) / 2 "
-                                       "(8.5 for 16 pixels) instead of the Jaccard loss of 1.")
 def test_lovasz_completely_wrong_prediction_is_one():
     labels = torch.ones(1, 4, 4, dtype=torch.long)
     logits = confident_logits(torch.zeros_like(labels))
     assert LovaszSoftmaxLoss()(logits, labels).item() == pytest.approx(1.0, abs=1e-5)
 
 
-@pytest.mark.xfail(strict=True, raises=RuntimeError,
-                   reason="Bug: a batch with no foreground pixels leaves no class losses, and stacking the empty "
-                          "list raises instead of returning 0.")
 def test_lovasz_batch_without_foreground():
     labels = torch.zeros(1, 4, 4, dtype=torch.long)
     assert LovaszSoftmaxLoss()(confident_logits(labels), labels).item() == 0.0

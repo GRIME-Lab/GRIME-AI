@@ -108,14 +108,16 @@ class Phenocam_API:
         Fetch camera metadata and add a per-site camera count column.
         """
         cameras_df = self.get_cameras(all_records=True)
-        if "sitename" not in cameras_df.columns:
-            raise ValueError("Expected 'sitename' column not found in cameras data.")
+        # The API returns "Sitename"; match the column name in any case
+        site_col = next((c for c in cameras_df.columns if c.lower() == "sitename"), None)
+        if site_col is None:
+            raise ValueError("Expected 'Sitename' column not found in cameras data.")
 
         # Count cameras per site
-        counts = cameras_df.groupby("sitename").size().reset_index(name="camera_count")
+        counts = cameras_df.groupby(site_col).size().reset_index(name="camera_count")
 
         # Merge back into the cameras dataframe
-        cameras_with_counts = cameras_df.merge(counts, on="sitename", how="left")
+        cameras_with_counts = cameras_df.merge(counts, on=site_col, how="left")
         return cameras_with_counts
 
     def export_dailycounts(self, output_path: str = "daily_image_counts.xlsx"):

@@ -1,5 +1,5 @@
 """USGS image downloads: cancellation, skipping existing files, failures, and use of the cached image list.
-No network: urllib.request.urlretrieve is replaced with a fake that writes a small file."""
+No network: image requests are answered by a fake that returns a small file."""
 import os
 from datetime import date, time
 
@@ -37,14 +37,19 @@ def downloads(monkeypatch):
     monkeypatch.setattr(usgs_service, "APIKeyManager", _NoKeys)
     requested, reports = [], []
 
-    def fake_urlretrieve(url, dst):
+    class Image:
+        content = b"jpg"
+
+        def raise_for_status(self):
+            pass
+
+    def fake_get(url, timeout=None, **kwargs):
         requested.append(url)
         if "FAIL" in url:
             raise OSError("simulated download failure")
-        with open(dst, "wb") as f:
-            f.write(b"jpg")
+        return Image()
 
-    monkeypatch.setattr(usgs_service.urllib.request, "urlretrieve", fake_urlretrieve)
+    monkeypatch.setattr(usgs_service.requests, "get", fake_get)
     svc = usgs_service.USGSService()
     monkeypatch.setattr(svc, "_write_gap_report", lambda site, folder: reports.append(folder))
     monkeypatch.setattr(svc, "_collect_image_names",

@@ -71,20 +71,22 @@ class Color:
     #
     # ======================================================================================================================
     @staticmethod
-    def centroid_histogram(labels_):
+    def centroid_histogram(labels_, nClusters=None):
         """
         Creates a histogram based on the number of pixels assigned to each cluster.
 
         Args:
             labels_ (numpy.ndarray): The array of labels from KMeans clustering.
+            nClusters (int): The number of clusters. Defaults to the highest label + 1.
 
         Returns:
-            numpy.ndarray: The normalized histogram.
+            numpy.ndarray: The normalized histogram, one bin per cluster (empty clusters give 0).
         """
 
-        # grab the number of different clusters and create a histogram based on the number of pixels assigned to each cluster
-        numLabels = np.arange(0, len(np.unique(labels_)) + 1)
-        (hist, _) = np.histogram(labels_, bins=numLabels)
+        # one bin per cluster label, so an empty cluster keeps its own (zero) bin
+        if nClusters is None:
+            nClusters = int(np.max(labels_)) + 1
+        hist = np.bincount(np.asarray(labels_, dtype=np.int64), minlength=nClusters)
 
         # normalize the histogram, such that it sums to one
         hist = hist.astype("float")
@@ -140,7 +142,7 @@ class Color:
 
         # flatten the labels array
         labels = labels.flatten()
-        hist = Color.centroid_histogram(labels)
+        hist = Color.centroid_histogram(labels, nClusters)
 
         # convert all pixels to the color of the centroids
         segmented_image = centers[labels.flatten()]
@@ -177,8 +179,8 @@ class Color:
 
         for (percent, color) in zip(hist, centroids):
             # plot the relative percentage of each cluster
-            endX = startX + (percent * 100)
-            cv2.rectangle(bar, (int(startX), 0), (int(endX), 50), color.astype("uint8").tolist(), -1)
+            endX = startX + (percent * bar.shape[1])
+            cv2.rectangle(bar, (int(startX), 0), (int(endX), bar.shape[0]), color.astype("uint8").tolist(), -1)
 
             startX = endX
 
@@ -246,6 +248,8 @@ class Color:
             hsv0 = roi.getHSVClusterCenters()
 
             for hsv1 in hsv0[0]:
+                # signed values, so the bounds below do not wrap around in uint8 (e.g. hue 2 - 8)
+                hsv1 = np.asarray(hsv1, dtype=np.int32)
                 # refer to hue channel (in the colorbar)
                 lower_mask = hsv[:, :, 0] > hsv1[0] - 8
                 # refer to hue channel (in the colorbar)

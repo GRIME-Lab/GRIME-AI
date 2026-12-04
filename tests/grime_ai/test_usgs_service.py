@@ -3,7 +3,7 @@ stage/discharge files.
 
 Server responses are real ones saved in data/sources (USGS NIMS camera list, listFiles, S3 listings, NWIS IV JSON
 and RDB for Missouri River at Hermann), trimmed. No test uses the network. Runs in a temporary GRIME-AI folder.
-Tests marked xfail(strict=True) document known bugs.
+
 """
 import io
 import json
@@ -83,8 +83,8 @@ def test_key_and_endpoint_setters(svc):
     assert svc.api_headers() == {"X-Api-Key": "abc"}
     svc.set_api_key(None)
     assert svc.api_headers() == {}
-    svc.set_endpoint(us.ENDPOINT_LEGACY + "/")
-    assert svc.list_files_url() == us.ENDPOINT_LEGACY + "/prod/listFiles"
+    svc.set_endpoint("https://example.org/nims/v0/")
+    assert svc.list_files_url() == "https://example.org/nims/v0/listFiles"
     svc.set_endpoint("")
     assert svc._endpoint == us.ENDPOINT_NEW
 
@@ -111,18 +111,10 @@ def test_hidden_cameras(loaded):
     assert loaded.is_hidden("not_a_camera")
 
 
-def test_fetch_cameras_falls_back_to_legacy(svc, monkeypatch):
-    def fail(url, **kwargs):
-        raise requests.exceptions.ConnectionError("new endpoint down")
-    monkeypatch.setattr(us.requests, "get", fail)
-    legacy = json.loads(text("usgs_cameras.json"))
-    legacy[0]["locus"] = "other"             # only locus "aws" cameras are used from the legacy list
-    opened = []
-    monkeypatch.setattr(us.urllib.request, "urlopen",
-                        lambda url, timeout=None: opened.append(url) or Opened(json.dumps(legacy).encode()))
-    cams = svc.fetch_cameras()
-    assert opened == [us.ENDPOINT_LEGACY + "/prod/cameras?enabled=true"]
-    assert len(cams) == 3 and legacy[0]["camId"] not in cams
+def test_fetch_cameras_uses_only_the_nims_endpoint(svc):
+    svc.fetch_cameras()
+    assert [(url, kw["timeout"]) for url, kw in svc.calls] == [(us.ENDPOINT_NEW + "/cameras", us.DEFAULT_TIMEOUT)]
+    assert not hasattr(us, "ENDPOINT_LEGACY")
 
 
 def test_fetch_cameras_all_fail_returns_empty(svc, monkeypatch):
@@ -197,10 +189,9 @@ def test_build_image_datetime_filter_pads_30_seconds(svc):
         "&after=2026-11-30:23:59:30", "&before=2026-12-02:00:00:29")
 
 
-@pytest.mark.xfail(strict=True, raises=NameError,
-                   reason="Bug: build_hivis_command calls _to_date_str and _to_time_str, which do not exist.")
 def test_build_hivis_command(svc):
-    assert svc.build_hivis_command("e", HERMANN, "2026-11-30", "2026-11-30", "12:00", "13:00").startswith("e?camId=")
+    assert svc.build_hivis_command("e?", HERMANN, "2026-11-30", date(2026, 12, 1), "12:00", time(13, 0, 5)) == (
+        f"e?camId={HERMANN}&after=2026-11-30:12:00:00&before=2026-12-01:13:00:05")
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -270,14 +261,12 @@ def test_latest_image(svc, monkeypatch):
     assert (latest.error_code, latest.content) == (0, b"jpegbytes")
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: latest_image downloads the image twice (requests, then urllib), "
-                                       "neither with a timeout.")
 def test_latest_image_downloads_once(svc, monkeypatch):
     downloads = []
-    monkeypatch.setattr(us.requests, "get", lambda url, **k: downloads.append(url) or Resp(b"jpegbytes"))
+    monkeypatch.setattr(us.requests, "get", lambda url, **k: downloads.append((url, k)) or Resp(b"jpegbytes"))
     monkeypatch.setattr(us.urllib.request, "urlopen", lambda url: downloads.append(url) or Opened(b"jpegbytes"))
-    svc.latest_image(HERMANN)
-    assert len(downloads) == 1
+    assert svc.latest_image(HERMANN).content == b"jpegbytes"
+    assert downloads == [(f"{us.IMAGE_ENDPOINT}/{HERMANN}/{HERMANN}_newest.jpg", {"timeout": us.DEFAULT_TIMEOUT})]
 
 
 class FixedNow(datetime):
@@ -352,6 +341,19 @@ def test_fetch_stage_and_discharge(svc, monkeypatch, tmp_path):
     assert os.path.basename(txt) == f"{HERMANN} - 06934500 - 2026-11-30T0800 - 2026-12-01T1700.txt"
     assert os.path.isfile(csv_path) and csv_path.endswith(".csv")
     assert "sites=06934500&startDT=2026-11-30&endDT=2026-12-01" in urls[0]
+
+
+def test_download_file_failure_leaves_no_partial_image(svc, monkeypatch, tmp_path):
+    tmp_path = tmp_path / "images"
+    tmp_path.mkdir()
+    dst = tmp_path / "a.jpg"
+    monkeypatch.setattr(us.requests, "get", lambda url, **k: Resp(b"jpg"))
+    svc._download_file("u", str(dst))
+    assert dst.read_bytes() == b"jpg" and not (tmp_path / "a.jpg.part").exists()
+    monkeypatch.setattr(us.requests, "get", lambda url, **k: Resp("", 503))
+    with pytest.raises(requests.exceptions.HTTPError):
+        svc._download_file("u", str(tmp_path / "b.jpg"))
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.jpg"]
 
 
 def test_write_gap_report_never_raises(svc, monkeypatch, tmp_path):

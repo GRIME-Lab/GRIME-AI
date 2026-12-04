@@ -2,7 +2,7 @@
 
 Real annotations come from data/coco_sevmveblack_sample.json, two images cut from the sevmveblack PhenoCam
 instances_default.json (Herbaceous, Soil, Infrastructure; no Shrub or Subshrub). Blank images of the
-real size stand in for the photos. Tests marked xfail(strict=True) document known bugs.
+real size stand in for the photos.
 """
 import json
 import shutil
@@ -277,8 +277,6 @@ def test_extract_masks_coverage_of_one_square(tmp_path, no_wheel):
     assert row[:5] == ["img.jpg", "20", "20", "100", "25.0"]
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: mask_area adds each annotation's area, so overlapping annotations are "
-                                       "counted twice and coverage can exceed the true covered area (or 100%).")
 def test_extract_masks_coverage_counts_overlap_once(tmp_path, no_wheel):
     square_coco(tmp_path, [(0, 0, 10, 1), (0, 0, 10, 2)])  # two annotations on the same 10x10 square
     COCO_Utils(str(tmp_path)).extract_masks(str(tmp_path), str(tmp_path / "out"))

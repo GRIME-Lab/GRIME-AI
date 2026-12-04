@@ -50,7 +50,7 @@ class ClusterResult:
 def _centers_to_rgb(centers_hsv):
     out = []
     for c in centers_hsv:
-        u8 = np.clip(c, 0, 255).astype(np.uint8)
+        u8 = np.clip(np.rint(c), 0, 255).astype(np.uint8)
         rgb = cv2.cvtColor(np.array([[u8]]), cv2.COLOR_HSV2RGB)[0][0]
         out.append(tuple(int(x) for x in rgb))
     return np.array(out, dtype=np.uint8)

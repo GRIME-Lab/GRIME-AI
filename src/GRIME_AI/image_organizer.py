@@ -48,6 +48,10 @@ CANONICAL_TAGS: Set[str] = {
     "gbh",  # if you also want to accept the abbrev literally
 }
 
+# Filenames are split on anything that is not a letter, so a hyphenated tag ("white-tailed deer") arrives as
+# separate words. Match on the tag with hyphens written as spaces, and report the tag as written above.
+CANONICAL_BY_WORDS: Dict[str, str] = {t.replace("-", " "): t for t in CANONICAL_TAGS}
+
 # Abbreviation map (lowercase token -> canonical lowercase tag)
 ANIMAL_ABBREV: Dict[str, str] = {
     "gbh": "great blue heron",
@@ -445,7 +449,7 @@ def _excel_escape(s: str) -> str:
     return (s or "").replace('"', '""')
 
 def _excel_hyperlink(full_path: str, display_text: str) -> str:
-    """
+    r"""
     Build =HYPERLINK("C:\full\path.jpg","display.jpg")
     """
     return f'=HYPERLINK("{_excel_escape(full_path)}","{_excel_escape(display_text)}")'
@@ -490,11 +494,11 @@ def infer_exact_tags_from_filename(path: Path, site: str) -> List[str]:
     seen: Set[str] = set()
 
     def add_if_canonical(phrase: str):
-        key = phrase.lower()
-        if key in CANONICAL_TAGS and key not in seen:
+        key = CANONICAL_BY_WORDS.get(phrase.lower().replace("-", " "))
+        if key is not None and key not in seen:
             seen.add(key)
             # pretty-case words
-            hits.append(" ".join(w.capitalize() for w in phrase.split()))
+            hits.append(" ".join(w.capitalize() for w in key.split()))
 
     # tri-grams
     for i in range(len(cleaned) - 2):
@@ -643,13 +647,16 @@ def organize_images(
                         new_name = cand
                         used_names[new_name] = 1
                     else:
-                        ctr = used_names.get(cand, 1) + 1
+                        # used_names[cand] counts the files given this name so far
+                        ctr = used_names[cand] + 1
+                        used_names[cand] = ctr
                         new_name = append_counter_suffix(cand, ctr)
-                        used_names[new_name] = ctr
+                        used_names[new_name] = 1
                 else:
-                    ctr = used_names.get(new_name, 1) + 1
-                    new_name = append_counter_suffix(new_name, ctr)
+                    ctr = used_names[new_name] + 1
                     used_names[new_name] = ctr
+                    new_name = append_counter_suffix(new_name, ctr)
+                    used_names[new_name] = 1
             else:
                 used_names[new_name] = 1
 
@@ -796,6 +803,10 @@ def revert_operation(src_folder: Path, log_csv: Path, progress_callback=None) ->
                 orig_name = row.get("original_file_name") or ""
                 new_name  = row.get("new_file_name") or ""
                 if not orig_name or not new_name:
+                    continue
+                # Files moved aside for having no Date Taken were not renamed by this run and have no
+                # original path in the log; they are left where they are.
+                if row.get("status") == "moved-no-date":
                     continue
 
                 # Prefer absolute paths if present

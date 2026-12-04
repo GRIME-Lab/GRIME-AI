@@ -1,6 +1,6 @@
 """Color.py: image loading, K-means color quantization, dominant HSV colors, color bars and color segmentation.
 
-All images are small generated images with known colors. Tests marked xfail(strict=True) document known bugs.
+All images are small generated images with known colors.
 """
 import cv2
 import numpy as np
@@ -52,8 +52,6 @@ def test_centroid_histogram():
     assert Color.centroid_histogram(np.array([0, 0, 0, 1])).tolist() == [0.75, 0.25]
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: bins come from the number of distinct labels, not the cluster count, "
-                                       "so when a cluster is empty the counts shift to the wrong clusters.")
 def test_centroid_histogram_with_empty_cluster():
     assert Color.centroid_histogram(np.array([0, 0, 2, 2])).tolist() == [0.5, 0.0, 0.5]
 
@@ -88,8 +86,6 @@ def test_create_color_bar_fills_width_in_proportion():
     assert bar[0, 76].tolist() == list(BLUE) and bar[0, 99].tolist() == list(BLUE)
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: the bar is 400 pixels wide but each share is drawn as percent x 100, "
-                                       "so only the first 100 pixels are filled.")
 def test_plot_colors_fills_whole_bar():
     bar = Color.plot_colors(np.array([0.5, 0.5]), np.array([RED, GREEN], np.uint8))
     assert (bar.sum(axis=2) > 0).all()
@@ -113,8 +109,6 @@ def test_segment_colors_combines_rois():
     assert out[0, 0].tolist() == list(GREEN[::-1]) and out[-1, 0].tolist() == list(BLUE[::-1])
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: the hue lower bound is computed in uint8, so for a cluster hue below 8 "
-                                       "(reds) it wraps to about 250 and nothing matches.")
 def test_segment_colors_red():
     rgb = two_color_rgb(top=RED)
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)

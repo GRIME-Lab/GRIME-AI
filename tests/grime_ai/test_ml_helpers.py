@@ -54,9 +54,6 @@ def test_sample_pooled_prompts_seeded_draw_repeats():
     assert a == b
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: positives are looked up with an int key while negatives accept any "
-                                       "key, so centroids stored with string keys (as after a JSON round trip) "
-                                       "give no prompts at all.")
 def test_sample_pooled_prompts_string_keys():
     keyed = {str(k): v for k, v in CENTROIDS.items()}
     coords, labels = mh.sample_pooled_prompts(2, keyed, 101, 101, rng=random.Random(0))

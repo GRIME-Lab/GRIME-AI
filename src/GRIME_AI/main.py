@@ -6621,7 +6621,7 @@ class MainWindow(QMainWindow):
         colorBar = Color.create_color_bar(hist, colorClusters)
 
         # CONVERT colorBar TO A QImage FOR USE IN DISPLAYING IN QT GUI
-        qImg = QImage(colorBar.data, colorBar.shape[1], colorBar.shape[0], QImage.Format_BGR888)
+        qImg = QImage(colorBar.data, colorBar.shape[1], colorBar.shape[0], QImage.Format_RGB888)
 
         # INSERT THE DOMINANT COLORS INTO A QLabel IN ORDER TO ADD IT TO THE FEATURE TABLE
         nRow = self.tableWidget_ROIList.rowCount()
@@ -8229,7 +8229,7 @@ class MainWindow(QMainWindow):
 
         # DISPLAY THE MASK IN THE GUI
         # --------------------------------------------------------------------------------------------------------------
-        qImg = QImage(masked.data, masked.shape[1], masked.shape[0], QImage.Format_BGR888)
+        qImg = QImage(masked.data, masked.shape[1], masked.shape[0], QImage.Format_RGB888)
         pix = QPixmap(qImg)
         self.labelColorSegmentation.setPixmap(pix.scaled(self.labelColorSegmentation.size(), QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation))
 
@@ -8293,7 +8293,7 @@ class MainWindow(QMainWindow):
                 colorBar = Color.create_color_bar(hist, colorClusters[0:5])
 
                 # CONVERT colorBar TO A QImage FOR USE IN DISPLAYING IN QT GUI
-                qImg = QImage(colorBar.data, colorBar.shape[1], colorBar.shape[0], QImage.Format_BGR888)
+                qImg = QImage(colorBar.data, colorBar.shape[1], colorBar.shape[0], QImage.Format_RGB888)
 
     # ------------------------------------------------------------------------------------------------------------------
     def changePolygonColor(self, polygonColor):
@@ -8617,7 +8617,7 @@ class MainWindow(QMainWindow):
             features["colorBar"].data,
             features["colorBar"].shape[1],
             features["colorBar"].shape[0],
-            QImage.Format_BGR888,
+            QImage.Format_RGB888,
         )
         pixmap = QPixmap.fromImage(qImg)
 
@@ -8734,7 +8734,7 @@ class MainWindow(QMainWindow):
         qImg = QImage(features.color_bar.data,
                       features.color_bar.shape[1],
                       features.color_bar.shape[0],
-                      QImage.Format_BGR888)
+                      QImage.Format_RGB888)
         pixmap = QPixmap.fromImage(qImg)
 
         cell_width = self.tableWidget_ROIList.columnWidth(2)
@@ -9809,7 +9809,7 @@ def NEON_labelOriginalImageDoubleClickEvent(self):
 
         self.setMouseTracking(False)
 
-        cv2.imshow('Original', img)
+        cv2.imshow('Original', cv2.cvtColor(img, cv2.COLOR_RGB2BGR))  # img is RGB; imshow expects BGR
 
         cv2.waitKey(0)
         cv2.destroyAllWindows()

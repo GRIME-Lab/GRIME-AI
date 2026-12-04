@@ -235,6 +235,18 @@ class USGSClient:
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
+    def fetch_list_of_images(self, site_name: str, after: str, before: str) -> str:
+        """Raw listFiles response (JSON text) for a site; after/before are '&after=...' and '&before=...'."""
+        return self._svc._fetch_list_of_images(site_name, after, before)
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    def reformat_file(self, input_path: str, output_path: str) -> None:
+        """Convert an NWIS RDB text file to CSV."""
+        return self._svc._reformat_file(input_path, output_path)
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
     def fetch_stage_and_discharge(
         self,
         nwis_id,

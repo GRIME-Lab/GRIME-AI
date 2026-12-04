@@ -117,7 +117,8 @@ class TimeStamp_Utils:
                 time = self.timePattern.search(filename)
 
                 pattern = r'[0-9_-]+'
-                image_date = re.findall(pattern, date[0])[0]
+                # ISO date (YYYY-MM-DD) for every source; NEON and PhenoCam names use underscores.
+                image_date = re.findall(pattern, date[0])[0].replace('_', '-')
                 image_time = re.findall(pattern, time[0])[0]
 
                 image_time = self.convert_to_iso_time(image_time)
@@ -172,87 +173,53 @@ class TimeStamp_Utils:
         if stamp is not None and 1970 <= stamp.year <= 2100:
             return stamp.date(), stamp.time()
 
-        nYear = 1970
-        nMonth = 1
-        nDay = 1
-        arrDate = []
-        arrTime = []
+        # ----------------------------------------------------------------------------------------------------
+        # TRY PBT DATE FORMAT (no time): 'MicksSlide_20220610_Forsberg_814.jpg'
+        # ----------------------------------------------------------------------------------------------------
+        date_parts, time_parts = None, None
+        match = re.search(r'(\d{4})(\d{2})(\d{2})', filename)
+        if match:
+            date_parts = match.groups()
 
         # ----------------------------------------------------------------------------------------------------
-        # TRY PBT DATE/TIME FORMAT: 'MicksSlide_20220610_Forsberg_814.jpg'
+        # TRY NEON / PHENOCAM DATE/TIME FORMAT: 'NEON.D03.BARC.DP1.20002_2022_06_01_073006.jpg'
         # ----------------------------------------------------------------------------------------------------
-        try:
-            arrDate.append(re.search('\d{4}\d{2}\d{2}', filename)[0][0:4])
-            arrDate.append(re.search('\d{4}\d{2}\d{2}', filename)[0][4:6])
-            arrDate.append(re.search('\d{4}\d{2}\d{2}', filename)[0][6:8])
-            arrTime.append('0')
-            arrTime.append('0')
-            arrTime.append('0')
-            delimiter = ''
-        except Exception:
-            arrDate = None
-            arrTime = None
+        if date_parts is None:
+            match = re.search(r'(\d{4})_(\d{2})_(\d{2})(?:_(\d{2})(\d{2})(\d{2}))?', filename)
+            if match:
+                date_parts = match.groups()[0:3]
+                if match.group(4) is not None:
+                    time_parts = match.groups()[3:6]
 
         # ----------------------------------------------------------------------------------------------------
-        # TRY NEON DATE/TIME FORMAT: 'NEON.D03.BARC.DP1.20002_2022_06_01_073006.jpg'
-        # ----------------------------------------------------------------------------------------------------
-        if arrDate == None:
-            arrDate = re.search('\d{4}_\d{2}_\d{2}', filename)
-            arrTime = re.search('\d{2}\d{2}\d{2}', filename)
-            delimiter = '_'
-
-        # ----------------------------------------------------------------------------------------------------
-        # TRY USGS DATE/TIME FORMAT:
+        # TRY USGS DATE/TIME FORMATS:
+        # 'NE_Platte_River_near_Grand_Island___2023-04-06T00-02-51Z.jpg'
         # FORMAT #1: 'VA_Pinewood_Virginia_Beach___2022-06-04_11-00-01-8586-05-00_overlay.jpg'
         # FORMAT #2: 'NE_Platte_River_near_Grand_Island___2023-04-0600-02-51Z.jpg'
         # ----------------------------------------------------------------------------------------------------
-        try:
-            if arrDate == None:
-                arrDate = re.search('\d{4}-\d{2}-\d{2}', filename)
-                arrTime = re.search('T\d{2}-\d{2}-\d{2}', re.search('T\d{2}-\d{2}-\d{2}', filename)[0])
-                delimiter = '-'
-        except Exception:
-            arrDate = None
-            arrTime = None
+        if date_parts is None:
+            match = re.search(r'(\d{4})-(\d{2})-(\d{2})(?:[T_]?(\d{2})-(\d{2})-(\d{2}))?', filename)
+            if match:
+                date_parts = match.groups()[0:3]
+                if match.group(4) is not None:
+                    time_parts = match.groups()[3:6]
 
-        # PARSE DATE
-        try:
-            if len(delimiter) > 0:
-                nYear  = int(arrDate.group().split(delimiter)[0])
-                nMonth = int(arrDate.group().split(delimiter)[1])
-                nDay   = int(arrDate.group().split(delimiter)[2])
-            else:
-                nYear  = int(arrDate[0])
-                nMonth = int(arrDate[1])
-                nDay   = int(arrDate[2])
-        except Exception:
-            nYear  = 1970
-            nMonth = 1
-            nDay   = 1
+        # CREATE DATE AND TIME OBJECTS. A date outside 1970-2100 or one that does not exist (e.g. Feb 30)
+        # becomes 1970-01-01; a time that does not exist becomes 00:00:00.
+        fileDate = dt.date(1970, 1, 1)
+        if date_parts is not None:
+            try:
+                candidate = dt.date(*(int(p) for p in date_parts))
+                if 1970 <= candidate.year <= 2100:
+                    fileDate = candidate
+            except ValueError:
+                pass
 
-        # PARSE TIME
-        try:
-            if len(delimiter) > 0:
-                nHours   = int(arrTime.group()[1:11].split(delimiter)[0])
-                nMinutes = int(arrTime.group()[1:11].split(delimiter)[1])
-                nSeconds = int(arrTime.group()[1:11].split(delimiter)[2])
-            else:
-                nHours   = int(arrTime[0])
-                nMinutes = int(arrTime[1])
-                nSeconds = int(arrTime[2])
-        except Exception:
-            nHours   = 0
-            nMinutes = 0
-            nSeconds = 0
-
-        # PERFORM RANGE CHECK ON DATE
-        if nYear > 2100 or nYear < 1970 or nMonth > 12 or nDay > 31:
-            nYear  = 1970
-            nMonth = 1
-            nDay   = 1
-
-        # CREATE DATE AND TIME OBJECTS
-        fileDate = dt.date(nYear, nMonth, nDay)
-        fileTime = dt.time(nHours, nMinutes, nSeconds)
+        fileTime = dt.time(0, 0, 0)
+        if time_parts is not None:
+            try:
+                fileTime = dt.time(*(int(p) for p in time_parts))
+            except ValueError:
+                pass
 
         return fileDate, fileTime

@@ -154,15 +154,19 @@ class LovaszSoftmaxLoss(nn.Module):
             fg_sorted = fg.view(-1)[perm]
             grad = self.lovasz_grad(fg_sorted)
             losses.append(torch.dot(errors_sorted, grad))
+        if not losses:
+            return probs.sum() * 0.0   # no foreground class present
         return torch.stack(losses).mean()
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
     def lovasz_grad(self, gt_sorted):
+        # Gradient of the Lovasz extension of the Jaccard loss (Berman et al. 2018): the successive
+        # differences of the Jaccard loss along the sorted errors.
         gts = gt_sorted.sum()
         intersection = gts - gt_sorted.cumsum(0)
         union = gts + (1 - gt_sorted).cumsum(0)
         jaccard = 1.0 - intersection / union
-        if jaccard.numel() == 0:
-            return gt_sorted
+        if jaccard.numel() > 1:
+            jaccard[1:] = jaccard[1:] - jaccard[:-1].clone()
         return jaccard
