@@ -32,7 +32,8 @@ def _to_float(x) -> Optional[float]:
         return None
 
 
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone as _timezone
+_UTC = _timezone.utc
 
 # Local noon, the center of the midday window for the midday preview image
 MIDDAY           = time(12, 0, 0)
@@ -43,6 +44,16 @@ LIST_WINDOW_PAD  = timedelta(seconds=30)
 IMAGE_LIST_TRIES = 3
 IMAGE_LIST_RETRY_DELAY_S = 2
 IMAGE_LIST_TIMEOUT_S = 30
+
+# USGS Water Data API (replaces WaterServices, waterservices.usgs.gov, decommissioned February 2027)
+WATER_DATA_API = "https://api.waterdata.usgs.gov/ogcapi/v1"
+WATER_DATA_PAGE_SIZE = 10000          # rows per request; the API allows at most 50,000
+WATER_DATA_TRIES = 3                  # tries after a network error or a 429/5xx answer
+WATER_DATA_RETRY_DELAY_S = 2
+WATER_DATA_TIMEOUT_S = 60
+# Qualifier codes written to the sensor CSV, in the style of the old RDB files (e.g. "P:e")
+APPROVAL_CODES = {"Provisional": "P", "Approved": "A"}
+QUALIFIER_CODES = {"ESTIMATED": "e"}
 from typing import List, Tuple, Union
 from urllib.parse import quote, urlparse
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
@@ -539,38 +550,66 @@ class USGSService:
 
     # ------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------
+    def _water_data_items(self, collection: str, params: dict, page_size: int = WATER_DATA_PAGE_SIZE,
+                          tries: int = WATER_DATA_TRIES, retry_delay: float = WATER_DATA_RETRY_DELAY_S,
+                          timeout: float = WATER_DATA_TIMEOUT_S) -> List[dict]:
+        """Every item of a USGS Water Data API collection that matches params, following the
+        'next' links page by page. Returns the items' properties. Raises after `tries` failed tries."""
+        import time as time_module
+        url = f"{WATER_DATA_API}/collections/{collection}/items"
+        query = dict(params, f="json", limit=int(page_size), skipGeometry="true")
+        items = []
+        while url:
+            for attempt in range(int(tries)):
+                try:
+                    resp = requests.get(url, params=query, headers=self._api_headers(), timeout=timeout)
+                    if resp.status_code == 429 or resp.status_code >= 500:
+                        raise requests.exceptions.HTTPError(f"{resp.status_code} from {url}", response=resp)
+                    resp.raise_for_status()
+                    page = resp.json()
+                    break
+                except (requests.exceptions.ConnectionError, requests.exceptions.Timeout,
+                        requests.exceptions.HTTPError) as e:
+                    status = getattr(getattr(e, "response", None), "status_code", None)
+                    if status is not None and status < 500 and status != 429:
+                        raise                                   # e.g. 400 or 404: retrying will not help
+                    if attempt == int(tries) - 1:
+                        raise
+                    print(f"[USGS] Water Data request failed (try {attempt + 1}/{tries}): {e}")
+                    time_module.sleep(retry_delay)
+            items.extend(f.get("properties", {}) for f in page.get("features", []))
+            url = next((link.get("href") for link in page.get("links", []) if link.get("rel") == "next"), None)
+            query = None                                         # the next link carries the query
+        return items
+
+    # ------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------
+    def _instantaneous_series(self, nwis_id: str) -> List[dict]:
+        """Time-series metadata of the site's instantaneous (continuous) series, sorted by parameter code."""
+        series = self._water_data_items("time-series-metadata", {"monitoring_location_id": f"USGS-{nwis_id}"})
+        series = [s for s in series if s.get("computation_period_identifier") == "Points"]
+        return sorted(series, key=lambda s: (s.get("parameter_code") or "", s.get("id") or ""))
+
+    # ------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------
     def get_available_parameters(self, nwis_id: str) -> List[Dict]:
         """
-        Query NWIS waterservices for all available time series parameters
-        at a given site.  Returns a list of dicts with keys:
+        Instantaneous time series available at an NWIS site, from the USGS Water Data API.
+        Returns a list of dicts with keys:
             'code'        - parameter code e.g. '00060'
-            'description' - human-readable name e.g. 'Discharge, cfs'
+            'description' - human-readable name e.g. 'Discharge, cubic feet per second'
             'ts_id'       - time series ID
         Returns [] if nwis_id is None/empty or the request fails.
         """
         if not nwis_id:
             print(f"[USGS] get_available_parameters: no nwis_id, returning []")
             return []
-        url = (
-            f"https://waterservices.usgs.gov/nwis/iv/"
-            f"?format=json&sites={nwis_id}&siteStatus=all"
-        )
         print(f"[USGS] Fetching parameters for nwis_id={nwis_id}")
         try:
-            with urllib.request.urlopen(url, timeout=10) as resp:
-                data = json.loads(resp.read().decode('utf-8'))
-            params = []
-            for ts in data.get('value', {}).get('timeSeries', []):
-                var = ts.get('variable', {})
-                code = var.get('variableCode', [{}])[0].get('value', '')
-                desc = var.get('variableDescription', '')
-                ts_id = ts.get('name', '')
-                if code:
-                    params.append({
-                        'code': code,
-                        'description': desc,
-                        'ts_id': ts_id,
-                    })
+            params = [{"code": s.get("parameter_code"),
+                       "description": s.get("parameter_description") or s.get("parameter_name") or "",
+                       "ts_id": s.get("id")}
+                      for s in self._instantaneous_series(nwis_id) if s.get("parameter_code")]
             print(f"[USGS] Found {len(params)} parameters for nwis_id={nwis_id}")
             return params
         except Exception as e:
@@ -697,17 +736,98 @@ class USGSService:
                                   start_date: date, end_date: date,
                                   start_time: time, end_time: time,
                                   save_folder: str) -> Tuple[str, str]:
+        """
+        Download the site's instantaneous sensor readings from the USGS Water Data API for whole days,
+        start_date through end_date, in the camera's time zone. Writes two files named for the site and
+        the requested range:
+          .json  the API's answer as received (time series metadata and readings)
+          .csv   one row per time (UTC) and one value column plus one _cd qualifier column per time series,
+                 the layout SensorImageCorrelator and the feature export read
+        Returns (json_path, csv_path).
+        """
         os.makedirs(save_folder, exist_ok=True)
-        base = "https://waterservices.usgs.gov/nwis/iv/?format=rdb,1.0&sites="
-        url = f"{base}{nwis_id}&startDT={start_date.strftime('%Y-%m-%d')}&endDT={end_date.strftime('%Y-%m-%d')}&siteStatus=all"
-        timestamp = f"{start_date.strftime('%Y-%m-%d')}T{start_time.strftime('%H%M')} - {end_date.strftime('%Y-%m-%d')}T{end_time.strftime('%H%M')}"
-        txt_path = os.path.join(save_folder, f"{site_name} - {nwis_id} - {timestamp}.txt")
-        csv_path = os.path.join(save_folder, f"{site_name} - {nwis_id} - {timestamp}.csv")
-        with urllib.request.urlopen(url) as resp:
-            _ = resp.read()
-        urllib.request.urlretrieve(url, txt_path)
-        self._reformat_file(txt_path, csv_path)
-        return txt_path, csv_path
+        start_d, end_d = _to_date(start_date), _to_date(end_date)
+        tz = self._camera_zone(site_name)
+        utc_start = self._localize(tz, datetime.combine(start_d, time(0, 0))).astimezone(_UTC)
+        # through the end date's last second; the API's interval includes its end
+        utc_end = (self._localize(tz, datetime.combine(end_d + timedelta(days=1), time(0, 0))).astimezone(_UTC)
+                   - timedelta(seconds=1))
+
+        with ThreadPoolExecutor(max_workers=2) as pool:      # metadata and readings in parallel
+            series_job = pool.submit(self._instantaneous_series, nwis_id)
+            readings_job = pool.submit(self._water_data_items, "continuous", {
+                "monitoring_location_id": f"USGS-{nwis_id}",
+                "time": f"{utc_start:%Y-%m-%dT%H:%M:%SZ}/{utc_end:%Y-%m-%dT%H:%M:%SZ}"})
+            series, readings = series_job.result(), readings_job.result()
+
+        timestamp = (f"{_to_date(start_date).strftime('%Y-%m-%d')}T{_to_time(start_time).strftime('%H%M')} - "
+                     f"{_to_date(end_date).strftime('%Y-%m-%d')}T{_to_time(end_time).strftime('%H%M')}")
+        stem = os.path.join(save_folder, f"{site_name} - {nwis_id} - {timestamp}")
+        json_path, csv_path = stem + ".json", stem + ".csv"
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump({"monitoring_location_id": f"USGS-{nwis_id}", "time_series": series,
+                       "readings": readings}, f, indent=1)
+        self._sensor_table(nwis_id, series, readings).to_csv(csv_path, index=False)
+        print(f"[USGS] {len(readings)} sensor readings for {nwis_id} written to {csv_path}")
+        return json_path, csv_path
+
+    # ------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------
+    @staticmethod
+    def _sensor_table(nwis_id: str, series: List[dict], readings: List[dict]) -> pd.DataFrame:
+        """Readings (one per time series and time) as one row per UTC time:
+        agency_cd, site_no, datetime, tz_cd, then '<description> [<code>]' and its '_cd' qualifier
+        column for each time series, ordered by parameter code. Times with no reading stay blank."""
+        meta = {s.get("id"): s for s in series}
+        ids = sorted({r.get("time_series_id") for r in readings},
+                     key=lambda i: (meta.get(i, {}).get("parameter_code") or "", i or ""))
+        names, used = {}, set()
+        for ts_id in ids:
+            m = meta.get(ts_id) or next((r for r in readings if r.get("time_series_id") == ts_id), {})
+            code = m.get("parameter_code") or ""
+            desc = m.get("parameter_description") or m.get("parameter_name") or code
+            if m.get("sublocation_identifier"):
+                desc = f"{desc}, {m['sublocation_identifier']}"
+            name = f"{desc} [{code}]"
+            if name in used:                                     # two series of one parameter, same place
+                name = f"{desc} [{code}, {ts_id}]"
+            used.add(name)
+            names[ts_id] = name
+
+        rows = {}
+        for r in readings:
+            t = datetime.fromisoformat(r["time"]).astimezone(_UTC)
+            row = rows.setdefault(t, {})
+            name = names[r.get("time_series_id")]
+            codes = [APPROVAL_CODES.get(r.get("approval_status"), r.get("approval_status") or "")]
+            codes += [QUALIFIER_CODES.get(q, q) for q in (r.get("qualifier") or [])]
+            row[name] = r.get("value")
+            row[name + "_cd"] = ":".join(c for c in codes if c)
+
+        columns = ["agency_cd", "site_no", "datetime", "tz_cd"]
+        for ts_id in ids:
+            columns += [names[ts_id], names[ts_id] + "_cd"]
+        table = [dict({"agency_cd": "USGS", "site_no": str(nwis_id),
+                       "datetime": t.strftime("%Y-%m-%d %H:%M:%S"), "tz_cd": "UTC"}, **rows[t])
+                 for t in sorted(rows)]
+        return pd.DataFrame(table, columns=columns, dtype=object)
+
+    # ------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------
+    def _camera_zone(self, site_name: str):
+        """The camera's time zone (UTC when unknown)."""
+        name = self.camera_info(site_name).tz if site_name in self._all_camera_dict else None
+        if name:
+            try:
+                import pytz
+                return pytz.timezone(name)
+            except Exception:
+                print(f"[USGS] Unknown time zone {name!r} for {site_name}; using UTC")
+        return _UTC
+
+    @staticmethod
+    def _localize(tz, naive: datetime) -> datetime:
+        return tz.localize(naive) if hasattr(tz, "localize") else naive.replace(tzinfo=tz)
 
     # ------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------
@@ -834,6 +954,7 @@ class USGSService:
     # ------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------
     def _reformat_file(self, input_txt: str, output_csv: str) -> None:
+        """Convert an NWIS RDB .txt file (WaterServices downloads made before the Water Data API) to CSV."""
         df = pd.read_csv(input_txt, delimiter="\t", comment="#")
         df = df[~df["agency_cd"].astype(str).str.contains("5s")]
         df.to_csv(output_csv, index=False)
