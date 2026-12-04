@@ -2,6 +2,19 @@
 
 Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`.
 
+## test_clustering.py
+
+Tests `Clustering.py`: shared HSV color clustering of masked pixels, checked against ROI_Analyzer.
+
+| Test | What it checks |
+| --- | --- |
+| test_cluster_masked_pixels | K-means, GMM and mean-shift label every masked pixel, find the right shares and colors, and mark pixels outside the mask -1 |
+| test_cluster_empty_mask | An empty mask gives no clusters and every pixel labeled -1 |
+| test_fewer_pixels_than_clusters_gives_one_cluster | Fewer masked pixels than clusters gives one cluster |
+| test_meanshift_subsamples_large_masks | Mean-shift on a subsample still labels every masked pixel |
+| test_matches_roi_analyzer | Shares and colors equal ROI_Analyzer's for each method |
+| test_cluster_result_slots | ClusterResult accepts no extra attributes |
+
 ## test_coco_generator.py
 
 Tests `coco_generator.py` (CocoGenerator): COCO annotation generation from image and mask pairs.
@@ -64,6 +77,26 @@ Tests `COCO_Utils.py`: COCO JSON validation and cleaning, label counts, mask ext
 | test_extract_masks_skips_unreadable_image | An unreadable image is skipped and the rest are processed |
 | test_extract_masks_coverage_of_one_square | Coverage of a single 10 x 10 square on a 20 x 20 image is 25% |
 | test_extract_masks_coverage_counts_overlap_once | Overlapping annotations are counted once in coverage |
+
+## test_color.py
+
+Tests `Color.py`: image loading, K-means color quantization, dominant HSV colors, color bars and color segmentation.
+
+| Test | What it checks |
+| --- | --- |
+| test_load_color_image_returns_rgb | Images load in RGB order |
+| test_load_color_image_missing_returns_empty | A missing image returns an empty list |
+| test_kmeans_two_colors | K-means finds both colors and their shares |
+| test_centroid_histogram | Cluster shares sum to 1 in label order |
+| test_centroid_histogram_with_empty_cluster | An empty cluster gets a share of 0 and the others keep theirs |
+| test_extract_dominant_hsv_sorted_by_share | Dominant HSV colors are sorted by share |
+| test_extract_dominant_hsv_from_polygon_pixel_list | A freeform ROI given as a pixel list is clustered |
+| test_extract_dominant_hsv_returns_requested_count | The requested number of colors is returned |
+| test_create_color_bar_fills_width_in_proportion | The color bar fills its width in proportion to the shares |
+| test_plot_colors_fills_whole_bar | plot_colors fills the whole bar |
+| test_segment_colors_keeps_matching_hue | Pixels matching an ROI's hue are kept and the rest are black |
+| test_segment_colors_combines_rois | Matches from several ROIs are combined |
+| test_segment_colors_red | Red hues near 0 are matched |
 
 ## test_datasetutils.py
 
@@ -218,6 +251,63 @@ Tests `ImageQualityCheck.py` (ImageQualityAnalyzer): image-quality triage on syn
 | test_focus_roi_crops_blur_region | Blur is measured only inside the focus ROI |
 | test_fft_blur_skipped_with_too_few_images | FFT blur is skipped when the folder has too few images |
 | test_fft_blur_flags_blurred_images_in_folder | FFT blur flags the blurred frames in a fixed-camera folder |
+
+## test_roi_analyzer.py
+
+Tests `ROI_Analyzer.py`: loading an image and mask, ROI statistics, greenness, area, dominant colors and the results picture.
+
+| Test | What it checks |
+| --- | --- |
+| test_generate_file_pairs | JPG images are paired with their _mask.png files; overlays and unpaired files are skipped |
+| test_load_data_missing_files | A missing image or mask raises FileNotFoundError |
+| test_load_data_unreadable_files | An unreadable image or mask raises ValueError |
+| test_load_data_empty_mask | A mask with no ROI pixels raises ValueError |
+| test_load_data_resizes_mask_to_image | A mask of a different size is resized to the image |
+| test_compute_composite | The composite shows the image inside the mask and white outside |
+| test_analyze_roi_flat_region | A flat ROI has its gray level as intensity and 0 entropy and texture |
+| test_analyze_roi_two_levels | Entropy of a two-level ROI matches its known value |
+| test_compute_greenness_pure_green | Pure green gives GLI and GCC of 1 |
+| test_compute_greenness_known_color | GLI and GCC match their formulas for a known color |
+| test_compute_mask_area | ROI pixel count, area, image size and ROI percentage are correct |
+| test_compute_mask_area_requires_load | Computing the area before loading raises ValueError |
+| test_dominant_colors_two_color_roi | K-means, GMM and mean-shift find both colors and their shares |
+| test_dominant_colors_exact_for_two_flat_colors | Dominant colors of flat colors are reported exactly |
+| test_dominant_colors_more_clusters_than_pixels | Fewer ROI pixels than clusters gives one color |
+| test_meanshift_fixed_bandwidth | Mean-shift accepts a fixed bandwidth |
+| test_quantile_none_uses_default | No quantile falls back to 0.2 |
+| test_get_results_pixmap | The results picture has two panels, or three when an overlay exists |
+
+## test_roi_feature_extraction.py
+
+Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture date from filenames, masked texture features, the feature row, CSV and Excel export, sensor columns and segmentation pairs.
+
+| Test | What it checks |
+| --- | --- |
+| test_merged_settings_overlays_without_changing_defaults | Given settings are laid over the defaults without changing them |
+| test_clustering_settings | Each clustering method gives the right ROI_Analyzer arguments, cluster count and parameter text |
+| test_load_and_save_settings | Settings save into site_config.json without touching other tools' settings, and load back |
+| test_sister_data_folder_and_sensor_files | The data folder beside images is found; sensor CSV files are listed newest first |
+| test_extract_datetime_from_path | Capture date and time come from real USGS, PhenoCam, Reconyx and other filenames |
+| test_crop_to_mask | The image is cropped to the mask's bounding box |
+| test_masked_glcm_constant_region | A flat region has GLCM contrast 0 and homogeneity 1 |
+| test_masked_glcm_checkerboard_ignores_pixels_outside_mask | GLCM contrast of a checkerboard is correct and pixels outside the mask do not change it |
+| test_masked_features_empty_mask_give_nan | Every texture feature is blank for an empty mask |
+| test_masked_gabor_returns_mean_and_variance_per_frequency | Gabor gives a mean and variance for each frequency |
+| test_masked_lbp_is_a_density | The LBP histogram has points + 2 bins and sums to 1 |
+| test_masked_lbp_flat_region_uses_real_neighbors | A flat region inside a flat image has only the flat LBP code |
+| test_masked_wavelet_constant_region_has_no_detail | A flat region has 0 wavelet detail at every level and band |
+| test_masked_fourier_length_and_tiny_region | The Fourier profile has one value per ring; a one-row region gives blanks |
+| test_header_default_and_all_textures | Columns follow the settings and end with Status |
+| test_compute_row_ok | A row has every column filled with the right values and Status OK |
+| test_compute_row_pads_missing_clusters | When fewer clusters are found, the extra cluster columns are blank |
+| test_compute_row_failures | A missing, empty or unreadable mask, or a missing image, gives a Failed row with the reason |
+| test_export_pairs_csv_and_xlsx | The CSV and Excel files have every row; Excel paths are links and numbers are numbers |
+| test_export_pairs_cancel_and_no_excel | Cancel stops the run and keeps the rows done; Excel can be turned off |
+| test_export_datasets_combines_datasets | Several datasets go into one CSV and Excel file |
+| test_export_datasets_cancel_before_any_row | Cancelling before any row writes no Excel file |
+| test_export_datasets_adds_sensor_columns | Sensor readings are added as columns, using the tolerance setting |
+| test_with_sensor_columns_failure_returns_rows_unchanged | A sensor correlation failure leaves the features unchanged |
+| test_segmentation_pairs | Images are paired with masks from one or more output folders; missing masks, filters and skipped files are handled |
 
 ## test_seasonal_holdout.py
 
