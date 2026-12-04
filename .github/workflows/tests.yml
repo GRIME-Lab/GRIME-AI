@@ -33,7 +33,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy opencv-python-headless scikit-image scipy PyWavelets pillow tqdm PyQt5 pandas requests openpyxl scikit-learn matplotlib piexif exifreader pytest pytest-cov
+          pip install numpy opencv-python-headless scikit-image scipy PyWavelets pillow tqdm PyQt5 pandas requests openpyxl scikit-learn matplotlib piexif exifreader pycocotools pytest pytest-cov
 
       - name: Run tests
         run: python -m pytest -v tests --junitxml=test-results.xml --cov=GRIME_AI --cov-report=term-missing --cov-report=html
