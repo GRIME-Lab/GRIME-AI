@@ -111,6 +111,13 @@ def test_hidden_cameras(loaded):
     assert loaded.is_hidden("not_a_camera")
 
 
+@pytest.mark.parametrize("saved", ["https://jj5utwupk5.execute-api.us-east-1.amazonaws.com",
+                                   "https://jj5utwupk5.execute-api.us-east-1.amazonaws.com/", "", None])
+def test_retired_or_empty_endpoint_uses_nims(svc, saved):
+    svc.set_endpoint(saved)
+    assert svc.list_files_url() == us.ENDPOINT_NEW + "/listFiles"
+
+
 def test_fetch_cameras_uses_only_the_nims_endpoint(svc):
     svc.fetch_cameras()
     assert [(url, kw["timeout"]) for url, kw in svc.calls] == [(us.ENDPOINT_NEW + "/cameras", us.DEFAULT_TIMEOUT)]

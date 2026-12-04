@@ -14,6 +14,14 @@ import numpy as np
 
 from appcore.App_Utils import App_Utils
 
+# OpenCV 8-bit HSV: hue runs 0-179 and wraps around (red sits at both ends)
+HUE_PERIOD = 180
+
+# segmentColors: how far a pixel may be from an ROI cluster center and still match it
+HUE_BELOW_CENTER = 8        # hue units below the center
+HUE_ABOVE_CENTER = 15       # hue units above the center
+SATURATION_BELOW_CENTER = 3 # saturation units below the center (no upper limit)
+
 
 class Color:
     """Class for processing color images using GRIME AI utilities."""
@@ -224,7 +232,8 @@ class Color:
     # ======================================================================================================================
     #
     # ======================================================================================================================
-    def segmentColors(self, rgb, hsv, roiList):
+    def segmentColors(self, rgb, hsv, roiList, hue_below=HUE_BELOW_CENTER, hue_above=HUE_ABOVE_CENTER,
+                      saturation_below=SATURATION_BELOW_CENTER):
         """
         Segments colors in an image based on HSV color space and ROI color clusters.
 
@@ -232,6 +241,9 @@ class Color:
             rgb (numpy.ndarray): The color image in RGB color space.
             hsv (numpy.ndarray): The color image in HSV color space.
             roiList (list): A list of regions-of-interest and their color clusters.
+            hue_below, hue_above (int): A pixel matches a cluster when its hue is less than hue_below below
+                the cluster's hue or less than hue_above above it, counted around the hue circle.
+            saturation_below (int): ...and its saturation is more than the cluster's minus saturation_below.
 
         Returns:
             numpy.ndarray: The segmented color image in HSV color space.
@@ -250,14 +262,14 @@ class Color:
             for hsv1 in hsv0[0]:
                 # signed values, so the bounds below do not wrap around in uint8 (e.g. hue 2 - 8)
                 hsv1 = np.asarray(hsv1, dtype=np.int32)
-                # refer to hue channel (in the colorbar)
-                lower_mask = hsv[:, :, 0] > hsv1[0] - 8
-                # refer to hue channel (in the colorbar)
-                upper_mask = hsv[:, :, 0] < hsv1[0] + 15
-                # refer to transparency channel (in the colorbar)
-                saturation_mask = hsv[:, :, 1] > hsv1[1] - 3
+                # hue distance above the cluster's hue, around the hue circle (0 .. HUE_PERIOD-1), so a red
+                # near 179 matches a cluster near 0 and the reverse
+                hue_offset = (hsv[:, :, 0].astype(np.int32) - hsv1[0]) % HUE_PERIOD
+                hue_mask = (hue_offset < hue_above) | (hue_offset > HUE_PERIOD - hue_below)
+                # refer to saturation channel (in the colorbar)
+                saturation_mask = hsv[:, :, 1].astype(np.int32) > hsv1[1] - saturation_below
 
-                mask = upper_mask * lower_mask * saturation_mask
+                mask = hue_mask * saturation_mask
                 red = rgb[:, :, 0] * mask
                 green = rgb[:, :, 1] * mask
                 blue = rgb[:, :, 2] * mask

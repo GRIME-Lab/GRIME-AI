@@ -144,22 +144,17 @@ class TimeStamp_Utils:
             # Parse the input time string
             if len(time_string) == 6:
                 iso_time = datetime.strptime(time_string, '%H%M%S')
-            elif len(time_string) == 8:
-                if '_' in time_string:
-                    iso_time = datetime.strptime(time_string, '%H_%M_%S')
-                elif '-' in time_string:
-                    iso_time = datetime.strptime(time_string, '%H-%M-%S')
-                else:
-                    iso_time = None
+            elif len(time_string) == 8 and '_' in time_string:
+                iso_time = datetime.strptime(time_string, '%H_%M_%S')
+            elif len(time_string) == 8 and '-' in time_string:
+                iso_time = datetime.strptime(time_string, '%H-%M-%S')
             else:
-                iso_time = None
+                raise ValueError(f"unrecognized time: {time_string!r}")
 
-            iso_time = iso_time.strftime("%H:%M:%S")
-
-            return iso_time
+            return iso_time.strftime("%H:%M:%S")
 
         except ValueError:
-            return "Invalid time format. Please provide a 6-character string in the format 'HHMMSS'."
+            return "Invalid time format. Please provide the time as HHMMSS, HH_MM_SS or HH-MM-SS."
 
     # ======================================================================================================================
     #

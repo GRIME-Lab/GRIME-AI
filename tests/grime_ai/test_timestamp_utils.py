@@ -208,8 +208,9 @@ def test_convert_to_iso_time(raw, expected):
     assert TimeStamp_Utils().convert_to_iso_time(raw) == expected
 
 
-def test_convert_to_iso_time_invalid_returns_message():
-    assert TimeStamp_Utils().convert_to_iso_time("996060").startswith("Invalid time format")
+@pytest.mark.parametrize("raw", ["996060", "0730", "07:30:06", "0730060"])
+def test_convert_to_iso_time_invalid_returns_message(raw):
+    assert TimeStamp_Utils().convert_to_iso_time(raw).startswith("Invalid time format")
 
 
 # ----------------------------------------------------------------------------------------------------------------------

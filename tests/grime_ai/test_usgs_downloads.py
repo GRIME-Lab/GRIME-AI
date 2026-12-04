@@ -1,6 +1,9 @@
-"""USGS image downloads: cancellation, skipping existing files, failures, and use of the cached image list.
+"""USGS image downloads: parallel downloads, cancellation, skipping existing files, failures, and use of the
+cached image list.
 No network: image requests are answered by a fake that returns a small file."""
 import os
+import threading
+import time as clock
 from datetime import date, time
 
 import pytest
@@ -65,13 +68,47 @@ def test_downloads_every_image_without_cancel(downloads, tmp_path):
     assert reports == [str(tmp_path)]
 
 
+def test_downloads_run_in_parallel(downloads, tmp_path, monkeypatch):
+    svc, _, _ = downloads
+    active, peak, lock = [0], [0], threading.Lock()
+
+    class Image:
+        content = b"jpg"
+
+        def raise_for_status(self):
+            pass
+
+    def slow_get(url, timeout=None, **kwargs):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        clock.sleep(0.05)
+        with lock:
+            active[0] -= 1
+        return Image()
+    monkeypatch.setattr(usgs_service.requests, "get", slow_get)
+    assert svc.download_images_from_list(SITE, NAMES, str(tmp_path), max_workers=4) == (len(NAMES), 0)
+    assert peak[0] == 4
+    assert not [f for f in os.listdir(tmp_path) if f.endswith(".part")]
+
+
 def test_cancel_mid_download_stops_at_next_image(downloads, tmp_path):
     svc, requested, _ = downloads
     stop_after = 4
     downloaded, missing = svc.download_images_from_list(
-        SITE, NAMES, str(tmp_path), cancel_check=lambda: len(requested) >= stop_after)
+        SITE, NAMES, str(tmp_path), cancel_check=lambda: len(requested) >= stop_after, max_workers=1)
     assert downloaded == stop_after
     assert len(os.listdir(tmp_path)) == stop_after
+
+
+def test_cancel_lets_running_downloads_finish(downloads, tmp_path):
+    svc, requested, _ = downloads
+    finished = []                                          # cancel once the first download has finished
+    downloaded, _ = svc.download_images_from_list(
+        SITE, NAMES, str(tmp_path), max_workers=3, cancel_check=lambda: bool(finished),
+        progress=lambda i, n, label: finished.append(i) if i else None)
+    assert downloaded == len(requested) == 3              # the 3 already started finish; no new ones
+    assert len(os.listdir(tmp_path)) == 3
 
 
 def test_cancel_before_first_image_downloads_nothing(downloads, tmp_path):
@@ -105,14 +142,27 @@ def test_failed_image_counted_as_missing(downloads, tmp_path):
 def test_progress_reported_for_each_image(downloads, tmp_path):
     svc, _, _ = downloads
     calls = []
-    svc.download_images_from_list(SITE, NAMES, str(tmp_path), progress=lambda i, n, label: calls.append((i, n)))
-    assert calls == [(i, len(NAMES)) for i in range(len(NAMES))]
+    svc.download_images_from_list(SITE, NAMES, str(tmp_path),
+                                  progress=lambda i, n, label: calls.append((i, n, label)))
+    assert calls[0] == (0, len(NAMES), None)                              # before the first download
+    assert [(i, n) for i, n, _ in calls[1:]] == [(i, len(NAMES)) for i in range(1, len(NAMES) + 1)]
+    assert sorted(label for _, _, label in calls[1:]) == sorted(NAMES)
+
+
+def test_progress_and_cancel_run_on_the_calling_thread(downloads, tmp_path):
+    svc, _, _ = downloads
+    threads = set()
+    svc.download_images_from_list(SITE, NAMES, str(tmp_path), max_workers=4,
+                                  progress=lambda *a: threads.add(threading.get_ident()),
+                                  cancel_check=lambda: threads.add(threading.get_ident()) or False)
+    assert threads == {threading.get_ident()}
 
 
 def test_download_images_uses_cached_list_and_honors_cancel(downloads, tmp_path):
     svc, requested, _ = downloads
     params = (SITE, date(2026, 5, 1), date(2026, 5, 1), time(8, 0), time(17, 59))
     svc.hivis = _FakeHIVIS(NAMES, params)
-    downloaded, _ = svc.download_images(*params, str(tmp_path), cancel_check=lambda: len(requested) >= 2)
+    downloaded, _ = svc.download_images(*params, str(tmp_path), cancel_check=lambda: len(requested) >= 2,
+                                        max_workers=1)
     assert svc.hivis.calls == 1
     assert downloaded == 2

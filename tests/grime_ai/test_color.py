@@ -114,3 +114,24 @@ def test_segment_colors_red():
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     out = Color().segmentColors(rgb, hsv, [FakeRoi((2, 255, 255))])
     assert out[0, 0].tolist() == list(RED[::-1])
+
+
+@pytest.mark.parametrize("pixel_hue, cluster_hue, matches", [
+    (178, 2, True),      # 4 below across the wrap
+    (3, 176, True),      # 7 above across the wrap
+    (170, 2, False),     # 12 below: outside
+    (60, 52, True), (60, 44, False), (60, 67, True), (60, 69, False),
+])
+def test_segment_colors_hue_wraps_around(pixel_hue, cluster_hue, matches):
+    hsv = np.full((2, 2, 3), (pixel_hue, 255, 255), np.uint8)
+    rgb = np.full((2, 2, 3), 100, np.uint8)
+    out = Color().segmentColors(rgb, hsv, [FakeRoi((cluster_hue, 255, 255))])
+    assert bool(out.any()) is matches
+
+
+def test_segment_colors_limits_are_parameters():
+    hsv = np.full((2, 2, 3), (60, 255, 255), np.uint8)
+    rgb = np.full((2, 2, 3), 100, np.uint8)
+    roi = [FakeRoi((70, 255, 255))]                                        # pixel is 10 below the cluster
+    assert not Color().segmentColors(rgb, hsv, roi).any()
+    assert Color().segmentColors(rgb, hsv, roi, hue_below=12).any()
