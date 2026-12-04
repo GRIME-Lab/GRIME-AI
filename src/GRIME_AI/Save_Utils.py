@@ -242,11 +242,13 @@ class Save_Utils:
     # ------------------------------------------------------------------------------------------------------------------
     def read_config_file(self):
         configFilePath = self.get_settings_folder()
-        configFile = os.path.join(configFilePath, self.json_filename)
+        configFile = os.path.join(configFilePath, APP_CFG_FILENAME)
 
         config_object = configparser.ConfigParser()
         with open(configFile, "r") as file_object:
             config_object.read_file(file_object)
+
+        return config_object
 
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -256,9 +258,6 @@ class Save_Utils:
 
         configFilePath = self.get_settings_folder()
         configFile = os.path.join(configFilePath, APP_CFG_FILENAME)
-
-        with open(configFile, 'w+') as f:
-            config.read(configFile)
 
         szSection = 'ROI'
         config.add_section(szSection)
@@ -271,8 +270,9 @@ class Save_Utils:
         szSection = 'FilePaths'
         config.add_section(szSection)
 
-        config.write(f)
-        f.close()
+        # Write inside the 'with' block so the file is still open.
+        with open(configFile, 'w') as f:
+            config.write(f)
 
     # ------------------------------------------------------------------------------------------------------------------------
     #

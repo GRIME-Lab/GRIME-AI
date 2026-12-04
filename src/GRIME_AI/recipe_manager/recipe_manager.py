@@ -275,8 +275,10 @@ class RecipeStore:
                     data = json.load(f)
                 self.recipes = [Recipe.from_dict(r) for r in data.get("recipes", [])]
                 self.active_name = data.get("active")
-            except (OSError, json.JSONDecodeError, TypeError, ValueError):
-                pass  # start empty on a corrupt/unreadable file
+            except (OSError, json.JSONDecodeError, TypeError, ValueError, AttributeError):
+                # Start empty on a corrupt/unreadable file, or valid JSON of the wrong
+                # shape (e.g. a list), whose .get raises AttributeError.
+                self.recipes, self.active_name = [], None
 
     def save(self) -> None:
         data = {"active": self.active_name,

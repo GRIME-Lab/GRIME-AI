@@ -5,6 +5,8 @@ __pycache__/
 venv/
 build/
 data/
+# But keep test data
+!tests/grime_ai/data/
 dist/
 hooks/
 outputs/

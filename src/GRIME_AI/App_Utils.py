@@ -45,7 +45,11 @@ class App_Utils:
     # Converts a QImage into an opencv MAT format
     # ------------------------------------------------------------------------------------------------------------------
     def convertQImageToMat(self, incomingImage):
-        incomingImage = incomingImage.convertToFormat(4)
+        from PyQt5.QtGui import QImage
+
+        # Format_RGBA8888 stores bytes as R, G, B, A on every platform. (Format_RGB32 is
+        # stored as B, G, R, A in memory, so converting it as RGBA gave BGR.)
+        incomingImage = incomingImage.convertToFormat(QImage.Format_RGBA8888)
 
         width = incomingImage.width()
         height = incomingImage.height()
@@ -154,7 +158,12 @@ class App_Utils:
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
-    def getFileList(self, folder='', extensions='jpg', bFetchRecursive=False):
+    def getFileList(self, folder='', extensions=('.jpg',), bFetchRecursive=False):
+
+        # A single extension given as text ('jpg' or '.jpg') becomes a one-item tuple, so
+        # 'ext in extensions' matches whole extensions, not substrings of the text.
+        if isinstance(extensions, str):
+            extensions = ('.' + extensions.lower().lstrip('.'),)
 
         filenames = []
         image_count = 0
@@ -192,8 +201,8 @@ class App_Utils:
         for x in range(0, width - 1, GRID_SIZE):
             cv2.line(img, (x, 0), (x, height), (255, 0, 0), 1, 1)
 
-        for y in range(0, width - 1, GRID_SIZE):
-            cv2.line(img, (0, y), (height, y), (255, 0, 0), 1, 1)
+        for y in range(0, height - 1, GRID_SIZE):
+            cv2.line(img, (0, y), (width, y), (255, 0, 0), 1, 1)
 
         # cv2.imshow('Hehe', numpyImage)
         # key = cv2.waitKey(0)
