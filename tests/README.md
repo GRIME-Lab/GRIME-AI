@@ -1,6 +1,6 @@
 # GRIME AI Test Catalog
 
-Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`.
+Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`.
 
 ## test_coco_generator.py
 
@@ -12,6 +12,89 @@ Tests `coco_generator.py` (CocoGenerator): COCO annotation generation from image
 | test_annotation_ids_are_sequential | Annotation IDs are numbered in sequence |
 | test_generate_instances_json_from_pairs | An instances JSON file is written from image and mask pairs |
 | test_no_pairs_writes_nothing | No file is written when there are no pairs |
+
+## test_coco_segmentation_datasets.py
+
+Tests `ml_core/coco_segmentation_datasets.py`: path helpers, image loading, mask building and the PyTorch datasets. Skipped when torch is not installed.
+
+| Test | What it checks |
+| --- | --- |
+| test_normalize_path | Nested path lists flatten to a list of strings; empty lists and non-strings are rejected |
+| test_to_string_path | Nested lists and tuples unwrap to the first string; bad input is rejected |
+| test_to_path_list | A string or nested lists become a flat list of strings; bad items are rejected |
+| test_load_image_returns_rgb | Images load in RGB order at full size |
+| test_load_image_missing_raises | A missing image raises FileNotFoundError |
+| test_build_mask_real_sample_equals_union | The category mask is the union of its real polygon annotations |
+| test_build_mask_rle_forms | Compressed and uncompressed RLE annotations decode to the right mask |
+| test_maybe_augment_only_for_enabled_training | Augmentation is skipped without a config, when disabled, and for validation |
+| test_coco_water_dataset_item | An item is a 3 x size x size float image and a size x size 0/1 mask |
+| test_coco_water_dataset_unknown_category | An unknown category raises ValueError |
+| test_coco_water_dataset_split_is_disjoint_and_complete | Training and validation images do not overlap, cover every image and repeat run to run |
+| test_multi_coco_dataset | Images from several folder and annotation pairs are combined |
+| test_multi_coco_dataset_errors | Mismatched folder and annotation counts, or an unknown category, raise errors |
+
+## test_coco_utils.py
+
+Tests `COCO_Utils.py`: COCO JSON validation and cleaning, label counts, mask extraction and the dataset analysis report, using real sevmveblack PhenoCam annotations.
+
+| Test | What it checks |
+| --- | --- |
+| test_load_coco_finds_single_json | The single JSON file in a folder is found and loaded |
+| test_find_json_file_exits_on_none_or_several | No JSON file, or more than one, stops with an error |
+| test_find_json_file_exits_on_missing_folder | A missing folder stops with an error |
+| test_load_json_exits_without_images_section | A JSON file without an images section stops with an error |
+| test_check_images_splits_present_and_missing | Images listed in the JSON are split into present and missing on disk |
+| test_clean_data_drops_annotations_of_missing_images | Annotations of missing images are removed; categories are kept |
+| test_process_all_present_changes_nothing | With every image present, the JSON is left alone and no backup is made |
+| test_process_backs_up_and_cleans | With an image missing, the original is saved as .ORIGINAL and a cleaned JSON is written |
+| test_get_image_label_counts_real_sample | Annotation counts per image and label match the real file, including labels with 0 |
+| test_write_image_label_counts_to_xlsx | The Excel file has an Image column, sorted label columns and one row per image |
+| test_write_image_label_counts_requires_loaded_data | Writing counts before loading raises RuntimeError |
+| test_analyze_dataset_size | Fewer images than the minimum is reported |
+| test_analyze_label_distribution | No labels, class imbalance and labels with too few examples are reported |
+| test_analyze_coverage | Empty masks and masks under the coverage threshold are reported |
+| test_analyze_annotation_density | Images with too few labels are reported |
+| test_analyze_resolution_consistency | An image far from the average resolution is reported |
+| test_analyze_mask_alignment | Missing masks and masks of the wrong size are reported |
+| test_analyze_file_integrity | Unreadable images are reported |
+| test_report_analysis_writes_report | The analysis report file lists the issues found |
+| test_generate_colors_bgr_hues | Distinct colors are produced in BGR order |
+| test_create_overlay_and_panel | The overlay blends the mask and the panel is a 2 x 2 grid |
+| test_extract_masks_real_sample | Masks match the real annotations; color masks, overlays, panels, label counts and reports are written |
+| test_extract_masks_skips_unreadable_image | An unreadable image is skipped and the rest are processed |
+| test_extract_masks_coverage_of_one_square | Coverage of a single 10 x 10 square on a 20 x 20 image is 25% |
+| test_extract_masks_coverage_counts_overlap_once | Overlapping annotations are counted once in coverage |
+
+## test_datasetutils.py
+
+Tests `utils/datasetutils.py`: category lookup, mask decoding, dataset loading, the annotation index, ground-truth masks and train/validation splitting, using real sevmveblack PhenoCam annotations.
+
+| Test | What it checks |
+| --- | --- |
+| test_get_category_id | Category names are found ignoring case and surrounding spaces |
+| test_get_category_id_unknown_lists_available | An unknown label raises ValueError listing the available names |
+| test_seg_to_mask_polygon | A polygon decodes to a 0/1 mask of the right area |
+| test_seg_to_mask_uncompressed_and_compressed_rle | Uncompressed and compressed RLE decode to the right mask |
+| test_rasterize_polygon_rle_keeps_holes | An RLE ring keeps its hole |
+| test_load_images_and_annotations_real_sample | Images on disk and in the JSON are loaded with their annotations |
+| test_load_images_skips_unlisted_unannotated_and_non_jpeg | Images not in the JSON, without annotations, missing from disk, or not JPEG are skipped |
+| test_load_images_unknown_label_raises | An unknown target label raises ValueError |
+| test_load_images_missing_folder_or_file_raises | A missing folder or annotation file raises OSError |
+| test_annotation_index_keeps_same_names_in_two_folders_apart | Files with the same name in two folders stay separate in the index |
+| test_load_true_mask_binary_target | The binary mask for a target category equals the union of its annotations |
+| test_load_true_mask_binary_target_absent | A target category not in the image gives an empty mask and found = False |
+| test_load_true_mask_categorical | The categorical mask holds each pixel's category ID |
+| test_load_true_mask_errors | An unknown mode or an image not in the index raises ValueError |
+| test_load_true_mask_no_annotations_returns_empty | An image with no annotations gives an empty mask |
+| test_load_all_true_masks_categories | A mask is returned for every category in the image |
+| test_load_all_true_masks_single_annotation_category | A category with one annotation gets that annotation's mask |
+| test_load_all_true_masks_unions_annotations_of_a_category | A category with several annotations gets the union of all of them |
+| test_get_annotations_for_image | An image's annotations are returned, or none for an unknown image |
+| test_get_image_size | Image height and width are read; a missing image raises FileNotFoundError |
+| test_split_dataset_sizes | Training and validation sizes follow the fractions, with held-out images when they sum under 1 |
+| test_split_dataset_rejects_bad_fractions | Negative fractions or fractions summing over 1 raise ValueError |
+| test_split_dataset_keeps_copies_together | Copies of an image in two folders always land in the same split |
+| test_save_split_dataset | The split is saved as JSON, creating the folder if needed |
 
 ## test_exif_data.py
 
