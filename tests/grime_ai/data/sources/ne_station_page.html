@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Mesonet</title>
+    <script type="text/javascript" src="/ruxitagentjs_ICA7NVfqrux_10349261020121938.js" data-dtconfig="rid=RID_-786347418|rpid=-1492886866|domain=unl.edu|reportUrl=/rb_bf99304xzc|app=c636b5fcd044e6f8|srtbv=4|owasp=1|featureHash=ICA7NVfqrux|rdnt=2|uxrgce=1|cuc=4upjva0x|mel=100000|expw=1|dpvc=1|lastModification=1794219688132|tp=500,50,0|srbbv=3|agentUri=/ruxitagentjs_ICA7NVfqrux_10349261020121938.js"></script><link rel="icon" href="https://nemesonet.unl.edu/mesonet_favicon.png" type="image/x-icon" />
+
+          <script async src="https://www.googletagmanager.com/gtag/js?id=G-JCZVPC9VTT"></script>
+        <script>
+      window.dataLayer = window.dataLayer || [];
+
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+
+      gtag('config', 'G-JCZVPC9VTT');
+    </script>
+
+    <link rel="preload" as="style" href="https://nemesonet.unl.edu/build/bootstrap-BXu5Ogy9.css" integrity="sha384-PQ3tqW2nHbb8+nbJWNhpX0f6n/9IxGeNhS+FBHPc5sg4lGTsN9y4VCUtsNVdVbDo" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/fontawesome-ChrHWcSQ.css" integrity="sha384-DioZ5dDrWUGFNZwb+EIcN/ED/zDidKYLLsXdyGEN3uIYuQyrN9gKL6iFr7r/cXvB" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/app-D2NwiCbD.css" integrity="sha384-iq86eRJofVyepjvvgMf3OTLWnqIwwUkS/mstvs37BcYu4KwvTQZ9zuHUC+ZvhMZg" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/app-BygLw0ct.css" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/leaflet-6O9-d4eX.css" integrity="sha384-FwOOS1ulE30il4O2Ka4QQjbhwc/SeQ7eiof4PokPHWFHBo2OGeF9TL/b9IhdODcD" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/leaflet-iniptQr0.css" integrity="sha384-ij2D0r0WgPMgmSq81p08rusM1f+2az0bUQ1Bmy/sHsJKvvn94A1eDvLAb/aPLwmL" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/Control-BXSuKjib.css" integrity="sha384-OPrmxhLlAKNUsjIN34KWv/vv/oqJIWcNV/vZJYSEOs1A30R/bSBqaXWscVbnePa/" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/MarkerCluster-BKK0pH8C.css" integrity="sha384-nwmBTQL/ZdzC50gOXaA8JH5kBzqUuEvp9VSsy68KYO/geH2DCQNjTCB9kGq320F4" /><link rel="preload" as="style" href="https://nemesonet.unl.edu/build/MarkerCluster-BhFbdele.css" integrity="sha384-MYi+/ied2m5+4JysnF5bttfSMPsWArX9K3fsMDUi1X77/pOexb34Mi3XD/msxS5v" /><link rel="modulepreload" as="script" href="https://nemesonet.unl.edu/build/assets/bootstrap-CQbn9dET.js" integrity="sha384-Bhso5G59DF6DNDJyZ32FvXEG4IgM+NQj/V26ueIhp09ZGkumzrg3GW31ZERXLYt8" /><link rel="modulepreload" as="script" href="https://nemesonet.unl.edu/build/assets/app-BorZlKme.js" integrity="sha384-kbtJwUwjdA8YZdMW6Z4t/A/+G0L5p8wiRgVIBQYSNkqOPCwI0DPB4JoYIb7cmmtU" /><link rel="modulepreload" as="script" href="https://nemesonet.unl.edu/build/assets/_plugin-vue_export-helper-vo4ucb-c.js" integrity="sha384-c3hiOXyTz9VSjdlz/Y/v5x3/xMKabvRKcqOCKKGBZd/SI9R+oGR+vCNCyC+D8be9" /><link rel="modulepreload" as="script" href="https://nemesonet.unl.edu/build/assets/routes-hcK2m6db.js" integrity="sha384-w/LzFgzhuzWp7h/0qTO2D5IylHYO+7eUmHi6OZ5lLWBTohyxOt5vIRv5caWzGSx9" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/bootstrap-BXu5Ogy9.css" integrity="sha384-PQ3tqW2nHbb8+nbJWNhpX0f6n/9IxGeNhS+FBHPc5sg4lGTsN9y4VCUtsNVdVbDo" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/fontawesome-ChrHWcSQ.css" integrity="sha384-DioZ5dDrWUGFNZwb+EIcN/ED/zDidKYLLsXdyGEN3uIYuQyrN9gKL6iFr7r/cXvB" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/app-D2NwiCbD.css" integrity="sha384-iq86eRJofVyepjvvgMf3OTLWnqIwwUkS/mstvs37BcYu4KwvTQZ9zuHUC+ZvhMZg" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/app-BygLw0ct.css" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/leaflet-6O9-d4eX.css" integrity="sha384-FwOOS1ulE30il4O2Ka4QQjbhwc/SeQ7eiof4PokPHWFHBo2OGeF9TL/b9IhdODcD" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/leaflet-iniptQr0.css" integrity="sha384-ij2D0r0WgPMgmSq81p08rusM1f+2az0bUQ1Bmy/sHsJKvvn94A1eDvLAb/aPLwmL" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/Control-BXSuKjib.css" integrity="sha384-OPrmxhLlAKNUsjIN34KWv/vv/oqJIWcNV/vZJYSEOs1A30R/bSBqaXWscVbnePa/" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/MarkerCluster-BKK0pH8C.css" integrity="sha384-nwmBTQL/ZdzC50gOXaA8JH5kBzqUuEvp9VSsy68KYO/geH2DCQNjTCB9kGq320F4" /><link rel="stylesheet" href="https://nemesonet.unl.edu/build/MarkerCluster-BhFbdele.css" integrity="sha384-MYi+/ied2m5+4JysnF5bttfSMPsWArX9K3fsMDUi1X77/pOexb34Mi3XD/msxS5v" /><script type="module" src="https://nemesonet.unl.edu/build/assets/bootstrap-CQbn9dET.js" integrity="sha384-Bhso5G59DF6DNDJyZ32FvXEG4IgM+NQj/V26ueIhp09ZGkumzrg3GW31ZERXLYt8"></script><script type="module" src="https://nemesonet.unl.edu/build/assets/app-BorZlKme.js" integrity="sha384-kbtJwUwjdA8YZdMW6Z4t/A/+G0L5p8wiRgVIBQYSNkqOPCwI0DPB4JoYIb7cmmtU"></script>
+      </head>
+  <body class="d-flex flex-column min-vh-100">
+    <a href="#main-content" class="visually-hidden-focusable skip-to-content">Skip to main content</a>
+    <header>
+      <div class="app-header">
+  <div class="nav-container">
+  <div class="pb-2 pe-4 ps-4 pt-2">
+    <nav class="navbar navbar-expand-lg">
+      <div>
+        <button class="navbar-toggler mb-2"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#navbarNav"
+                aria-controls="navbarNav"
+                aria-expanded="false"
+                aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <img src="https://nemesonet.unl.edu/build/logo-lockup-red-grey-DpUb_rbL.svg" class="d-lg-none app-logo ms-4"
+             alt="Nebraska Mesonet Logo" />
+      </div>
+
+      <div class="navbar-collapse collapse" id="navbarNav">
+        <a href="https://nemesonet.unl.edu">
+          <img src="https://nemesonet.unl.edu/build/logo-lockup-red-grey-DpUb_rbL.svg"
+               class="d-none d-lg-block app-logo me-2" alt="Nebraska Mesonet Logo" />
+        </a>
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item me-2">
+            <a class="nav-link" href="https://nemesonet.unl.edu">Current Conditions</a>
+          </li>
+          <li class="nav-item me-2">
+            <a class="nav-link" href="https://nemesonet.unl.edu/data-access">Data Access</a>
+          </li>
+          <li class="nav-item dropdown me-2">
+            <a href="#"
+               class="nav-link dropdown-toggle"
+               id="aboutDropdown"
+               role="button"
+               data-bs-toggle="dropdown"
+               aria-haspopup="true"
+               aria-expanded="false">
+              About
+            </a>
+            <div class="dropdown-menu bg-navbar-color" aria-labelledby="aboutDropdown">
+              <a class="nav-link ms-3" href="https://nemesonet.unl.edu/about/about-us">About Us</a>
+              <a class="nav-link ms-3" href="https://nemesonet.unl.edu/about/our-team">Our Team</a>
+              <a class="nav-link ms-3" href="https://nemesonet.unl.edu/contact">Contact Us</a>
+              <a class="nav-link ms-3" href="https://nemesonet.unl.edu/about/equations">Equations</a>
+              <a class="nav-link ms-3" href="https://nemesonet.unl.edu/about/terms-of-use">Terms of Use</a>
+            </div>
+          </li>
+                  </ul>
+      </div>
+    </nav>
+  </div>
+</div>
+</div>
+    </header>
+    <main id="main-content">
+      
+      <div id="app">
+          <div class="alert alert-updates-ahead py-1 text-center" role="alert">
+    <div class="pt-2">
+      <h4 class="alert-heading text-white">
+        Get ready, Nebraska... future updates ahead!
+        <a class="btn btn-danger ms-3 px-3 text-white" href="https://nemesonet.unl.edu/coming-soon">Read More</a>
+      </h4>
+    </div>
+  </div>
+  <div class="wide-container">
+    <div class="row mb-5 mt-5">
+      <div class="col-24 col-xl-10 col-xxl-8 pb-5">
+        <div class="mb-2">
+          <station-info :should-fetch="true" :initial-station-id="135" />
+        </div>
+        <sponsorship-block img-src="https://nemesonet.unl.edu/build/mesonet-square-logo-B0tW62N5.png"
+                           sponsor-link="https://nemesonet.unl.edu/contact"></sponsorship-block>
+      </div>
+      <station-images :all-station-images="{&quot;9&quot;:[],&quot;10&quot;:[],&quot;13&quot;:[],&quot;14&quot;:[],&quot;15&quot;:[],&quot;17&quot;:[],&quot;27&quot;:[],&quot;34&quot;:[{&quot;stationId&quot;:34,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/34-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:21:47.000000Z&quot;},{&quot;stationId&quot;:34,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/34-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:12:24.000000Z&quot;},{&quot;stationId&quot;:34,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/34-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:10:56.000000Z&quot;}],&quot;39&quot;:[],&quot;43&quot;:[],&quot;44&quot;:[],&quot;45&quot;:[],&quot;50&quot;:[],&quot;51&quot;:[],&quot;54&quot;:[],&quot;55&quot;:[],&quot;56&quot;:[],&quot;57&quot;:[],&quot;62&quot;:[],&quot;69&quot;:[],&quot;71&quot;:[],&quot;74&quot;:[],&quot;83&quot;:[],&quot;84&quot;:[],&quot;85&quot;:[],&quot;92&quot;:[],&quot;97&quot;:[],&quot;99&quot;:[],&quot;103&quot;:[],&quot;104&quot;:[],&quot;105&quot;:[],&quot;106&quot;:[],&quot;107&quot;:[],&quot;108&quot;:[],&quot;109&quot;:[],&quot;110&quot;:[],&quot;112&quot;:[],&quot;113&quot;:[],&quot;114&quot;:[],&quot;115&quot;:[],&quot;116&quot;:[],&quot;117&quot;:[],&quot;118&quot;:[],&quot;119&quot;:[],&quot;120&quot;:[],&quot;121&quot;:[],&quot;122&quot;:[],&quot;123&quot;:[],&quot;124&quot;:[],&quot;125&quot;:[],&quot;126&quot;:[],&quot;128&quot;:[],&quot;129&quot;:[],&quot;130&quot;:[],&quot;131&quot;:[{&quot;stationId&quot;:131,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/131-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:10:22.000000Z&quot;}],&quot;132&quot;:[{&quot;stationId&quot;:132,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/132-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:17:29.000000Z&quot;}],&quot;133&quot;:[{&quot;stationId&quot;:133,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/133-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:19:43.000000Z&quot;}],&quot;134&quot;:[],&quot;135&quot;:[],&quot;136&quot;:[],&quot;137&quot;:[],&quot;138&quot;:[],&quot;139&quot;:[{&quot;stationId&quot;:139,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/139-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:13:06.000000Z&quot;}],&quot;140&quot;:[{&quot;stationId&quot;:140,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/140-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:15:38.000000Z&quot;}],&quot;141&quot;:[{&quot;stationId&quot;:141,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/141-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:18:55.000000Z&quot;}],&quot;142&quot;:[{&quot;stationId&quot;:142,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/142-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:05:44.000000Z&quot;}],&quot;143&quot;:[{&quot;stationId&quot;:143,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/143-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:21:55.000000Z&quot;}],&quot;144&quot;:[{&quot;stationId&quot;:144,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/144-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:22:58.000000Z&quot;}],&quot;145&quot;:[{&quot;stationId&quot;:145,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/145-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:11:42.000000Z&quot;}],&quot;146&quot;:[{&quot;stationId&quot;:146,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/146-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T08:09:26.000000Z&quot;}],&quot;147&quot;:[{&quot;stationId&quot;:147,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/147-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T22:42:18.000000Z&quot;}],&quot;148&quot;:[],&quot;149&quot;:[{&quot;stationId&quot;:149,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/149-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:19:19.000000Z&quot;},{&quot;stationId&quot;:149,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/149-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:16:05.000000Z&quot;},{&quot;stationId&quot;:149,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/149-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:17:46.000000Z&quot;}],&quot;150&quot;:[{&quot;stationId&quot;:150,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/150-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-02T11:39:21.000000Z&quot;},{&quot;stationId&quot;:150,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/150-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T20:25:49.000000Z&quot;},{&quot;stationId&quot;:150,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/150-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-02T14:45:16.000000Z&quot;}],&quot;151&quot;:[{&quot;stationId&quot;:151,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/151-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:20:58.000000Z&quot;},{&quot;stationId&quot;:151,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/151-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:10:47.000000Z&quot;},{&quot;stationId&quot;:151,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/151-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:12:15.000000Z&quot;}],&quot;152&quot;:[{&quot;stationId&quot;:152,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/152-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:14:40.000000Z&quot;},{&quot;stationId&quot;:152,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/152-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:11:50.000000Z&quot;},{&quot;stationId&quot;:152,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/152-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:22:12.000000Z&quot;}],&quot;153&quot;:[],&quot;154&quot;:[{&quot;stationId&quot;:154,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/154-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:16:47.000000Z&quot;},{&quot;stationId&quot;:154,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/154-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:18:47.000000Z&quot;},{&quot;stationId&quot;:154,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/154-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:20:50.000000Z&quot;}],&quot;155&quot;:[{&quot;stationId&quot;:155,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/155-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:17:38.000000Z&quot;},{&quot;stationId&quot;:155,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/155-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:06:09.000000Z&quot;},{&quot;stationId&quot;:155,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/155-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:15:48.000000Z&quot;}],&quot;156&quot;:[{&quot;stationId&quot;:156,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/156-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:15:05.000000Z&quot;},{&quot;stationId&quot;:156,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/156-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:16:39.000000Z&quot;}],&quot;157&quot;:[{&quot;stationId&quot;:157,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/157-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:13:31.000000Z&quot;},{&quot;stationId&quot;:157,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/157-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:13:23.000000Z&quot;},{&quot;stationId&quot;:157,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/157-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:14:24.000000Z&quot;}],&quot;158&quot;:[{&quot;stationId&quot;:158,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/158-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:15:22.000000Z&quot;},{&quot;stationId&quot;:158,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/158-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:16:22.000000Z&quot;},{&quot;stationId&quot;:158,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/158-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:18:17.000000Z&quot;}],&quot;159&quot;:[{&quot;stationId&quot;:159,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/159-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:16:14.000000Z&quot;},{&quot;stationId&quot;:159,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/159-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:15:30.000000Z&quot;},{&quot;stationId&quot;:159,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/159-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:16:56.000000Z&quot;}],&quot;160&quot;:[],&quot;161&quot;:[{&quot;stationId&quot;:161,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/161-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:11:58.000000Z&quot;},{&quot;stationId&quot;:161,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/161-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:22:49.000000Z&quot;},{&quot;stationId&quot;:161,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/161-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:12:07.000000Z&quot;}],&quot;162&quot;:[{&quot;stationId&quot;:162,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/162-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:10:39.000000Z&quot;},{&quot;stationId&quot;:162,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/162-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:13:56.000000Z&quot;},{&quot;stationId&quot;:162,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/162-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:14:56.000000Z&quot;}],&quot;163&quot;:[{&quot;stationId&quot;:163,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/163-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T01:59:30.000000Z&quot;},{&quot;stationId&quot;:163,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/163-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:07:29.000000Z&quot;},{&quot;stationId&quot;:163,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/163-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T02:05:09.000000Z&quot;}],&quot;164&quot;:[{&quot;stationId&quot;:164,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/164-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:06:17.000000Z&quot;},{&quot;stationId&quot;:164,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/164-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:22:03.000000Z&quot;}],&quot;165&quot;:[{&quot;stationId&quot;:165,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/165-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:11:12.000000Z&quot;},{&quot;stationId&quot;:165,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/165-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:17:55.000000Z&quot;},{&quot;stationId&quot;:165,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/165-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:16:31.000000Z&quot;}],&quot;166&quot;:[],&quot;167&quot;:[{&quot;stationId&quot;:167,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/167-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:07:11.000000Z&quot;},{&quot;stationId&quot;:167,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/167-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:12:40.000000Z&quot;},{&quot;stationId&quot;:167,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/167-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:10:31.000000Z&quot;}],&quot;168&quot;:[{&quot;stationId&quot;:168,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/168-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:19:27.000000Z&quot;},{&quot;stationId&quot;:168,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/168-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:19:35.000000Z&quot;},{&quot;stationId&quot;:168,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/168-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:21:07.000000Z&quot;}],&quot;169&quot;:[{&quot;stationId&quot;:169,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/169-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:12:57.000000Z&quot;},{&quot;stationId&quot;:169,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/169-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:14:07.000000Z&quot;},{&quot;stationId&quot;:169,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/169-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:13:14.000000Z&quot;}],&quot;170&quot;:[{&quot;stationId&quot;:170,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/170-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:17:13.000000Z&quot;},{&quot;stationId&quot;:170,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/170-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:14:32.000000Z&quot;},{&quot;stationId&quot;:170,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/170-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:13:39.000000Z&quot;}],&quot;171&quot;:[{&quot;stationId&quot;:171,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/171-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T10:31:09.000000Z&quot;},{&quot;stationId&quot;:171,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/171-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T00:47:55.000000Z&quot;},{&quot;stationId&quot;:171,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/171-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T19:56:29.000000Z&quot;}],&quot;172&quot;:[{&quot;stationId&quot;:172,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/172-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:07:19.000000Z&quot;},{&quot;stationId&quot;:172,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/172-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:05:52.000000Z&quot;},{&quot;stationId&quot;:172,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/172-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:15:56.000000Z&quot;}],&quot;173&quot;:[{&quot;stationId&quot;:173,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/173-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:11:04.000000Z&quot;},{&quot;stationId&quot;:173,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/173-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:14:15.000000Z&quot;},{&quot;stationId&quot;:173,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/173-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:12:49.000000Z&quot;}],&quot;174&quot;:[{&quot;stationId&quot;:174,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/174-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:08:29.000000Z&quot;},{&quot;stationId&quot;:174,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/174-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:20:12.000000Z&quot;},{&quot;stationId&quot;:174,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/174-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:21:38.000000Z&quot;}],&quot;175&quot;:[{&quot;stationId&quot;:175,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/175-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T15:13:51.000000Z&quot;},{&quot;stationId&quot;:175,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/175-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T11:39:47.000000Z&quot;},{&quot;stationId&quot;:175,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/175-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-03T11:41:29.000000Z&quot;}],&quot;176&quot;:[],&quot;177&quot;:[{&quot;stationId&quot;:177,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/177-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:13:48.000000Z&quot;},{&quot;stationId&quot;:177,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/177-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:19:11.000000Z&quot;},{&quot;stationId&quot;:177,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/177-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:08:38.000000Z&quot;}],&quot;178&quot;:[{&quot;stationId&quot;:178,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/178-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:12:32.000000Z&quot;},{&quot;stationId&quot;:178,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/178-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:19:03.000000Z&quot;},{&quot;stationId&quot;:178,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/178-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:20:20.000000Z&quot;}],&quot;179&quot;:[{&quot;stationId&quot;:179,&quot;direction&quot;:{&quot;label&quot;:&quot;North&quot;,&quot;name&quot;:&quot;NORTH&quot;,&quot;value&quot;:&quot;n&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/179-n.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:22:20.000000Z&quot;},{&quot;stationId&quot;:179,&quot;direction&quot;:{&quot;label&quot;:&quot;Southeast&quot;,&quot;name&quot;:&quot;SOUTHEAST&quot;,&quot;value&quot;:&quot;se&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/179-se.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:15:13.000000Z&quot;},{&quot;stationId&quot;:179,&quot;direction&quot;:{&quot;label&quot;:&quot;Southwest&quot;,&quot;name&quot;:&quot;SOUTHWEST&quot;,&quot;value&quot;:&quot;sw&quot;},&quot;url&quot;:&quot;https:\/\/nemesonet.unl.edu\/camera_images\/stations\/live\/179-sw.webp&quot;,&quot;lastModified&quot;:&quot;2026-12-04T04:17:04.000000Z&quot;}],&quot;3999&quot;:[]}"
+                      :showcase-station-url="&quot;https:\/\/nemesonet.unl.edu\/station?station=34&quot;" />
+    </div>
+    <div class="row">
+      <div class="col-24 col-lg-14 col-xxl-9">
+        <charts-dropdown />
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <air-quality-chart
+                           :showcase-station-url="&quot;https:\/\/nemesonet.unl.edu\/station?station=34&quot;"></air-quality-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <temperature-chart></temperature-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <daily-temperature-chart></daily-temperature-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="precipitation-chart"
+                            metric-key="precipitationTotal"
+                            title="Precipitation"
+                            description="Precipitation totals measured at the station."
+                            series-name="Precipitation total"
+                            axis-title="Precipitation total"
+                            unit="mm"
+                            us-unit="in"
+                            si-unit="mm"
+                            color="#087f8c"
+                            chart-type="column"
+                            :allowed-resolutions='["5-minute","hourly","daily"]'
+                            :minimum="0"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="solar-radiation-chart"
+                            metric-key="solarRadiation"
+                            title="Solar Radiation"
+                            description="Average, minimum, maximum, and total solar radiation measured at 2 meters. Total radiation is compared with calculated clear-sky radiation."
+                            series-name="Average"
+                            unit="W/m²"
+                            color="#d28b00"
+                            :measurement-options="[{
+                                    value: 'average',
+                                    label: 'Average',
+                                    axisTitle: 'Solar radiation',
+                                    series: [{
+                                            metricKey: 'solarRadiationRange',
+                                            name: 'Minimum/maximum',
+                                            type: 'arearange',
+                                            color: '#d28b00',
+                                            unit: 'W/m²',
+                                            fillOpacity: 0.2,
+                                            lineWidth: 1,
+                                            zIndex: 1,
+                                        },
+                                        {
+                                            metricKey: 'solarRadiationAverage',
+                                            name: 'Average',
+                                            color: '#9f251c',
+                                            unit: 'W/m²',
+                                            zIndex: 2
+                                        },
+                                    ],
+                                },
+                                {
+                                    value: 'total',
+                                    label: 'Total',
+                                    axisTitle: 'Solar radiation total',
+                                    series: [{
+                                            metricKey: 'solarRadiationTotal',
+                                            name: 'Total',
+                                            color: '#d28b00',
+                                            unit: 'kJ/m²'
+                                        },
+                                        {
+                                            metricKey: 'clearSkyRadiationTotal',
+                                            name: 'Clear sky radiation',
+                                            color: '#247ba0',
+                                            unit: 'kJ/m²'
+                                        },
+                                    ],
+                                },
+                            ]"
+                            :minimum="0"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="pressure-chart"
+                            metric-key="seaLevelPressure"
+                            title="Pressure"
+                            description="Average, minimum, and maximum pressure calculated at sea level."
+                            series-name="Pressure"
+                            axis-title="Pressure"
+                            unit="mb"
+                            us-unit="inHg"
+                            si-unit="mb"
+                            color="#7158a6"
+                            :additional-series="[{
+                                metricKey: 'seaLevelPressureRange',
+                                name: 'Pressure min/max',
+                                type: 'arearange',
+                                color: '#7158a6',
+                                fillOpacity: 0.15,
+                                lineWidth: 1,
+                                zIndex: 1,
+                            }, ]"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="vapor-pressure-chart"
+                            metric-key="vaporPressure"
+                            title="Vapor Pressure"
+                            description="Vapor pressure, vapor pressure deficit, and Delta T calculated at the station."
+                            series-name="Vapor pressure"
+                            axis-title="Vapor pressure"
+                            unit="mb"
+                            us-unit="inHg"
+                            si-unit="mb"
+                            color="#198754"
+                            aggregate-enabled
+                            :additional-series="[
+                                { metricKey: 'vaporPressureDeficit', name: 'Vapor pressure deficit', color: '#7158a6' },
+                                {
+                                    metricKey: 'deltaT',
+                                    name: 'Delta T',
+                                    color: '#d95f02',
+                                    unit: '°C',
+                                    usUnit: '°F',
+                                    siUnit: '°C',
+                                    isDeviation: true,
+                                    yAxis: 1,
+                                    dashStyle: 'ShortDash',
+                                },
+                            ]"
+                            secondary-axis-title="Delta T"
+                            secondary-axis-unit="°C"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="temperature-humidity-index-chart"
+                            metric-key="heatIndex"
+                            title="Temperature-Humidity Index"
+                            description="Temperature-Humidity Index calculated at the station. Background bands show the livestock risk categories used on the THI map."
+                            series-name="THI"
+                            axis-title="THI"
+                            unit="°C"
+                            us-unit="°F"
+                            si-unit="°C"
+                            color="#111111"
+                            map-metadata-key="stressHeatIndex"
+                            :additional-series="[{
+                                metricKey: 'heatIndexRange',
+                                name: 'Minimum/maximum',
+                                type: 'arearange',
+                                color: '#111111',
+                                fillOpacity: 0.16,
+                                lineWidth: 1,
+                                zIndex: 1,
+                            }, ]"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="wet-bulb-globe-temperature-chart"
+                            metric-key="wetBulbGlobeTemperature"
+                            title="Wet-Bulb Globe Temperature"
+                            description="Wet-Bulb Globe Temperature calculated at the station. Background bands show the risk categories used on the WBGT map."
+                            series-name="WBGT"
+                            axis-title="WBGT"
+                            unit="°C"
+                            us-unit="°F"
+                            si-unit="°C"
+                            color="#111111"
+                            map-metadata-key="stressWetBulbGlobe"
+                            :additional-series="[{
+                                metricKey: 'wetBulbGlobeTemperatureRange',
+                                name: 'Minimum/maximum',
+                                type: 'arearange',
+                                color: '#111111',
+                                fillOpacity: 0.16,
+                                lineWidth: 1,
+                                zIndex: 1,
+                            }, ]"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="cattle-comfort-index-chart"
+                            metric-key="cattleComfortIndex"
+                            title="Cattle Comfort Index"
+                            description="Cattle Comfort Index calculated at the station. Background bands show the adult or newborn cattle cold or hot stress scale appropriate for the selected category and observations."
+                            series-name="Cattle Comfort Index"
+                            axis-title="Cattle Comfort Index"
+                            unit="°C"
+                            us-unit="°F"
+                            si-unit="°C"
+                            color="#111111"
+                            :map-metadata-subcategories="['cold', 'hot']"
+                            auto-select-map-metadata-subcategory
+                            :measurement-options="[{
+                                    value: 'adult',
+                                    label: 'Adult cattle',
+                                    title: 'Adult Cattle Comfort Index',
+                                    description: 'Cattle Comfort Index calculated at the station. Background bands show the adult cattle cold or hot stress scale appropriate for the selected observations.',
+                                    mapMetadataKey: 'stressAdultCattleComfortIndex',
+                                },
+                                {
+                                    value: 'newborn',
+                                    label: 'Newborn cattle',
+                                    title: 'Newborn Cattle Comfort Index',
+                                    description: 'Cattle Comfort Index calculated at the station. Background bands show the newborn cattle cold or hot stress scale appropriate for the selected observations.',
+                                    mapMetadataKey: 'stressNewbornCattleComfortIndex',
+                                },
+                            ]"
+                            :additional-series="[{
+                                metricKey: 'cattleComfortIndexRange',
+                                name: 'Minimum/maximum',
+                                type: 'arearange',
+                                color: '#111111',
+                                fillOpacity: 0.16,
+                                lineWidth: 1,
+                                zIndex: 1,
+                            }, ]"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="reference-evapotranspiration-chart"
+                            metric-key="referenceEvapotranspirationShort"
+                            title="Reference Evapotranspiration"
+                            description="Short- and tall-crop reference evapotranspiration at daily resolution. Daily values are compared with station normals. Minimum and maximum values are not available for these metrics."
+                            series-name="Short crop"
+                            axis-title="Reference evapotranspiration"
+                            unit="mm"
+                            us-unit="in"
+                            si-unit="mm"
+                            color="#087f8c"
+                            :allowed-resolutions='["daily"]'
+                            default-resolution="daily"
+                            :excluded-periods='["last-year"]'
+                            :additional-series="[
+                                { metricKey: 'referenceEvapotranspirationTall', name: 'Tall crop', color: '#d95f02' },
+                                {
+                                    metricKey: 'normalReferenceEvapotranspirationShort',
+                                    name: 'Short crop normal',
+                                    color: '#087f8c',
+                                    dashStyle: 'ShortDash',
+                                    lineWidth: 1,
+                                },
+                                {
+                                    metricKey: 'normalReferenceEvapotranspirationTall',
+                                    name: 'Tall crop normal',
+                                    color: '#d95f02',
+                                    dashStyle: 'ShortDash',
+                                    lineWidth: 1,
+                                },
+                            ]"
+                            :minimum="0"></station-line-chart>
+      </div>
+    </div>
+    
+    <div class="row mb-5">
+      <div class="col-24">
+        <station-line-chart chart-id="heating-cooling-degree-days-chart"
+                            metric-key="heatingDegreeDays"
+                            title="Heating and Cooling Degree Days"
+                            description="Base-65 heating and cooling degree days at daily resolution. Daily values are compared with station normals. Minimum and maximum values are not available for these metrics."
+                            series-name="Heating degree days"
+                            axis-title="Degree days"
+                            unit="°C"
+                            us-unit="°F"
+                            si-unit="°C"
+                            color="#247ba0"
+                            is-deviation
+                            :allowed-resolutions='["daily"]'
+                            default-resolution="daily"
+                            :excluded-periods='["last-year"]'
+                            :additional-series="[{
+                                    metricKey: 'coolingDegreeDays',
+                                    name: 'Cooling degree days',
+                                    color: '#d95f02',
+                                    isDeviation: true,
+                                },
+                                {
+                                    metricKey: 'normalHeatingDegreeDays',
+                                    name: 'Heating normal',
+                                    color: '#247ba0',
+                                    dashStyle: 'ShortDash',
+                                    lineWidth: 1,
+                                    isDeviation: true,
+                                },
+                                {
+                                    metricKey: 'normalCoolingDegreeDays',
+                                    name: 'Cooling normal',
+                                    color: '#d95f02',
+                                    dashStyle: 'ShortDash',
+                                    lineWidth: 1,
+                                    isDeviation: true,
+                                },
+                            ]"
+                            :minimum="0"></station-line-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <soil-moisture-chart></soil-moisture-chart>
+      </div>
+    </div>
+    <div class="row mb-5">
+      <div class="col-24">
+        <wind-rose></wind-rose>
+      </div>
+    </div>
+  </div>
+      </div>
+    </main>
+    <footer class="mt-auto">
+      <div class="app-footer pb-4">
+  <div class="container">
+    <div class="mb-4">
+      <div class="row">
+        <div class="col-24 col-md-10 col-lg-8 footer-col pt-5">
+          <div class="heading">School of Natural Resources</div>
+          <div class="content">
+            <dl class="mb-0 mt-1">
+              <dt class="visually-hidden">Address</dt>
+              <dd class="d-inline position-relative mb-0 pl-6">
+                <address itemscope="" itemtype="http://schema.org/PostalAddress" translate="no">
+                  <svg aria-hidden="true"
+                       focusable="false"
+                       fill-opacity=".5"
+                       height="16"
+                       width="16"
+                       viewBox="0 0 48 48">
+                    <path
+                          d="M24 0A16 16 0 0 0 8 16c0 8.49 14.55 30.61 15.17 31.55a1 1 0 0 0 1.67 0C25.45 46.61 40 24.49 40 16A16 16 0 0 0 24 0zm0 23a7 7 0 1 1 7-7 7 7 0 0 1-7 7z" />
+                  </svg>
+                  <a href="https://maps.unl.edu/HARH">
+                    <span class="ms-1" itemprop="name">University of Nebraska-Lincoln</span><br />
+                    <span class="ms-4" itemprop="streetAddress">101 Hardin Hall</span><br />
+                    <span class="ms-4" itemprop="streetAddress2">3310 Holdredge Street</span><br />
+                    <span class="ms-4" itemprop="addressLocality">Lincoln</span>,
+                    <abbr title="Nebraska" itemprop="addressRegion">NE</abbr>
+                    <span itemprop="postalCode">68583-0961</span>
+                  </a>
+                </address>
+              </dd>
+              <dt class="visually-hidden">Phone</dt>
+              <dd class="mb-0 mt-2">
+                <svg class="fa-icons"
+                     aria-hidden="true"
+                     focusable="false"
+                     fill="currentcolor"
+                     fill-opacity=".5"
+                     height="16"
+                     width="16"
+                     viewBox="0 0 48 48">
+                  <path
+                        d="M10 10h28v28H10zM10 40v3a5 5 0 0 0 5 5h18a5 5 0 0 0 5-5v-3zm14 5a2 2 0 1 1 2-2 2 2 0 0 1-2 2zM38 8V5a5 5 0 0 0-5-5H15a5 5 0 0 0-5 5v3zM19 4h10a1 1 0 1 1 0 2H19a1 1 0 0 1 0-2z">
+                  </path>
+                </svg>
+                <a href="tel:+14024728035">
+                  <span class="ms-1 flex-nowrap">402-472-8035</span>
+                </a>
+              </dd>
+            </dl>
+          </div>
+        </div>
+
+        <div class="col-24 col-md-7 col-lg-5 footer-col pt-5">
+          <div class="heading mb-3">Data Links</div>
+          <div class="content">
+            
+            
+            
+            <div class="mb-1 mt-1">
+              <a href="https://nemesonet.unl.edu/data-access">Data Access</a>
+            </div>
+            <div class="mb-1 mt-1">
+              <a rel="noopener noreferrer"
+                 target="_blank"
+                 href="https://nsco.unl.edu/"
+                 aria-label="NSCO, opens in a new window">NSCO</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-24 col-md-7 col-lg-5 footer-col pt-5">
+          <div class="heading mb-3">Quick Links</div>
+          <div class="content">
+            
+            
+            
+            
+            
+            
+            <div class="mb-1 mt-1">
+              <a href="https://nemesonet.unl.edu/contact">Contact Us</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-24 col-lg-6 footer-col pt-5">
+          <div class="d-flex justify-content-center justify-content-lg-start mb-4">
+            <img src="https://nemesonet.unl.edu/build/snr-lockup-v-BEKQQwvk.svg" class="snr-lockup"
+                 alt="School of Natural Resources" />
+          </div>
+        </div>
+      </div>
+    </div>
+    <hr />
+    <div class="row justify-content-center copyright">
+      <div class="small">©2026 Nebraska Mesonet</div>
+    </div>
+  </div>
+</div>
+    </footer>
+      </body>
+</html>

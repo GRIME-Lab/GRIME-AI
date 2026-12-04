@@ -15,10 +15,11 @@ Tests `App_Utils.py`: image helpers, file lists, GRIME AI folder setup, URL chec
 | test_separate_and_sum_channels | Color channels are split into float arrays and summed |
 | test_get_max_num_color_clusters | The largest color-cluster count across ROIs is found |
 | test_draw_grid_vertical_lines | Vertical grid lines are drawn every 100 pixels |
-| test_draw_grid_horizontal_lines_span_width | Horizontal grid lines are drawn every 100 pixels across the full width |
+| test_draw_grid_horizontal_lines_span_width | Horizontal grid lines are drawn every 100 pixels across the full width, on wide and tall images |
 | test_get_image_count | Images are counted by extension, in one folder or with subfolders |
 | test_get_file_list | File lists are sorted, optionally include subfolders, and are saved to sorted_list.txt |
 | test_get_file_list_default_extension | The default extension finds JPG files only |
+| test_get_file_list_single_extension_as_text | One extension given as text ("jpg", ".jpg" or "JPG") finds JPG files only |
 | test_fetch_downloads_folder_path | The Downloads folder is found and created |
 | test_create_grime_folders | Every GRIME AI folder is created and the image and root folders are saved in the app config |
 | test_create_grime_folders_keeps_existing_settings | Folder settings the user already changed are kept |
@@ -354,6 +355,46 @@ Tests `ml_core/lora_segmentation_losses.py`: Dice, Tversky, focal and Lovasz los
 | test_lovasz_completely_wrong_prediction_is_one | Lovasz loss is 1 for a completely wrong prediction |
 | test_lovasz_batch_without_foreground | A batch with no foreground gives a loss of 0 instead of an error |
 
+## test_mesonets.py
+
+Tests `geomaps/ISUSM.py`, `KSMESONET.py`, `SDMESONET.py`, `AZMET.py` and `NEMESONET.py`: station lists, observations, time zones, missing values, request chunking, parameter checks and camera images for the five weather networks. Uses real saved server responses; no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_isusm_stations | ISU Soil Moisture stations load with ID, name, location, online flag and station page link |
+| test_isusm_hourly | Hourly requests use local midnight in UTC; times are Iowa local and UTC; -99 becomes empty; quality flags stay text |
+| test_isusm_daily | Daily data has one row per date with values and quality flags |
+| test_isusm_minute_requests_are_chunked | Long minute-data ranges are split into 7-day requests |
+| test_isusm_errors | An unknown data type or a non-CSV response raises an error |
+| test_isusm_empty_response | An empty response gives an empty table with the time columns |
+| test_ks_stations_with_availability | Kansas stations load with county, abbreviation, location and data start/end dates per data type |
+| test_ks_stations_without_availability | Stations still load when the availability table fails, and the failure is logged |
+| test_ks_hourly | Hourly request range, Central Standard Time and UTC columns, and "M" becomes empty |
+| test_ks_daily_dates_shift_back_one_day | Each daily value is dated the day before the service's timestamp |
+| test_ks_requests_are_chunked | Ranges longer than the record limit are split into several requests |
+| test_ks_errors | An unknown data type or an unexpected response raises an error |
+| test_sd_stations | SD stations load from the station page with active/inactive status, location, UTC offset and dashboard link |
+| test_sd_station_code_and_timezone | The station number is read from a dashboard link; UTC offsets map to Chicago or Denver time |
+| test_sd_history | The 48-hour history has one column per variable with units in the name, local and UTC times, and units in attrs |
+| test_sd_column_names | Known and unknown series names and units become readable column names |
+| test_sd_station_images | Camera views list direction, still image and time-lapse links; a page without cameras gives none |
+| test_sd_page_without_section_headings | A station table without Active/Inactive headings is still read |
+| test_az_stations | AZMet stations load without the test station, with station page links |
+| test_az_daily | Daily request URL and one row per date with numeric values |
+| test_az_hourly_keeps_codes_as_text | Hour codes such as "0100" stay text; times are Arizona local and UTC |
+| test_az_missing_values_become_empty | -999, -9999 and -99999 become empty |
+| test_az_chunks | Long daily and 15-minute ranges are split into requests; no dates uses the API default |
+| test_az_errors_and_empty | An unknown data type raises an error; an empty response gives the time columns and keeps the API errors |
+| test_ne_stations | NE stations load with ID, name, time zone, station page link, elevation in feet, soil depths and sensors |
+| test_ne_station_history | Station history request, one column per variable, low/high columns for ranges, local and UTC times, units in attrs |
+| test_ne_soil_history | Soil history has one column per sensor depth plus precipitation |
+| test_ne_wind_history_and_rose | Wind time series and wind rose by direction and speed bin |
+| test_ne_station_images | Latest camera images for every station are read from a station page; a page without the table raises an error |
+| test_ne_parameter_checks | Invalid resolution, period, aggregate, period for a resolution, or custom period without dates raise errors before any request |
+| test_ne_period_rules_can_be_turned_off | Requests are sent unchecked when period rules are turned off |
+| test_ne_soil_and_wind_checks | Invalid soil measurement or wind source raise errors |
+| test_ne_fetch_json_drops_empty_params | Empty request parameters are left out of the URL |
+
 ## test_ml_helpers.py
 
 Tests `ml_core/ml_helpers.py`: the shared point-prompt protocol, category colors, mask-to-polygon conversion and COCO output.
@@ -393,6 +434,56 @@ Tests `ml_core/model_card.py`: the Hugging Face style model card (Markdown) and 
 | test_front_matter_split_and_rows | The metadata header is split off and read into rows |
 | test_write_model_card_writes_markdown_and_pdf | The Markdown card and a PDF beside it are written |
 | test_write_model_card_without_pdf | The PDF can be turned off |
+
+## test_neon_api.py
+
+Tests `neon/NEON_API.py`: field site metadata (page link, download, CSV check and parsing), NEON API requests and errors, available months, product abstract, the PhenoCam site table and the latest PhenoCam image. Uses real saved server responses; no network access. Runs in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_is_valid_csv_real_metadata | The real field site metadata passes the CSV check |
+| test_is_valid_csv_rejects | HTML, header-only and uneven files fail the CSV check |
+| test_find_field_index | Columns are found with or without the field_ prefix; a missing column raises an error |
+| test_parse_real_metadata | Field sites are read with ID, name, PhenoCam site and latitude |
+| test_parse_metadata_with_field_prefix | Metadata with field_ column names is read the same way |
+| test_parse_metadata_invalid_or_missing_columns | An HTML file raises an error; a CSV without the needed columns gives no sites |
+| test_defaults_and_setters | Default server, custom server and API token header |
+| test_token_and_server_from_key_manager | The NEON token and server are read from the saved API keys |
+| test_get_json_success_sends_token | API requests send the token and return the site data |
+| test_get_json_failures | Bad token, HTTP errors, non-JSON responses and connection errors give a clear error message |
+| test_available_months_real | Available months are listed for a site and product; unknown products or errors give none |
+| test_product_abstract_real | The product abstract is returned; an unknown product gives none |
+| test_fetch_field_site_table_url_real_page | The metadata download link is found on the explore-field-sites page |
+| test_fetch_field_site_table_url_no_link | A page without the link gives none |
+| test_download_field_site_metadata | The metadata CSV is downloaded to Downloads/NEON/Metadata |
+| test_download_field_site_metadata_failure_leaves_no_file | A failed download raises an error and leaves no partial file |
+| test_read_field_site_table_end_to_end | Page link, download and parsing give the list of sites |
+| test_read_field_site_table_unreachable_or_no_link | An unreachable site or missing link gives an error code and no sites |
+| test_scrape_phenocam_table_real | The PhenoCam site table gives location, elevation, description and link per camera |
+| test_scrape_phenocam_table_without_table | A page without the table raises an error |
+| test_download_latest_image | The latest PhenoCam image for a NEON site downloads as a pixmap; a missing image gives 404 |
+
+## test_phenocam.py
+
+Tests `phenocam/Phenocam_API.py` and `phenocam/PhenoCam.py`: the PhenoCam API client (pages, all records, counts, Excel export) and the daily browse-page scraper with its time filter and image count. Uses real saved server responses; no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_get_cameras_requests_all_records | The first page gives the count, then all camera records are requested |
+| test_get_cameras_first_page_only | Only the first page is requested when all records are not wanted |
+| test_get_roilists | ROI lists are requested with all records |
+| test_camera_count_and_endpoints | Camera count, endpoint names and endpoint URLs; an unknown endpoint raises an error |
+| test_fetch_plain_list_response | A response that is a plain list is flattened into columns |
+| test_get_cameras_with_counts | Cameras are listed with their image counts |
+| test_export_dailycounts | Daily counts are saved to Excel with renamed columns; no data writes no file |
+| test_export_all_to_excel | Every endpoint is saved to its own Excel file |
+| test_visible_images_whole_day | A 00:00 to 00:00 window lists every image of the day with its full link and time |
+| test_visible_images_time_window | Only images inside the time window are listed |
+| test_visible_images_strict_seconds | With the strict time filter, an image seconds past the end time is left out |
+| test_visible_images_redirect_means_no_images | A redirect away from the day page gives no images |
+| test_visible_images_server_error | A server error gives no images |
+| test_image_count_over_days | Images are counted over several days, one browse page per day |
+| test_daily_list | The daily image list adds, returns and clears visible and IR images |
 
 ## test_recipe_manager.py
 
@@ -494,6 +585,7 @@ Tests `Save_Utils.py`: GRIME AI's standard folders, recipe folder overrides and 
 | test_create_segmented_images_folder | The Segmented_Images folder is created inside the given folder |
 | test_save_settings_writes_cfg | The settings file is written with its ROI and FilePaths sections |
 | test_read_config_file | The settings file can be read back |
+| test_save_then_read_settings | Settings written by saveSettings read back with both sections |
 
 ## test_seasonal_holdout.py
 
@@ -630,6 +722,72 @@ Tests `usgs/usgs_service.py`: USGS image downloads with a faked network.
 | test_failed_image_counted_as_missing | A failed download is counted as missing |
 | test_progress_reported_for_each_image | Progress is reported for every image |
 | test_download_images_uses_cached_list_and_honors_cancel | The cached image list is reused and cancel is honored |
+
+## test_usgs_hivis.py
+
+Tests `usgs/usgs_client.py` and `usgs/usgs_hivis.py`: the GUI-facing USGS wrappers. Camera info lines, hidden cameras, pixmaps, the time-zone-aware image count and its cache, downloads and error messages. Uses real saved server responses; no network access. Runs in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_client_camera_info_lines | Camera info is listed line by line; an unknown camera gives only its ID |
+| test_client_hidden_cameras | Hidden cameras are left out unless shown |
+| test_client_passes_key_and_endpoint | The API key and endpoint reach the USGS service |
+| test_client_latest_pixmap | The latest image becomes a pixmap; a missing image gives its error code |
+| test_client_midday_image_and_pixmap | The midday image uses the camera's time zone; unreadable image data gives 404 |
+| test_client_parameters_use_camera_nwis_id | NWIS parameters are looked up with the camera's NWIS ID |
+| test_hivis_loads_cameras | Cameras load on start; hidden cameras can be shown or hidden |
+| test_hivis_unreachable_shows_message | An unreachable USGS server shows an error message |
+| test_hivis_camera_info_tracks_ids | Selecting a camera stores its camera ID, NWIS ID and name |
+| test_image_count_converts_local_window_to_utc | A local time window is converted to UTC for the request, and the images inside it are counted |
+| test_image_count_includes_image_on_the_end_hour | An image taken seconds after the end hour is counted |
+| test_image_count_cache | The image list is cached for the same site, dates and times only, and can be cleared |
+| test_image_count_sends_api_key | The API key is sent with the image list request |
+| test_image_count_empty_list_shows_message | No images shows a message and clears the cache |
+| test_image_count_bad_json_shows_message | A non-JSON response shows an API error message |
+| test_image_count_http_error_not_retried | An HTTP error is not retried and shows an API error message |
+| test_image_count_retries_network_errors | Network and DNS errors are retried 3 times, then a message is shown |
+| test_image_count_skips_unparseable_names | File names without a readable time are skipped |
+| test_download_images_uses_cache | Downloads reuse the cached image list without a new request |
+| test_download_images_cache_miss_recounts | Downloads request the image list when it is not cached |
+| test_download_images_failure_shows_message | A failed download shows a message |
+| test_fetch_stage_and_discharge | Stage and discharge files are returned; a connection error shows a message |
+| test_build_image_datetime_filter | The date-time filter is padded by 30 seconds on each side |
+| test_legacy_wrappers | fetchListOfImages and reformat_file run |
+
+## test_usgs_service.py
+
+Tests `usgs/usgs_service.py`: camera list, hidden cameras, image dates, image lists, midday image, NWIS parameters and stage/discharge files. Uses real saved server responses; no network access. Runs in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_defaults_to_new_endpoint_without_key | The current NIMS endpoint is used, with no key header when no key is set |
+| test_key_and_endpoint_setters | The API key header and endpoint can be set |
+| test_fetch_cameras_real_list | The camera list loads from the current endpoint |
+| test_hidden_cameras | Cameras marked hidden, or missing the flag, are handled correctly |
+| test_fetch_cameras_falls_back_to_legacy | The legacy endpoint is tried when the current one fails |
+| test_fetch_cameras_all_fail_returns_empty | No camera list gives an empty list |
+| test_camera_info | Camera details are returned by camera ID |
+| test_image_date_range_real | The first and last image dates are read from the S3 listings |
+| test_image_date_range_listing_fails | A failed listing gives no date range |
+| test_to_date | Dates and date-times convert to dates |
+| test_to_time | Times and date-times convert to times |
+| test_build_hivis_urls_and_count | Per-day request URLs are built and images counted |
+| test_build_image_datetime_filter_pads_30_seconds | The date-time filter is padded by 30 seconds on each side |
+| test_build_hivis_command | The HIVIS request command is built |
+| test_collect_image_names_from_real_list | Image names are collected from a real listFiles response |
+| test_image_count | Images are counted over a date and time range |
+| test_fetch_list_of_images_retries_connection_errors | Connection errors are retried |
+| test_fetch_list_of_images_does_not_retry_http_errors | HTTP errors are not retried |
+| test_fetch_list_of_images_gives_up_after_three | Requests stop after 3 failed tries |
+| test_latest_image | The newest image is downloaded |
+| test_latest_image_downloads_once | The newest image is downloaded only once |
+| test_midday_image_finds_real_noon_image | The image closest to local noon is found |
+| test_midday_image_falls_back_to_newest | The newest image is used when there is no noon image |
+| test_get_available_parameters_real | NWIS parameters are listed for a site |
+| test_get_available_parameters_without_id_or_on_error | No NWIS ID or an error gives no parameters |
+| test_reformat_file_real_rdb | An NWIS RDB file is converted to CSV, keeping the site number's leading zero |
+| test_fetch_stage_and_discharge | Stage and discharge files are downloaded and saved |
+| test_write_gap_report_never_raises | Writing the gap report never raises an error |
 
 ## test_vegetation_indices.py
 

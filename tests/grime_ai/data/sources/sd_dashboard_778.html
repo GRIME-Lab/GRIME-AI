@@ -1,0 +1,1123 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+<head> 
+	<title>SD Mesonet</title>
+	<div class="skipnav"><a href="#nonavigation">Skip all navigation</a> </div>
+	<link rel="apple-touch-icon" sizes="48x48" href="https://climate.sdstate.edu/favicon.png?">
+	<link rel="shortcut icon" href="https://climate.sdstate.edu/favicon.ico?"  />	
+	<link rel="apple-touch-icon" sizes="48x48" href="https://climate.sdstate.edu/favicon.png?">
+	<link rel="shortcut icon" href="https://climate.sdstate.edu/favicon.ico?"  />	
+    <meta name="viewport" content="width=device-width, minimum-scale=1.0, maximum-scale=6.0"/>
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content="@SDMesonet" />
+<meta name="twitter:creator" content="@SDMesonet" />
+<meta property="og:url" content="https://climate.sdstate.edu/weather/?num=778" />
+<meta property="og:title" content="Mesonet at SD State" />
+<meta property="og:description" content="Mesonet at SD State is South Dakota's live weather network serving the general public, agriculture, natural resources, emergency management and research." />
+<meta property="og:image" content="https://climate.sdstate.edu/sm/images/Mesonet_LogoV2-04_1200x628.png" />
+	<script defer src="/js/tether/tether.min.js" crossorigin="anonymous"></script>
+	<meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
+<link defer rel="stylesheet" href="/js/tempbanner/boot.css" crossorigin="anonymous">
+<script  src="/js/tempbanner/jquery.3.7.1.js"></script>
+<script defer src="/js/tempbanner/boot.js" crossorigin="anonymous"></script>
+<link defer href="/js/tempbanner/fa.css" rel="stylesheet" crossorigin="anonymous">
+
+<link async rel='Stylesheet' type="text/css" href="/CSS/common.css?v=12/4/2026 4:23:31 AM" />
+<link rel="preload" as="font" href="/fonts/font-awesome-4.7.0/css/font-awesome.min.css">
+	
+    <meta http-equiv="X-UA-Compatible" content="IE=11" />
+
+	<style>
+		@media screen and (min-width: 992px) {.few, .ovc, .clr, .bkn, .sct, .rain { background-size: cover !important;}}	
+	</style>
+
+
+<link rel="stylesheet" href="/js/leaflet/plugins/leaflet-plugins.css" />
+<script src="/js/leaflet/plugins/leaflet-plugins.min.js"></script>
+  <script src="https://unpkg.com/leaflet.nontiledlayer@1.0.7/dist/NonTiledLayer.js"></script>
+<style>
+	
+.myCSSClass-A{ background: none !important;
+	   font: 12px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 700;
+  text-shadow: 0 0 0.3em white, 0 0 0.3em white,
+        0 0 0.3em white,0 0 0.3em white,0 0 0.3em;
+  color: black;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: unset !important;
+}
+.myCSSClass-P{ background: none !important;
+	   font: 11px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 600;
+  <!--text-shadow: 0 0 0.3em white, 0 0 0.3em white,
+        0 0 0.3em white,0 0 0.3em white,0 0 0.3em;-->
+  color: black;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: unset !important;
+}
+.myCSSClass-I, .myCSSClass-T, .myCSSClass-G2{ background: none !important;
+	   font: 11px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 500;
+  <!--text-shadow: 0 0 0.3em white, 0 0 0.3em white,
+        0 0 0.3em white,0 0 0.3em white,0 0 0.3em;-->
+  color: black;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: unset !important;
+}
+
+
+.other-w{ width: 13.33%;  }
+
+     .easy-button-button, .button-state{display: inline !important;}
+     #map-canvas-one{  min-height: 100%; }
+	 #map-canvas-two{  min-height: 500px;}
+	 #large-display{min-height: 500px; }
+	  .textLabelclass{
+	   font: 17px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 500;
+
+  color: black;
+ 
+}
+
+	  .textLabelclass-shadow{
+	   font: 17px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 700;
+  text-shadow: 0 0 0.3em black, 0 0 0.3em black,
+        0 0 0.3em black,0 0 0.3em black,0 0 0.3em;
+  color: black;
+ 
+}
+.leaflet-container .leaflet-control-attribution {
+      border-radius: 26px;
+	  background: #223E94 !important;
+    }
+	.attributes-body a {color: #FED106!important;}
+    .leaflet-control-attribution .attributes-body {
+      height: 36px;
+      line-height: 36px;
+	  color: #FED106 !important;
+    }
+    .leaflet-control-attribution .attributes-emblem {
+      height: 45px !important;
+      width: 169px !important;
+    }
+    .emblem-wrap, .emblem-wrap img {
+      height: 45px !important;
+    }
+.leaflet-tooltip-left.myCSSClass-A::before,
+.leaflet-tooltip-right.myCSSClass-A::before,
+.leaflet-tooltip-top.myCSSClass-A::before,
+.leaflet-tooltip-bottom.myCSSClass-A::before,
+.leaflet-tooltip-left.myCSSClass-I::before,
+.leaflet-tooltip-right.myCSSClass-I::before,
+.leaflet-tooltip-top.myCSSClass-I::before,
+.leaflet-tooltip-bottom.myCSSClass-I::before,
+.leaflet-tooltip-left.myCSSClass-T::before,
+.leaflet-tooltip-right.myCSSClass-T::before,
+.leaflet-tooltip-top.myCSSClass-T::before,
+.leaflet-tooltip-bottom.myCSSClass-T::before,
+.leaflet-tooltip-left.myCSSClass-P::before,
+.leaflet-tooltip-right.myCSSClass-P::before,
+.leaflet-tooltip-top.myCSSClass-P::before,
+.leaflet-tooltip-bottom.myCSSClass-P::before,
+.leaflet-tooltip-left.myCSSClass-G2::before,
+.leaflet-tooltip-right.myCSSClass-G2::before,
+.leaflet-tooltip-top.myCSSClass-G2::before,
+.leaflet-tooltip-bottom.myCSSClass-G2::before
+ {
+  display: none;
+}
+.leaflet-top {margin-top: 25px !important;}
+.leaflet-container {
+    font: 15px arial, sans-serif !important;
+}
+.easy-button-container {margin-top: 0 !important;}
+
+	</style>
+
+</head>
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-EYCYVHPY0D"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-EYCYVHPY0D');
+</script>
+
+<body>
+	<div  class="wrapper " id="page" role='main'>
+
+<header>
+<div class="skipnav sr-only sr-only-focusable"><a href="#maincontent">Skip main navigation</a> </div>
+<div class="header p-0 container sticky-top-z">
+<nav  class="navbar navbar-toggleable-xs  header-bootstrap   ">
+<link href="https://fonts.googleapis.com/css?family=Roboto+Slab&display=swap" rel="preload" as "font">
+<style>
+.roboto {font-family: 'Roboto Slab', serif; font-display: swap;}
+.s {font-size: .75rem !important;}
+.dropdown-toggle:focus {outline: 2px solid !important;}
+</style>
+
+<nav class="header-banner navbar navbar-toggleable-md navbar-light " >
+	 <button class="navbar-toggler navbar-toggler-right pt-3 " type="button" data-toggle="collapse" data-target="#navbarNavDropdown" aria-controls="navbarNavDropdown" aria-expanded="false" aria-label="Toggle navigation">
+    <i class="fa fa-bars fa-2x  text-yellow"></i>
+  </button>
+	
+	<span class='navbar-brand  pull-left'>
+  
+<a class="" href="https://climate.sdstate.edu">
+<img defer src="/climate_site/svg/Mesonet LogoV2-04.svg" alt='Mesonet at SDSTATE Logo' height='63'></img>
+     </a>
+	  </span> 
+  <div class="collapse navbar-collapse justify-content-end" id="navbarNavDropdown">
+    <ul class="navbar-nav justify-content-end"  >
+    
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Current' href="" id='CurrentMenu' data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Current
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="CurrentMenu">
+          <a class="dropdown-item" href="https://climate.sdstate.edu">State Maps</a>          
+		  <a class="dropdown-item" href="/weather">Local Data</a>		  
+        </div>
+      </li>
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Archives' href="" id="ArchiveMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Archives
+        </a>
+		
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="ArchiveMenu">
+		  <!--<a class="dropdown-item"  href="/information/issues/precipitation/may222024/">May 22nd Precip Notice</a>	-->
+          <a class="dropdown-item"  href="/archive/maps">State Maps</a>	
+		  <a class="dropdown-item"  href="/archive/">Local Data Graphs</a>	
+		  <!--<a class="dropdown-item" href="/request/hourly/">Hourly Data Request</a>-->	
+		  <a class="dropdown-item"  href="/request/daily/">Daily Data Request</a>
+		   <!--<a class="dropdown-item" href="/request/research/">Research Data Request</a>-->	
+		  <a class="dropdown-item"  href="/request/custom/">Custom Data Request</a>	
+		  
+		  
+        </div>
+      </li>	  
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Tools' href="" id="ToolsMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Tools
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="ToolsMenu">
+          <a class="dropdown-item"  href="/tools/et/">Ag Weather</a>
+		  <a class="dropdown-item"  href="/tools/degreedays/">Degree Days</a>	
+		  <a class="dropdown-item"  href="/tools/livestock/">Livestock Stress</a>	
+		  <a class="dropdown-item"  href="/tools/smallgrains/">Small Grains Disease</a>
+		  <a class="dropdown-item"  href="/tools/spray/">Spray Tool</a>
+        </div>
+      </li>
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Climatologist' href="" id="ClimatologistMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Climatologist
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="ClimatologistMenu">		  
+		  <a class="dropdown-item"  href="https://www.sdstate.edu/state-climatologist">Information</a>	
+		  <!--<a class="dropdown-item"  href="/tools/dashboard/">Drought Dashboard</a>-->	
+          <a class="dropdown-item"  href="/tools/normals/daily.asp">Daily Coop Normals</a>
+		  <a class="dropdown-item"  href="/tools/frost/">Frost/Freeze Maps</a>	
+		  <a class="dropdown-item"  href="/tools/windrose/windrose.shtm">Windrose</a>	
+          <a class="dropdown-item" href="https://extension.sdstate.edu/about/our-experts/laura-edwards">SDSU Extension</a>
+    			  
+        </div>
+      </li>
+	<!--<li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Hosting' href="" id="HostMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Hosting
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="HostMenu">		  
+		  <a class="dropdown-item"  href="/host/faq">More Information</a>	
+		  <!--<a class="dropdown-item"  href="/host/application">Application</a>-->	   			  
+        <!--</div>
+      </li>-->
+	  <li class="nav-item dropdown" >
+        <a class="nav-link dropdown-toggle"  aria-label='About' href="" id="AboutMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          About
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="AboutMenu">	
+			<a class="dropdown-item"  href="/information/?tab=faq">FAQ</a>
+			<a class="dropdown-item"  href="/information/stations/">Station Info</a>
+			<a class="dropdown-item"  href="/information/measurements/">Measurements</a>
+			<a class="dropdown-item"  href="/information/sponsor/">Sponsors</a>		
+			<a class="dropdown-item"  href="/feedback/feedback.asp">Contact Us</a>
+			<a class="dropdown-item"  href="/information/?tab=tou">Terms of Use</a>
+					  
+        </div>
+		
+      </li>
+      <!--<a href="https://twitter.com/sdmesonet" class=''  > <img defer src="/climate_site/social/twitter/twitter_socialicon_roundedsquare/Twitter_Social_Icon_rounded_Square_white.svg" alt='Twitter Logo link to Mesonet Twitter account' height='32'></img></a>
+		-->
+    </ul>
+  </div>
+</nav>  
+   
+  
+  
+ 
+</nav>
+</div>
+<meta http-equiv="X-UA-Compatible" content="IE=11" />
+</header>
+<div id='maincontent'></div> 
+		<div class="bodytext">
+			<div role="navigation" aria-label="Station navigation">
+				<ul class="nav nav-tabs toolbar p-0">
+					<li class="nav-item">
+						<a class="nav-link py-2  navigation notSelected" id='dashboard'  href="https://climate.sdstate.edu/weather/?num=181" >Dashboard</a>
+					</li>
+					<li class="nav-item">
+						<a class="nav-link py-2 navigation notSelected" id='history' href="https://climate.sdstate.edu/history/?num=181">History</a>
+					</li>
+					
+					<li class="nav-item">
+						<a class="nav-link py-2 navigation notSelected" id='forecast' href="https://climate.sdstate.edu/forecast/?num=181">Forecast</a>
+					</li>
+					<li class="nav-item">
+						<a class="nav-link py-2 navigation notSelected" id='radar' href="https://climate.sdstate.edu/radar/?num=181">Radar</a>
+					</li>
+				</ul>
+			</div>
+
+
+			<div class="container my-2 p-0">
+				<!--<div class= 'p-1 m-1 alert-success lak' style='display: none;'>Click on underlined words to hear <span data-toggle='tooltip' title='Lakota Language'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Lakota Language&quot;)'>Lakȟótiyapi</span> translation. Use the English and Lakota links at the bottom of the page to change language.</div>-->
+<div class= 'alert p-1 m-1 alert-info lak' role='alert' style='display: none;'><span data-toggle='tooltip' title='Lakota Language'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Lakota Language&quot;)'>Lakȟótiyapi</span>: click for audio, hover for translation. Toggle languages at the bottom of the page. </div>
+
+
+				
+				<div class="row equal no-gutters col-12 p-0 ">
+<script>
+window.onpageshow = function(event) {
+	if (event.persisted) {
+		window.location.reload() 
+	}};
+</script>
+<div class='col-12 row equal no-gutters p-0 m-0'>
+
+			
+<div  class='p-0 pull-left col-9 col-md-10 col-lg-11' id='dropdowndiv'><nav><select aria-label="Station County Dropdown" id='num' class="stationcountydropdown styled custom-select " >
+<option lat='' long='' station='' county='' value='0' >-- Station Select --</option>
+778 778<option lat='45.405479' long='-98.683357' station='Aberdeen W' county='BROWN' value='778' >Aberdeen W</option><option lat='43.499167' long='-99.092967' station='Academy' county='CHARLES_MIX' value='779' >Academy</option><option lat='45.519249' long='-103.288816' station='Antelope' county='HARDING' value='181' >Antelope</option><option lat='44.093326' long='-97.907766' station='Artesian' county='SANBORN' value='703' >Artesian</option><option lat='43.009601' long='-98.000193' station='Avon' county='BON_HOMME' value='771' >Avon</option><option lat='43.731801' long='-96.683243' station='Baltic' county='MINNEHAHA' value='721' >Baltic</option><option lat='43.131135' long='-102.099518' station='Batesland' county='BENNETT' value='780' >Batesland</option><option lat='45.472423' long='-98.378424' station='Bath' county='BROWN' value='700' >Bath</option><option lat='43.04041' long='-96.901127' station='Beresford' county='CLAY' value='174' >Beresford</option><option lat='45.518211' long='-102.486748' station='Bison' county='PERKINS' value='183' >Bison</option><option lat='45.438765' long='-99.672858' station='Bowdle' county='EDMUNDS' value='190' >Bowdle</option><option lat='45.154518' long='-98.278202' station='Brentford' county='SPINK' value='772' >Brentford</option><option lat='45.777839' long='-97.60516' station='Britton' county='MARSHALL' value='784' >Britton</option><option lat='44.325' long='-96.7685' station='Brookings' county='BROOKINGS' value='502' >Brookings</option><option lat='45.571032' long='-103.718589' station='Buffalo' county='HARDING' value='785' >Buffalo</option><option lat='45.423477' long='-104.016779' station='Camp Crook' county='HARDING' value='763' >Camp Crook</option><option lat='44.000849' long='-103.000818' station='Caputa' county='PENNINGTON' value='99' >Caputa</option><option lat='44.573202' long='-98.01212' station='Carpenter' county='CLARK' value='764' >Carpenter</option><option lat='44.167343' long='-97.660491' station='Carthage' county='MINER' value='773' >Carthage</option><option lat='44.967266' long='-103.771034' station='Center of the Nation' county='BUTTE' value='781' >Center of the Nation</option><option lat='44.707903' long='-101.365814' station='Cherry Creek' county='ZIEBACH' value='766' >Cherry Creek</option><option lat='44.937414' long='-97.846426' station='Clark' county='CLARK' value='743' >Clark</option><option lat='44.72442' long='-96.843487' station='Clear Lake' county='DEUEL' value='704' >Clear Lake</option><option lat='43.7687' long='-96.8897' station='Colton' county='MINNEHAHA' value='722' >Colton</option><option lat='45.140384' long='-97.975472' station='Conde' county='CLARK' value='708' >Conde</option><option lat='43.44861' long='-98.646159' station='Corsica' county='DOUGLAS' value='715' >Corsica</option><option lat='43.960125' long='-101.854093' station='Cottonwood' county='JACKSON' value='505' >Cottonwood</option><option lat='44.495086' long='-97.532496' station='De Smet' county='KINGSBURY' value='753' >De Smet</option><option lat='45.023721' long='-101.077108' station='Eagle Butte' county='DEWEY' value='195' >Eagle Butte</option><option lat='43.473881' long='-103.971952' station='Edgemont' county='FALL_RIVER' value='182' >Edgemont</option><option lat='44.3142' long='-102.486' station='Elm Springs' county='MEADE' value='786' >Elm Springs</option><option lat='45.255233' long='-102.320366' station='Faith NW' county='PERKINS' value='783' >Faith NW</option><option lat='44.864218' long='-102.042181' station='Faith S' county='MEADE' value='709' >Faith S</option><option lat='43.100203' long='-103.05496' station='Fall River SE' county='FALL_RIVER' value='738' >Fall River SE</option><option lat='44.086965' long='-96.584703' station='Flandreau' county='MOODY' value='172' >Flandreau</option><option lat='44.321222' long='-100.475582' station='Fort Pierre' county='STANLEY' value='798' >Fort Pierre</option><option lat='44.078801' long='-99.157583' station='Fort Thompson' county='BUFFALO' value='711' >Fort Thompson</option><option lat='44.9895' long='-99.9537' station='Gettysburg' county='POTTER' value='184' >Gettysburg</option><option lat='45.005688' long='-100.242115' station='Gettysburg W' county='POTTER' value='775' >Gettysburg W</option><option lat='43.137324' long='-99.493424' station='Gregory' county='GREGORY' value='731' >Gregory</option><option lat='43.464167' long='-99.438965' station='Gregory N' county='GREGORY' value='751' >Gregory N</option><option lat='45.573427' long='-98.03017' station='Groton' county='BROWN' value='720' >Groton</option><option lat='43.593784' long='-99.712106' station='Hamill' county='TRIPP' value='175' >Hamill</option><option lat='44.61094' long='-99.82975' station='Harrold' county='SULLY' value='787' >Harrold</option><option lat='44.312514' long='-101.129072' station='Hayes' county='STANLEY' value='723' >Hayes</option><option lat='44.559611' long='-101.141806' station='Hayes N' county='STANLEY' value='788' >Hayes N</option><option lat='43.738743' long='-102.922522' station='Hermosa' county='CUSTER' value='756' >Hermosa</option><option lat='45.866462' long='-100.091072' station='Herreid' county='CAMPBELL' value='776' >Herreid</option><option lat='44.5256' long='-99.4601' station='Highmore' county='HYDE' value='196' >Highmore</option><option lat='44.857214' long='-99.414367' station='Highmore N' county='HYDE' value='760' >Highmore N</option><option lat='43.346132' long='-103.414172' station='Hot Springs' county='FALL_RIVER' value='714' >Hot Springs</option><option lat='43.234973' long='-97.171636' station='Hurley' county='TURNER' value='762' >Hurley</option><option lat='45.386336' long='-101.492384' station='Isabel' county='DEWEY' value='767' >Isabel</option><option lat='43.734353' long='-103.827918' station='Jewel Cave' county='CUSTER' value='31' >Jewel Cave</option><option lat='43.873967' long='-101.591469' station='Kadoka' county='JACKSON' value='761' >Kadoka</option><option lat='43.816073' long='-99.825408' station='Kennebec' county='LYMAN' value='739' >Kennebec</option><option lat='43.417227' long='-102.17123' station='Kyle' county='OGLALA_LAKOTA' value='789' >Kyle</option><option lat='45.145559' long='-100.672958' station='La Plant' county='DEWEY' value='770' >La Plant</option><option lat='45.82681' long='-103.716846' station='Ladner' county='HARDING' value='744' >Ladner</option><option lat='45.087062' long='-101.484353' station='Lantry' county='DEWEY' value='768' >Lantry</option><option lat='44.343402' long='-103.752082' station='Lead' county='LAWRENCE' value='713' >Lead</option><option lat='45.9189' long='-102.1081' station='Lemmon' county='PERKINS' value='193' >Lemmon</option><option lat='45.716616' long='-98.931353' station='Leola' county='MCPHERSON' value='188' >Leola</option><option lat='43.902839' long='-98.109623' station='Letcher' county='SANBORN' value='724' >Letcher</option><option lat='45.906494' long='-99.25544' station='Long Lake' county='MCPHERSON' value='765' >Long Lake</option><option lat='44.082176' long='-99.611052' station='Lower Brule' county='LYMAN' value='733' >Lower Brule</option><option lat='45.281539' long='-99.977321' station='Lowry' county='WALWORTH' value='742' >Lowry</option><option lat='45.833292' long='-103.370637' station='Ludlow' county='HARDING' value='707' >Ludlow</option><option lat='43.914647' long='-97.089762' station='Madison' county='LAKE' value='752' >Madison</option><option lat='43.199151' long='-101.65114' station='Martin' county='BENNETT' value='192' >Martin</option><option lat='45.9154' long='-101.3448' station='McIntosh' county='CORSON' value='199' >McIntosh</option><option lat='45.7963' long='-100.7805' station='McLaughlin' county='CORSON' value='124' >McLaughlin</option><option lat='43.210921' long='-97.452351' station='Menno' county='HUTCHINSON' value='734' >Menno</option><option lat='44.085132' long='-101.090927' station='Midland' county='HAAKON' value='748' >Midland</option><option lat='44.474848' long='-101.899149' station='Milesville' county='HAAKON' value='725' >Milesville</option><option lat='44.493842' long='-100.693681' station='Mission Ridge' county='STANLEY' value='797' >Mission Ridge</option><option lat='45.671242' long='-100.115069' station='Mound City' county='CAMPBELL' value='143' >Mound City</option><option lat='43.717328' long='-98.279337' station='Mount Vernon' county='DAVISON' value='735' >Mount Vernon</option><option lat='44.919593' long='-102.753822' station='Mud Butte' county='MEADE' value='757' >Mud Butte</option><option lat='44.010764' long='-100.767604' station='Murdo' county='JONES' value='796' >Murdo</option><option lat='44.235017' long='-102.828732' station='New Underwood' county='MEADE' value='792' >New Underwood</option><option lat='44.900363' long='-103.488019' station='Newell' county='BUTTE' value='701' >Newell</option><option lat='44.678267' long='-103.560251' station='Nisland' county='BUTTE' value='70' >Nisland</option><option lat='43.599858' long='-101.101352' station='Norris' county='MELLETTE' value='726' >Norris</option><option lat='43.798202' long='-99.415724' station='Oacoma' county='LYMAN' value='428' >Oacoma</option><option lat='44.5073' long='-96.5302' station='Oak Lake' county='BROOKINGS' value='504' >Oak Lake</option><option lat='43.040959' long='-103.347715' station='Oelrichs' county='FALL_RIVER' value='737' >Oelrichs</option><option lat='43.179806' long='-102.989103' station='Oglala' county='OGLALA_LAKOTA' value='730' >Oglala</option><option lat='43.316238' long='-100.253063' station='Okreek' county='TODD' value='716' >Okreek</option><option lat='44.237705' long='-97.277285' station='Oldham' county='KINGSBURY' value='717' >Oldham</option><option lat='44.646455' long='-100.319983' station='Onida' county='SULLY' value='727' >Onida</option><option lat='43.488497' long='-97.079275' station='Parker' county='TURNER' value='750' >Parker</option><option lat='43.380819' long='-98.014332' station='Parkston' county='HUTCHINSON' value='187' >Parkston</option><option lat='44.181677' long='-101.525947' station='Philip' county='HAAKON' value='793' >Philip</option><option lat='44.35412' long='-99.99973' station='Pierre' county='HUGHES' value='749' >Pierre</option><option lat='43.046192' long='-102.465278' station='Pine Ridge' county='OGLALA_LAKOTA' value='794' >Pine Ridge</option><option lat='43.475731' long='-102.50221' station='Porcupine' county='OGLALA_LAKOTA' value='791' >Porcupine</option><option lat='45.338795' long='-102.919475' station='Prairie City' county='PERKINS' value='745' >Prairie City</option><option lat='43.037476' long='-103.798617' station='Provo' county='FALL_RIVER' value='728' >Provo</option><option lat='45.905876' long='-102.922642' station='Ralph' county='PERKINS' value='729' >Ralph</option><option lat='43.454781' long='-102.972978' station='Red Shirt' county='OGLALA_LAKOTA' value='718' >Red Shirt</option><option lat='44.885916' long='-98.406672' station='Redfield' county='SPINK' value='21' >Redfield</option><option lat='45.3195' long='-103.5495' station='Redig' county='HARDING' value='746' >Redig</option><option lat='44.822449' long='-98.796518' station='Rockham' county='HAND' value='754' >Rockham</option><option lat='43.19998' long='-100.720516' station='Rosebud' county='TODD' value='141' >Rosebud</option><option lat='43.818' long='-97.361882' station='Salem' county='MCCOOK' value='702' >Salem</option><option lat='45.728573' long='-98.297459' station='Sand Lake' county='BROWN' value='719' >Sand Lake</option><option lat='43.757398' long='-102.442019' station='Scenic' county='PENNINGTON' value='755' >Scenic</option><option lat='43.5033' long='-96.9218' station='SF Landfill' county='MINNEHAHA' value='173' >SF Landfill</option><option lat='45.735929' long='-97.253722' station='Sica Hollow' county='MARSHALL' value='790' >Sica Hollow</option><option lat='43.504714' long='-96.76232' station='Sioux Falls' county='MINNEHAHA' value='180' >Sioux Falls</option><option lat='45.105356' long='-97.102487' station='South Shore' county='CODINGTON' value='506' >South Shore</option><option lat='44.565582' long='-103.916395' station='Spearfish' county='LAWRENCE' value='747' >Spearfish</option><option lat='44.424508' long='-103.379197' station='Sturgis' county='MEADE' value='142' >Sturgis</option><option lat='45.416613' long='-101.085024' station='Timber Lake' county='DEWEY' value='198' >Timber Lake</option><option lat='43.206104' long='-101.229541' station='Tuthill' county='BENNETT' value='741' >Tuthill</option><option lat='44.566395' long='-102.670914' station='Union Center' county='MEADE' value='197' >Union Center</option><option lat='44.704682' long='-102.896362' station='Union Center NW' county='MEADE' value='758' >Union Center NW</option><option lat='43.750755' long='-100.296352' station='Vivian' county='LYMAN' value='740' >Vivian</option><option lat='44.012379' long='-100.324422' station='Vivian N' county='LYMAN' value='710' >Vivian N</option><option lat='44.303994' long='-96.91879' station='Volga' county='BROOKINGS' value='45' >Volga</option><option lat='44.212086' long='-102.196793' station='Wall ' county='PENNINGTON' value='706' >Wall </option><option lat='43.588517' long='-101.560878' station='Wanblee' county='JACKSON' value='795' >Wanblee</option><option lat='44.037344' long='-102.379995' station='Wasta' county='PENNINGTON' value='705' >Wasta</option><option lat='45.2932' long='-97.5154' station='Webster' county='DAY' value='140' >Webster</option><option lat='44.459205' long='-98.761374' station='Wessington' county='HAND' value='759' >Wessington</option><option lat='44.056969' long='-98.886751' station='Wessington Springs' county='JERAULD' value='712' >Wessington Springs</option><option lat='43.737271' long='-98.69359' station='White Lake' county='AURORA' value='185' >White Lake</option><option lat='43.558554' long='-100.742285' station='White River' county='MELLETTE' value='186' >White River</option><option lat='43.314185' long='-99.693085' station='Winner' county='TRIPP' value='732' >Winner</option><option lat='44.111303' long='-98.310264' station='Woonsocket' county='SANBORN' value='736' >Woonsocket</option>
+</select></nav></div>
+
+<div class="col-3 col-md-2 col-lg-1 pr-2">
+<button id ='showMap' aria-label="Map button" class="btn btn-outline-navy pull-right" type='button'> 
+<i class="fa fa-fw fa-map pt-1" aria-hidden="true"></i>
+</button>
+</div>
+
+</div>
+<meta name="description" content="The Mesonet at SD State provides local weather (data measured on-site and in real time), forecast, and radar for Aberdeen W and dozens of other locations around South Dakota. You may find temperature (air and soil), humidity, precipitation, wind speed, and other values useful to your every day needs." />
+<script>
+	var getUrlParameter = function getUrlParameter(sParam) {
+		var sPageURL = decodeURIComponent(window.location.search.substring(1)),
+        sURLVariables = sPageURL.split('&'),
+        sParameterName,
+        i;
+
+		for (i = 0; i < sURLVariables.length; i++) {
+			sParameterName = sURLVariables[i].split('=');
+
+        if (sParameterName[0] === sParam) {
+            return sParameterName[1] === undefined ? true : sParameterName[1];
+        }
+		
+		}
+	};
+	
+	function getUrlParam(name) {
+		var results = new RegExp('[\\?&]' + name + '=([^&#]*)').exec(window.location.href);
+		return (results && results[1]) || undefined;
+	}
+	
+	var thevalue = -1;
+	var exists;
+	if (getUrlParam('num') > "") {exists = 1;} 
+	else {exists = 0;}
+	thevalue = getUrlParam('num');
+
+	if (exists){
+		$("#num").val(thevalue);
+		thevalue = "?num="+thevalue;
+	}
+	else{
+		thevalue= "";
+		$('#dropdowndiv').removeClass('p-0').addClass('p-1').addClass('bg-red');
+		//<img id='mapdisplay' src="" usemap="" height='0' width='0'  alt="" />
+		$('document').ready(function(){$('#pageerror').toggle();});
+		
+	}
+	
+	$("#dashboard").attr("href", "https://climate.sdstate.edu/weather/"+thevalue);
+	$("#history").attr("href", "https://climate.sdstate.edu/history/"+thevalue);
+	$("#forecast").attr("href", "https://climate.sdstate.edu/forecast/"+thevalue);	
+	$("#radar").attr("href", "https://climate.sdstate.edu/radar/"+thevalue);
+	$("#warning").attr("href", "https://climate.sdstate.edu/forecast/"+thevalue);
+	$( "#num" ).change(function() {
+		var selected = $("#num").find('option:selected').attr('value');
+		var lang = "";
+		if (getUrlParam("lang") == "lak")
+			lang = "&lang=lak";
+		if (selected != 0) 
+			window.location.href = window.location.origin + window.location.pathname + "?num=" + selected + lang;
+	});
+	
+	var selectedStn = $('option:selected', $( "#dropdowndiv" )).attr('station');
+
+</script> 
+				</div>
+			</div>	
+			<div class="container mb-2 p-0">
+				
+<div id='mapContainer' class='container p-1' style='display: none;' >
+	<div  id="small-display" ></div>
+	<div  class='row col-12 hidden-md-down '>
+		<div class='col-12 maps '>
+			<div id ='large-display' >
+				<div  id="map-canvas-two"></div>
+			</div>
+		</div>
+	</div>
+	
+</div>
+
+
+			</div>	
+	
+
+<div class='left' style='margin: .2rem .4rem 0 .4rem;'></div>
+<div id='nonavigation' class="container mb-2 p-0">
+<div class="card">
+<div id='currentcard' class="card-header color-white p-0 card-inverse bg-card-header no-gutters">
+<div class="row equal no-gutters col-12 p-1 ">
+<div id='time' class='col-8 pt-2  pull-left font-weight-bold'><h1><span class='eng'>Current</span><span data-toggle='tooltip' title='Current'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;Current&quot;)'>Leháŋl</span>: <span class='eng'>Dec</span><span data-toggle='tooltip' title='Dec'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;Dec&quot;)'>Dec</span> 3, 22:20 CST </h1> </div> 
+<div class='col-4 pt-1'>
+<button aria-label="RefreshButton" id='refreshbutton' alt="Refresh Button" class="btn btn-sm btn-outline-navy pull-right ml-1" onClick="trackButtonUse('weather','Button','refresh'); window.location.reload(true);" type="button"><i class="fa fa-fw fa-refresh p-1" aria-hidden="true"></i></button>
+</div></div></div>
+<div id='picture' class="card-block p-0 night no-gutters">
+<div id='dimmer' class="row equal no-gutters col-12  border-0">
+<div  class='col-4 col-sm-3 col-md-2 wrapp'>	
+<span class='firstDiv'></span><span class="wx-icon-stack secondDiv"><i class="wi    wx-icon-stack-3x"></i><i id='mainIcon' class="wi wi-night-clear"></i></span></div>
+<div class='col-8 col-sm-9 col-md-4 no-gutters '>
+<div class='wx align-text-top left'><strong><span id='wxdisplayHidden' style='display: none;'>Night Skies</span>
+<span id='wxdisplay'><span class='eng'>Night Skies</span><span data-toggle='tooltip' title='Night Skies'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;Night Skies&quot;)'>Haŋhépi Maȟpíya</span></span></strong></div>
+<div class='left align-bottom '><span class='temp'>35&deg;</span><span class='feels text-right'><span class='eng'>feels like</span><span data-toggle='tooltip' title='feels like'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;feels like&quot;)'>s’eléčheča</span> 27&deg;</span></div>
+</div>
+<div class='col-5 col-sm-3 col-md-2 bg-white text-right'>
+<div class='font-weight-bold'><span class='eng'>Dew Point</span><span data-toggle='tooltip' title='Dew Point'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Dew Point&quot;)'>Čhú Ohíŋgle</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><span class='eng'>Humidity</span><span data-toggle='tooltip' title='Humidity'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Humidity&quot;)'>Olúluta</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><span class='eng'>Wind</span><span data-toggle='tooltip' title='Wind'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Wind&quot;)'>Otȟáte</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><span id='solardisplay'><span class='eng'>Sunshine</span><span data-toggle='tooltip' title='Sunshine'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Sunshine&quot;)'>Omášte</span></span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><span class='eng'>Pressure</span><span data-toggle='tooltip' title='Pressure'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Pressure&quot;)'>Tȟaté Wótke</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><span class='eng'>1hr Rain</span><span data-toggle='tooltip' title='Precipitation'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Precipitation&quot;)'>Wahíŋhaŋ</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><i class='fa fa-fw' aria-hidden='true'></i></div>
+<!--<div class='font-weight-bold'>24hr Snowfall<i class='fa fa-fw' aria-hidden='true'></i></div>-->
+</div>
+<div class='col-7 col-sm-9 col-md-4 bg-white'>
+<div class='left'>29&deg;</div>
+<div class='left'>77%</div>
+<div class='left' class='text-nowrap' >NNE at <span style='background-color:'>10</span> mph</div>	
+<div class='left'><span id='solarvalue'>N/A</span></div>
+<div class='left'>29.89 inHg and Falling</div>
+<div class='left'>0.00 in</div>
+<div class='left'></div>
+<!--<div class='left'>0 in (BETA)</div>-->
+</div></div></div></div></div>
+
+<div class="container mb-2 p-0">
+<div class="card" ><div class="card-header p-0 bg-card-header" >
+<div class='p-2 pull-left font-weight-bold'><h2><span class='eng'>History: Recent</span><span data-toggle='tooltip' title='History: Recent'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;history recent&quot;)'>Lečhála</span></h2></div> 
+<div class='p-1 pull-right'><button aria-label="GoToHistory" class="btn btn-sm btn-outline-navy" onclick="trackButtonUse('weather','Button','history'); location.href = 'https://climate.sdstate.edu/history/?num=778';" type="button"><i class="fa fa-fw fa-ellipsis-h py-1" aria-hidden="true"></i></button></div>
+</div>
+<div class="card-block p-0 no-gutters">
+<div class="row equal no-gutters col-12"><div class='col-5 col-sm-4 col-md-3 text-right'>
+<br>
+<div class='font-weight-bold'><span class='eng'>Temperature</span><span data-toggle='tooltip' title='Temperature'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Temperature&quot;)'>Kȟal’íyutȟapi</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'>4" <span class='eng'>Bare Soil</span><span data-toggle='tooltip' title='Bare Soil'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Bare Soil&quot;)'>Makȟášla</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><span class='eng'>Thaw Depth</span><span data-toggle='tooltip' title='Thaw Depth'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Thaw Depth&quot;)'>Oštúta</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div class='font-weight-bold'><span class='eng'>Frost Depth</span><span data-toggle='tooltip' title='Frost Depth'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Frost Depth&quot;)'>Oȟéyuŋka</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div  class='font-weight-bold'><span class='eng'>Precipitation</span><span data-toggle='tooltip' title='Precipitation'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Precipitation&quot;)'>Wahíŋhaŋ</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div  class='font-weight-bold'><span class='eng'>Gust</span><span data-toggle='tooltip' title='Wind'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Wind&quot;)'>Otȟáte</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+<div  class='font-weight-bold'><span class='eng'>Snow Depth</span><span data-toggle='tooltip' title='Snow Depth'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Snow Depth&quot;)'>Wá Ošmé</span><i class='fa fa-fw' aria-hidden='true'></i></div>
+</div><div class="clearfix hidden-sm-down col-sm-1"></div><div class='col-4 col-sm-4 col-md-3'>
+<div class='left font-weight-bold'>Today</div><div class='left'>24 to 43&deg;</div>
+<div class='left'>36 to 38&deg;</div>
+<div class='left'>Thawed</div>
+<div class='left'>Thawed</div>
+<div class='left'>0.00 in </div><div class='left'>20 mph</div><div class='left'>0 in</div></div>
+<div class='col-3 col-sm-4 col-md-3'>
+<div class='left font-weight-bold'>Yesterday</div><div class='left'>25 to 54&deg;</div>
+<div class='left'>36 to 39&deg;</div>
+<div class='left'>Thawed</div>
+<div class='left'>Thawed</div>
+<div class='left'>0.00 in </div><div class='left'>16 mph</div><div class='left'>0 in</div></div>
+<div class="clearfix hidden-down col-sm-4"></div></div></div></div></div>
+
+<div class="container mb-2 p-0 "><div class="card"><div class="card-header p-0 bg-card-header">
+<div class=' p-2 pull-left font-weight-bold'><h3><span class='eng'>Forecast</span><span data-toggle='tooltip' title='Forecast'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;Forecast&quot;)'>Tókheča Kte</span>: Tonight</h3></div> 
+<div class=' p-1 pull-right'><button aria-label="GoToForecast" class="btn btn-sm btn-outline-navy"  onclick="trackButtonUse('weather','Button','forecast'); location.href = 'https://climate.sdstate.edu/forecast/?num=778';" type="button"> <i class="fa fa-fw fa-ellipsis-h py-1" aria-hidden="true"></i></button></div></div>
+<div class="card-block p-0 no-gutters">
+<div class='row no-gutters'>
+<div class="row no-gutters col-12 col-md-4 align-middle">
+<div class='col-3 col-md-12 text-center pt-1' id=''><span class='eng'>Next</span><span data-toggle='tooltip' title='Next'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Next&quot;)'>Íyokhihe</span></div> 
+<hr class='col-12 grey-vert hidden-sm-down '/>
+<div class='col-4 col-md-6 text-center sunone' id='sunone'> </div>
+<div class='col-5 col-md-6 text-center suntwo'id='suntwo'> </div>
+<div class='col-1  hidden-md-up '></div>
+<hr class='col-10 grey-vert hidden-md-up '/>
+<div class='col-1  hidden-md-up '></div>
+</div><div class="row no-gutters  col-md-8"><div class='p-2'>A slight chance of freezing rain before 1am, then a chance of drizzle or freezing rain.  Cloudy, with a low around 32. North wind 7 to 11 mph, with gusts as high as 21 mph.  Chance of precipitation is 30%.</div></div>
+</div></div></div></div>
+
+<div class="container mb-2 p-0"><div class="card" id="image"><div class="card-header p-0 bg-card-header">
+<div class='p-2 pull-left font-weight-bold'><h4><span class='eng'>Recent image from ABERDEEN W</span><span data-toggle='tooltip' title='Recent image from'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;Recent image from&quot;)'>Itówapi Lečhála, ABERDEEN W etáŋhaŋ</span></h4></div></div>
+<div class="card-block bg-white p-1 no-gutters"><div class="row equal no-gutters col-12">
+
+
+<!--<div class='col-12'> Image processing paused.  </div>-->
+<div class='col-12'><a href='/pictures/AWMS2/mostrecent1.jpg?12/4/2026 4:23:34 AM' target='_self'><img src='/pictures/AWMS2/mostrecent1.jpg?12/4/2026 4:23:34 AM' loading='lazy' class='img-full' alt='Image showing local conditions from camera mounted on weather station.'></img></a></div><div class='col-12'><a href='/pictures/AWMS2/mostrecent2.jpg?12/4/2026 4:23:34 AM' target='_self'><img src='/pictures/AWMS2/mostrecent2.jpg?12/4/2026 4:23:34 AM' loading='lazy' class='img-full' alt='Image showing local conditions from camera mounted on weather station.'></img></a></div><div class='col-12 p-1'><a href='/pictures/AWMS2/current1.gif?12/4/2026 4:23:34 AM'> Southwest Time Lapse </a></div><div class='col-12 p-1'><a href='/pictures/AWMS2/current2.gif?12/4/2026 4:23:34 AM'> Northeast Time Lapse </a></div>
+
+<div class='col-12'><small> Data and still images update every 5 minutes. Loops update every 30 minutes.</small> </div>
+
+</div></div></div></div>
+
+
+<div class="container mb-2 p-0"><div class="card"><div class="card-header p-0 bg-card-header">
+<div class='p-2 pull-left font-weight-bold '><span class='eng'>This station made possible by</span><span data-toggle='tooltip' title='This station made possible by'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;This station made possible by&quot;)'>é čha lé kayéžu</span></div></div>
+<div class="card-block bg-white p-1 no-gutters"><div class="row equal no-gutters col-12"><div class='col-12'><div class='nowcast'>US Army Corps of Engineers</div></div></div></div></div></div>
+
+
+
+<div class="container mb-2 p-0">
+<div class="card lak" style="display: none;"><div class="card-header p-0 bg-card-header"><div class='p-2 pull-left font-weight-bold'>About Mesonet in Lakota</div> </div>
+<div class="card-block p-0 no-gutters"><div class='row no-gutters ' ><div class='col-12 col-md-9 '>
+<div class='col-12 py-2'>
+The Mesonet’s most important weather reports are available in the <span data-toggle='tooltip' title='Lakota Language'  class='aud lak aud-blue' style='display: none;' onclick='PlayAudio(&quot;Lakota Language&quot;)'>Lakȟótiyapi</span> <span class='lak' style='display:none;'>
+(</span>Lakota language<span class='lak' style='display:none;'>)</span> of Oceti Šakowiŋ, the official indigenous language of South Dakota. Lakota words are specially marked. 
+</div>
+<div class="row equal no-gutters col-12 py-2">
+<div class=' col-1 text-right p-0'> <li></li> </div>
+<div class='col-11 p-0'>Click for audio (Lakota and English translation).</div>
+<div class=' col-1 text-right p-0'> <li></li> </div>
+<div class='col-11 p-0'>Hover for text (English translation).</div>
+<div class=' col-1 text-right p-0'> <li></li> </div>
+<div class='col-11 p-0'>Links at the bottom of the page (English | Lakȟótiyapi) toggle languages.</div>
+</div>
+<div class='col-12 py-2'>
+This project was made possible by a grant from South Dakota State University <a href='https://www.sdstate.edu/wokini'>Wokini Initiative</a>.
+<div class="row equal no-gutters col-12 p-0">
+<div class='col-4 col-md-2 text-right'><small>PI:</small><i class="fa fa-fw" aria-hidden="true"></i></div>
+<div class='col-8 col-md-10'><small>Dr. Ruben Behnke</small></div>
+<div class='col-4 col-md-2 text-right' ><small>Voice:</small><i class="fa fa-fw" aria-hidden="true"></i></div>
+<div class='col-8 col-md-10'><small>(Elyssa) Sierra Concha</small></div>
+<div class='col-4 col-md-2 text-right' ><small>Translation:</small><i class="fa fa-fw" aria-hidden="true"></i></div>
+<div class='col-8 col-md-10'><small>Peter Hill</small></div>
+</div>
+</div></div><div class='col-9 col-sm-6 col-md-3 col-lg-2'>
+<a href='https://www.sdstate.edu/wokini'><img src='https://climate.sdstate.edu/mobile/sdmesonet/audio/wokini_logo_convert.jpg' width='100%'></img></a>
+</div></div></div></div>
+</div>
+
+<script src="/js/suncalc.js"></script>
+<script type="text/javascript" src="/js/moment/moment.2.31.0.js"></script>
+<script src="/js/moment/moment-timezone-10yr.0.6.5.js"></script>
+<script>
+$( document ).ready(function() {
+
+
+	$('#notes').html("");
+	$('#invT').html("");
+	$('#invT2').html("H: 1.79C 35.23F  <br> L: 1.85C 35.34F ");
+
+	
+	$('#invTDis').click(function(){  $('#invT').toggle(); $('#invT2').toggle();});
+	$('#dashboard').removeClass('notSelected').addClass('selected').addClass('disabled');
+	$( ".selected" ).click(function( event ) {event.preventDefault();});
+
+
+//Not calculating DST correctly thus giving wrong rise and set by an hour. Temp replaced with day object.
+	var today = SunCalc.getTimes(new Date('12/3/2026 10:20:00 PM'), 45.4055, -98.6834);
+	var tomorrow = SunCalc.getTimes(new Date('12/4/2026 10:20:00 PM'), 45.4055, -98.6834);
+	var todayrise = moment(today.sunrise).tz('America/Chicago');
+	var todayset = moment(today.sunset).tz('America/Chicago');
+	var tomorrowrise = moment(tomorrow.sunrise).tz('America/Chicago');
+	var tomorrowset = moment(tomorrow.sunset).tz('America/Chicago');
+	var now = moment().tz('America/Chicago');
+
+
+
+
+
+	//if (now.diff(todayrise,'seconds') < 0){
+	//	$('.sunone').append('<i class="wi forecasticons wi-sunrise"></i>'+todayrise.format("hh:mm") + " AM");
+	//	$('.suntwo').append('<i class="wi forecasticons wi-sunset"></i>'+todayset.format("hh:mm")+ " PM");
+	//}
+	//else if (now.diff(todayset,'seconds') < 0){
+	//	$('.sunone').append('<i class="wi forecasticons wi-sunset"></i>'+todayset.format("hh:mm") + " PM");
+	//	$('.suntwo').append('<i class="wi forecasticons wi-sunrise"></i>'+tomorrowrise.format("hh:mm")+ " AM");	
+	//}
+	//else if (now.diff(tomorrowset,'seconds') < 0){
+	//	$('.sunone').append('<i class="wi forecasticons wi-sunrise"></i>'+tomorrowrise.format("hh:mm") + " AM");
+	//	$('.suntwo').append('<i class="wi forecasticons wi-sunset"></i>'+tomorrowset.format("hh:mm")+ " PM");
+	//}
+	//else {
+	//	$('.sunone').append('<i class="wi forecasticons wi-sunrise"></i> N/A');
+	//	$('.suntwo').append('<i class="wi forecasticons wi-sunset"></i> N/A');
+	//}
+	$('.sunone').append('<i class="wi forecasticons wi-sunrise"></i> ' + '07:56 AM');
+	$('.suntwo').append('<i class="wi forecasticons wi-sunset"></i> '+ '04:52 PM');
+
+	var morning = false;
+	var xy = new Date();
+	
+	var sunalt = SunCalc.getPosition(/*Date*/ xy, 45.4055, -98.6834).altitude * 180.0/Math.PI;
+	var tempWx = $('#wxdisplayHidden').text();
+	if (tempWx != 'Rain' && tempWx != 'Heavy Rain' && tempWx != 'Light Rain'){
+		if (sunalt < 9 && sunalt >= -.833){
+			$('#picture').attr('class','card-block p-0 duskdawn no-gutters');
+			$('#dimmer').removeClass('dimmed-night').removeClass('dimmed');
+	
+			$('#solardisplay').text("Sun");
+			$('#mainIcon').attr('class','wi wi-horizon-alt');
+			if (morning){	
+				$('#solarvalue').text("Rising");
+				//$('#wxdisplay').text("Sunrise");
+				$('#wxdisplay').html("<span class='eng'>Sunrise</span><span data-toggle='tooltip' title='Sunrise'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;Sunrise&quot;)'>Wíhinapȟe</span>");
+			}
+			else{
+				$('#solarvalue').text("Setting");
+				//$('#wxdisplay').text("Sunset");
+				$('#wxdisplay').html("<span class='eng'>Sunset</span><span data-toggle='tooltip' title='Sunset'  class='aud lak aud-yellow' style='display: none;' onclick='PlayAudio(&quot;Sunset&quot;)'>Wímahiyaye</span>");
+			}		
+		}
+		else if (sunalt < -.833 ){
+			if ( sunalt >= -6){
+				$('#wxdisplay').text("Twilight");
+				$('#picture').attr('class','card-block p-0 duskdawn no-gutters');
+				$('#dimmer').addClass('dimmed-night')
+			}
+			else{
+				$('#picture').attr('class','card-block p-0 night no-gutters');
+				$('#dimmer').removeClass('dimmed-night').removeClass('dimmed');
+			}
+			
+			$('#solardisplay').text("Moon");
+			var x = SunCalc.getMoonIllumination(/*Date*/ new Date());
+			var phase = x.phase;
+			var newmoon = 0, firstQ = .25, full = .5, lastQ = .75;
+			var range = 1/56;
+					
+			if (x.phase >= 1-range || x.phase < range){
+				$('#solarvalue').text("New Moon");
+				$('#mainIcon').attr('class','wi wi-moon-new');
+			}
+			else if (x.phase >= range && x.phase < firstQ- range){
+				$('#solarvalue').text("Waxing Crescent");
+				$('#mainIcon').attr('class','wi wi-moon-waxing-crescent-'+vari(phase, 1));
+			}
+			else if (x.phase >= firstQ - range && x.phase < firstQ + range)
+			{
+				$('#solarvalue').text("First Quarter");
+				$('#mainIcon').attr('class','wi wi-moon-first-quarter');
+			}
+			else if (x.phase >= firstQ + range && x.phase < full - range){
+				$('#solarvalue').text("Waxing Gibbous");
+				$('#mainIcon').attr('class','wi wi-moon-waxing-gibbous-'+vari(phase, 8));
+			}
+			else if (x.phase >= full - range && x.phase < full + range){
+				$('#solarvalue').text("Full Moon");
+				$('#mainIcon').attr('class','wi wi-moon-full');
+			}
+			else if (x.phase >= full + range && x.phase < lastQ - range){
+				$('#solarvalue').text("Waning Gibbous");
+				$('#mainIcon').attr('class','wi wi-moon-waning-gibbous-'+vari(phase, 15));
+			}
+			else if (x.phase >= lastQ - range && x.phase < lastQ + range){
+				$('#solarvalue').text("Last Quarter");
+				$('#mainIcon').attr('class','wi wi-moon-third-quarter');
+			}
+			else if (x.phase >= lastQ + range && x.phase < 1-range){
+				$('#solarvalue').text("Waning Crescent");		
+				$('#mainIcon').attr('class','wi wi-moon-waning-crescent-'+vari(phase, 22));
+			}
+			else 
+				$('#solarvalue').text("N/A");
+		}	
+	}
+	
+	if (getURLParameter("lang") === "lak") {lakUpdate();}
+});
+
+function vari (phase, offset)
+{
+	var tempvar = Math.ceil((phase * 28),0)-offset;
+	if (tempvar <= 0) {return 1;}
+	else if (tempvar >= 6) {return 6;}
+	else {return tempvar;}
+	return 0;
+}
+	
+//function inIframe () {
+//    try {return window.self !== window.top;} 
+//	catch (e) {return true;}
+//}
+//
+//if (inIframe ()){console.log("in");}
+//else {console.log("out");}
+	
+</script>
+
+			<div  class='container mb-2 p-0'>
+				<div class='col-12 px-3 pt-2'>
+					<span class='url disabled-translate' id='ToEngButton'>English</span> | <span class='url' id='ToLakButton'>Lakȟótiyapi</span>
+				</div>
+				<div class='col-12 col-sm-8' id='notes'></div><div id='invTDis' class='col-12 col-sm-8'>&copy; 2026 South Dakota Board of Regents</div><div id='invT' style='display: none'>invTDis</div><div id='invT2' style='display: none' >invTDis2</div> 
+			</div>
+
+
+</div>
+<br>
+<div  id="footer">
+  <footer>
+<div class="row pt-1 pb-1 pl-2 pr-2 no-gutters">
+	<div class='col-sm-12 hidden-md-up no-gutters p-0 center' >
+		<a href="https://www.sdstate.edu" aria-label='Link to sdstate.edu (opens in a new page)' target="_blank" style="border:none; ">
+			<img src="https://climate.sdstate.edu/climate_site/svg/SD Stacked White.svg" alt="SDSTATE Logo" height='75'></img>
+		</a>
+	</div>
+	<div class="hidden-sm-down col-md-4 p-0">
+		<a href="https://www.sdstate.edu" aria-label='Link to sdstate.edu (opens in a new page)' target="_blank" style="border:none; ">
+			<img src="https://climate.sdstate.edu/climate_site/svg/SD Stacked White.svg" alt="SDSTATE Logo" height='75'></img>
+		</a>
+	</div>
+	<div class="col-sm-12 col-md-4 offset-md-4  aes p-0 pr-1" >
+		<a href="https://www.sdstate.edu/aes" aria-label='Link to sdstate.edu AES page (opens in a new page)' target="_blank" style="border:none; ">
+			<img src="https://climate.sdstate.edu/climate_site/svg/AES logo at SDSU_CMYK_CC_outlined.svg" alt="South Dakota Agricultural Experiment Station Logo" height='75'></img>
+		</a>
+	</div>
+</div>
+<div class='col-12 p-0 no-gutters footer-navy homelink center' id="homelink" >    	 
+	<!--<a href="/information/?tab=faq" style="border:none;">Information</a>-->
+	<a href="/information/?tab=tou" style="border:none;">Terms of Use</a>
+	<a href="https://climate.sdstate.edu/feedback/feedback.asp" class='contactus' >Contact Us</a> 
+	<a href="https://twitter.com/sdmesonet" aria-label='Link to SD Mesonet on Twitter' > <img defer src="/climate_site/social/twitter/logo.svg" alt='Twitter Logo link to Mesonet Twitter account' height='32' class='m-1'></img></a>
+	<a href="https://www.facebook.com/SDMesonet" aria-label='Link to SD Mesonet on Facebook'  > <img defer src="/climate_site/social/facebook/f-Logos-2019-1/f_Logo_Online_04_2019/Color/PNG/f_logo_RGB-Blue_512.png" alt='Facebook Logo link to Mesonet Facebook account' height='32' class='m-2'></img></a>
+</div>
+<div class='col-12 p-0 no-gutters homelink footer-navy center'> &copy; South Dakota State University. All rights reserved.</div>
+</footer>  
+</div>
+</div>
+
+
+<link href="/fonts/weather-icons/css/weather-icons.min.css" rel="stylesheet">
+<br>
+</body>
+</html>
+
+<script>
+	var lockAudio = false;
+	function PlayAudio (file){   
+		if (!lockAudio){
+			lockAudio = true;
+			trackButtonUse("weather", "PlayAudio", file);
+			audio = new Audio('audio/'+file+'.m4a')
+			setTimeout(() => {  audio.onended = function(){lockAudio = false;audio = null; }; audio.play();  }, 1)
+		}
+	};
+	
+	var trackButtonUse = function(cat, action, label) {
+	//ga('send', 'event', cat, action, label);
+	};	
+	
+	var engUpdate = function (){
+		trackButtonUse("weather", "ChangeLang", "English"); 
+		$('.eng').show();$('.lak').hide(); 
+		$('#ToEngButton').addClass('disabled-translate'); 
+		$('#ToLakButton').removeClass('disabled-translate');
+	};
+	
+	var lakUpdate = function (){
+		trackButtonUse("weather", "ChangeLang", "Lakota");
+		$('.lak').show();$('.eng').hide(); 
+		$('#ToLakButton').addClass('disabled-translate'); 
+		$('#ToEngButton').removeClass('disabled-translate'); 
+	};
+	
+	function getURLParameter(name) {
+		return decodeURIComponent((new RegExp('[?|&]' + name + '=' + '([^&;]+?)(&|#|;|$)').exec(location.search)||[,""])[1].replace(/\+/g, '%20'))||null
+	};	
+
+		
+	//num = "";	
+	//if(getURLParameter("num") != null && !isNaN(getURLParameter("num"))) {num = "?num="+getURLParameter("num")}
+	//page = "/mobile/sdmesonet/county_weather.asp"+num;
+
+	
+	$('#ToEngButton').click(function(){ engUpdate(); UpdateUrl("eng");});	
+	$('#ToLakButton').click(function(){ lakUpdate(); UpdateUrl("lak");});	
+			
+	function UpdateUrl(lang){
+		const url = new URL(window.location);
+		if (lang === "lak") url.searchParams.set('lang', lang);
+		else url.searchParams.delete('lang');
+		window.history.pushState({}, '', url);
+	};
+	
+
+	setTimeout(function() {blink(1,0)},600000); //flash refresh button after 10 min
+	function blink (phase, time){
+		if (phase === 1){
+			$("#refreshbutton").removeClass("btn-outline-navy").addClass("btn-outline-yellow");
+			setTimeout(function() { blink(2,900)},time); //turn after .9 sec
+		}
+		else if (phase === 2){
+			$("#refreshbutton").removeClass("btn-outline-yellow").addClass(" btn-outline-navy");
+			setTimeout(function() { blink(1,900)},time); //turn after .9 sec
+		}
+	};
+	
+</script>
+<script type="text/javascript">
+  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+  })(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
+
+  ga('create', 'UA-2816850-6', 'auto');  
+  ga('set', 'page');
+  ga('send', 'pageview');
+
+</script>
+
+<script src="/js/leaflet/scripts/displayfunctions.js?12/4/2026 4:23:34 AM"></script>
+<script type="text/javascript">
+	var alldata = $.parseJSON($.ajax({type: "GET", url: "/maps/si.asp?i=0", async: false}).responseText);
+	var g3 = alldata.gen3;
+	var g2 = alldata.gen2;
+	var plan = alldata.plan;
+	var inactive = alldata.inactive;
+	//console.log(g3);
+	var data = alldata.maps;
+	
+	var mapGeneric = L.map('map-canvas-two', {fullscreenControl: true,condensedAttributionControl: false}).setView([44.29, -99.406], 7);
+	L.tileLayer('https://climate.sdstate.edu/maps/LaunchMap/{z}/{x}/{y}.png', {maxZoom: 8,minZoom: 7,id: 'sdstate.mesonet.custom.county'}).addTo(mapGeneric);
+	L.control.condensedAttribution({ emblem: '<div class="emblem-wrap"><img alt="Mesonet at SDSTATE Logo" src="/climate_site/svg/Mesonet LogoV2-04.svg"/></div>',
+		prefix: '<a href="'+alldata.copyright[2]+'" title="">'+alldata.copyright[1]+'</a> | <a href="http://leafletjs.com" title="A JS library for interactive maps">Leaflet</a>'
+		}).addTo(mapGeneric);
+    var southWest = L.latLng(41.4725, -106.525796),
+        northEast = L.latLng(46.754235, -93.764816),
+		bounds = L.latLngBounds(southWest, northEast);
+    mapGeneric.setMaxBounds(bounds);
+
+	var canvas = L.canvas();
+    var svg = L.svg();
+	function circle (latlng, options) {
+       return L.semiCircle(latlng, L.extend({
+            radius: 10000,
+            color: 'red',
+            opacity: 0.7,
+            renderer: svg,
+            weight: 2
+			}
+		, options));
+    }
+
+	
+	function popUp(f,l){
+		tmpStn = ""; 
+		tmp = "Inactive station";
+		
+		if (f.properties["ai"] == "A" || f.properties["ai"] == "G2")
+		{
+			tmp = "Active Station";
+			tmpStn = '<br>#' + f.properties["nwsid"]; 
+		}
+		if (f.properties["ai"] == "P")
+		{
+			tmp = "Planned Station";
+			tmpStn = ""; 
+		}
+		//"<a href='https://climate.sdstate.edu/mobile/sdmesonet/county_weather.asp?num="+f.properties["fivemincode"]+"'>Live Data</a> "
+			
+			l.bindPopup("<strong><u>"+f.properties["displayname"]+"</u></strong><br>"+tmp+"<br>"+f.properties["detail"]+tmpStn, {minWidth : 95}).on('click', function() {
+			$('#stn option[station="'+f.properties.displayname+'"]').prop('selected', true).trigger('change');
+				//$('#stn').val($(this)[0].feature.properties.displayname);
+			});
+
+	}
+
+	var createLabelIcon = function(labelClass,labelText){
+		return L.divIcon({ 
+			className: labelClass,
+			html: labelText
+			})
+	}
+
+	var dirt = properDirection; //via displayfunctions
+
+	
+	function styles(value) {
+			var color = '#223E94';
+			var fillColor = '#223E94';
+			fillColor = color = getColor(value, color);
+			return {
+		
+				radius:(value=="A"|| value=="P" ? 3 : 1),
+				color: color,
+				fillColor: fillColor,
+				fillOpacity: (value=="A"  ? 1 : 0)};
+		};
+		function getColor(value, d) {
+		return  value == "" ? d :
+				value == "I" ? '#808080' :
+				value == "T" ? '#808080' :
+				value == "P" ? d :
+				value == "A"   ? d :
+				value == "G2"   ? d :
+							'black';
+
+	};
+		
+	
+	var GeoDisplay = function (d,v) {
+		return new L.GeoJSON(d,{onEachFeature:popUp,pointToLayer: function (feature, latlng) {return L.circleMarker(latlng, styles(feature.properties["ai"]))
+			.bindTooltip(feature.properties[v],{permanent:"true",interactive: true, direction:dirt(feature.properties["nwsid"]),className: 'myCSSClass-'+feature.properties["ai"]});
+			}});
+	};
+	var GeoDisplayHash = function (d,v) {
+		return new L.GeoJSON(d,{onEachFeature:popUp,pointToLayer: function (feature, latlng) {return L.circleMarker(latlng, styles(feature.properties["ai"]))
+			.bindTooltip('#'+feature.properties[v],{permanent:"true",interactive: true, direction:dirt(feature.properties["nwsid"]),className: 'myCSSClass-'+feature.properties["ai"]});
+			}});
+	};
+	var GeoDisplayAI = function (d,v) {
+		return new L.GeoJSON(d,{onEachFeature:popUp,pointToLayer: function (feature, latlng) {
+		if (feature.properties["ai"] == "P")
+		return L.circleMarker(latlng, styles(feature.properties["ai"]))
+			.bindTooltip(feature.properties[v],{permanent:"true",interactive: true, direction:dirt(feature.properties["nwsid"]),className: 'myCSSClass-'+feature.properties["ai"]});
+			}});
+	};
+	
+	//Generic displays
+	var displayname = GeoDisplay(data,"displayname");
+	var detail = GeoDisplay(data,"detail");
+	var hashtag = GeoDisplayHash(data,"nwsid");
+	var planned = GeoDisplayAI(data,"displayname");
+	
+	var baseTree = [];
+	baseTree = [   
+			{	label: 'Stations', layer: displayname, name: 'Stations <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: 'Stations' , mapinfotext:"Name and location of SD Mesonet Stations.",
+				GA:'various/stations',
+				radar: false},
+			{	label: 'Detail', layer: detail, name: 'Detail <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: 'Detail' , mapinfotext:"Stations direction and location relative to closest city.",
+				GA:'various/citydetail',
+				radar: false},
+			{	label: '#Locations', layer: hashtag, name: '#Locations <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: '#Locations' , mapinfotext:'Location of SD Mesonet stations for use with social media hashtags.<br> <a href="https://twitter.com/SDMesonet" target="_blank" ><i class="fa fa-lg fa-twitter-square twitter-blue" aria-hidden="true"></i> @SDMesonet</a> <br> <a href="https://www.facebook.com/SDMesonet" target="_blank"><i class="fa fa-lg fa-facebook-square facebook-blue" aria-hidden="true"></i> SDMesonet</a>', GA:'various/SocialMediaLocations',
+				radar: false},
+			{	label: 'Planned', layer: planned, name: 'Planned <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: 'Planned' , mapinfotext:'Location of SD Mesonet stations planned for future installations.<br> <a href="https://twitter.com/SDMesonet" target="_blank" ><i class="fa fa-lg fa-twitter-square twitter-blue" aria-hidden="true"></i> @SDMesonet</a> <br> <a href="https://www.facebook.com/SDMesonet" target="_blank"><i class="fa fa-lg fa-facebook-square facebook-blue" aria-hidden="true"></i> SDMesonet</a>', GA:'various/SocialMediaLocations',
+				radar: false}
+        ];
+	displayname.addTo(mapGeneric);
+	
+
+	var	overlaysTree = [];
+	var lay = L.control.layers.tree(baseTree, overlaysTree,
+        {
+            namedToggle: true,
+            selectorBack: false,
+            position: 'topright'
+        });
+	lay.addTo(mapGeneric);
+	
+	
+function iOS() {
+var isMacLike = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform);
+var isIOS = /(iPhone|iPod|iPad)/i.test(navigator.platform);
+ /* var iDevices = [
+    'iPad Simulator',
+    'iPhone Simulator',
+    'iPod Simulator',
+    'iPad',
+    'iPhone',
+    'iPod'
+  ];
+
+  if (!!navigator.platform) {
+    while (iDevices.length) {
+      if (navigator.platform === iDevices.pop()){ return true; }
+    }
+  }*/
+  if (isMacLike || isIOS)
+	return true;
+
+  return false;
+}
+	L.easyButton('fa-lg fa-question-circle '+ (iOS() ? 'l' : ''), function(btn, map){
+		if (dialog.options.op == 1){
+			dialog.options.op = 0;
+			dialog.close();
+			trackButtonUseLeaflet('Button','various/HelpClose');	
+		}
+		else if (dialog.options.op == 0){
+			dialog.options.op = 1;
+			dialog.open();
+			trackButtonUseLeaflet('Button','various/HelpOpen');
+		}
+		
+		if (dialog2.options.op == 1){
+			dialog2.options.op = 0;
+			dialog2.close();
+		}
+	}, 'Help button').addTo( mapGeneric);
+	
+	L.easyButton('fa-lg fa-info-circle '+ (iOS() ? 'l' : ''), function(btn, map){
+		if (dialog2.options.op == 1){
+			dialog2.options.op = 0;
+			dialog2.close();
+			trackButtonUseLeaflet('Button','various/InfoClose');
+		}
+		else if (dialog2.options.op == 0)
+		{
+			dialog2.options.op = 1;
+			dialog2.open();
+			trackButtonUseLeaflet('Button','various/InfoOpen');
+		}
+		if (dialog.options.op == 1){
+			dialog.options.op = 0;
+			dialog.close();
+		}
+	}, 'Information button').addTo( mapGeneric);    
+	mapGeneric.on('dialog:closed', function(e){ e.options.op=0; });
+ 
+	var contents = [
+                    "<h5>Map Help:</h5>",
+					"<p><i class='fa fa-lg fa-plus'></i>&nbsp;<i class='fa fa-lg fa-minus'></i> Zoom in/out</p>",
+                    "<p><i class='fa fa-lg fa-info-circle'></i> Information about current Layer</p>",
+					//"<p><i class='fa fa-lg fa-question-circle'></i> Help</p>",
+					"<p><img src='https://climate.sdstate.edu/js/leaflet/plugins/fullscreen.png' alt='Full screen the map button' height='52px' width='24px'></img> Full screen</p>",
+					
+					"<p>Click on a location to link to station's Dashboard.</p>"
+					].join('');
+
+    var dialog = L.control.dialog({anchor:[30,40],size:[190,350],initOpen:false, op:0 }).setContent(contents).addTo(mapGeneric).freeze();
+			  
+	contents = [
+				"<strong><span id='mapinfoname'>Stations</span>:</strong>",
+				"<p id= 'mapinfotext'>Name and location of SD Mesonet Stations.</p><br>",
+				"<i class='fa fa-circle low-blue-moist' aria-hidden='true'></i> Enhanced ("+g3+") <br><i class='fa fa-circle-o low-blue-moist'  aria-hidden='true'></i> Enhanced Plan ("+plan+")<br><i class='fa fa-circle low-blue-moist' aria-hidden='true'></i> Standard ("+g2+") <br><i class='fa fa-circle ' style='color: #808080;' aria-hidden='true'></i> Inactive ("+inactive+")"				
+                ].join('');
+
+    var dialog2 = L.control.dialog({anchor:[30,40],size:[190,275],initOpen:false, op:0}).setContent(contents).addTo(mapGeneric).freeze();
+
+mapGeneric.on('baselayerchange', function (eventLayer) {
+		$('#mapinfoname').html(baseTree[eventLayer.name].mapinfoname);
+		$('#mapinfotext').html(baseTree[eventLayer.name].mapinfotext);
+		trackButtonUseLeaflet('various/MapChange',baseTree[eventLayer.name].GA);
+		if (mapGeneric.isFullscreen() && screen.width < 600){
+			$('.leaflet-control-layers-expanded').removeClass( "leaflet-control-layers-expanded" );
+		}
+		//if ( baseTree[eventLayer.name].radar === true)
+		//	Rlayer.addTo(mapGeneric);
+		//else
+		//	Rlayer.remove(mapGeneric);
+	});
+	$(".leaflet-layerstree-header-name").click( function () {
+		if (mapGeneric.isFullscreen() && screen.width < 600){
+			$('.leaflet-control-layers-expanded').removeClass( "leaflet-control-layers-expanded" );
+			}
+    });
+	
+	var trackButtonUseLeaflet = function(action, label) {
+		if(typeof ga === 'function')
+			ga('send', 'event', 'Leaflet', action, label);
+	};
+
+	mapGeneric.on('fullscreenchange', function () {
+		if (mapGeneric.isFullscreen()) {trackButtonUseLeaflet('Button','various/OpenFullscreen');} 
+		else {$("#map-canvas-two").prependTo("#large-display");
+		//$('#mapContainer').toggle();
+		$('#mapContainer').toggle();
+		}
+		setTimeout(function() {mapGeneric.invalidateSize();}, 100);
+	});
+
+	$('#showMap').on('click', function(){
+
+	trackButtonUseLeaflet('Button','various/ShowMap');
+	//console.log("showmap clicked");
+	$('#mapContainer').toggle();
+		if ( window.screen.availWidth < 992){			
+			$("#map-canvas-two").prependTo("#small-display");
+			$('#mapContainer').show();
+			mapGeneric.toggleFullscreen();
+		}
+		else {		
+		$("#map-canvas-two").prependTo("#large-display");
+		
+		//alert("Map does not currently function in this orientation, hold the device vertical in it's default orientation.");
+		
+		}
+		displayname.remove(mapGeneric);
+		displayname.addTo(mapGeneric);
+		setTimeout(function() {mapGeneric.invalidateSize();}, 100); 
+	});
+	/*$('#showMap').on('click', function(){
+	
+	//$('#mapContainer').toggle();
+		if ( window.screen.availWidth < 992){
+			
+			$("#map-canvas-two").prependTo("#map-display-generic");
+			mapGeneric.toggleFullscreen();
+				if (!displayed){
+					displayname.remove(mapGeneric);
+					displayname.addTo(mapGeneric);
+					displayed = !displayed
+				}
+			
+			
+			setTimeout(function() {mapGeneric.invalidateSize();}, 100);  
+		}
+		else {
+		
+		$("#map-canvas-two").prependTo("#large-display");
+		setTimeout(function() {mapGeneric.invalidateSize();}, 100);
+		displayname.remove(mapGeneric);
+		displayname.addTo(mapGeneric);
+		//alert("Map does not currently function in this orientation, hold the device vertical in it's default orientation.");
+		
+		}
+	});*/
+	
+	window.addEventListener("orientationchange", function() {  
+		if (mapGeneric.isFullscreen()){alert("Map does not currently function in this orientation, hold the device vertical in it's default orientation.");
+		mapGeneric.toggleFullscreen();
+		}
+	}, false);
+$(document).ready(function (){ setTimeout(function() {mapGeneric.invalidateSize();}, 200);});
+
+
+</script>

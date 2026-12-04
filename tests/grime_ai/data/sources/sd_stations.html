@@ -1,0 +1,735 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html lang='en'>
+<head>
+
+<title>SD Mesonet station information</title>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<link href="/climate.css" rel="stylesheet" type="text/css">
+<meta name="description" content="Remote Automated Weather Data Network Station (AWDN) location and their latitude longitudes">
+<meta name="keywords" content="AWDN, Automated Weather Data Network, Weather, South Dakota State University, SDSU, Climate, Brookings, SD">
+
+
+ 
+
+<link rel="stylesheet" href="/js/leaflet/plugins/leaflet-plugins.css" />
+<script src="/js/leaflet/plugins/leaflet-plugins.min.js"></script>
+  <script src="https://unpkg.com/leaflet.nontiledlayer@1.0.7/dist/NonTiledLayer.js"></script>
+<style>
+	
+.myCSSClass-A{ background: none !important;
+	   font: 12px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 700;
+  text-shadow: 0 0 0.3em white, 0 0 0.3em white,
+        0 0 0.3em white,0 0 0.3em white,0 0 0.3em;
+  color: black;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: unset !important;
+}
+.myCSSClass-P{ background: none !important;
+	   font: 11px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 600;
+  <!--text-shadow: 0 0 0.3em white, 0 0 0.3em white,
+        0 0 0.3em white,0 0 0.3em white,0 0 0.3em;-->
+  color: black;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: unset !important;
+}
+.myCSSClass-I, .myCSSClass-T, .myCSSClass-G2{ background: none !important;
+	   font: 11px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 500;
+  <!--text-shadow: 0 0 0.3em white, 0 0 0.3em white,
+        0 0 0.3em white,0 0 0.3em white,0 0 0.3em;-->
+  color: black;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: unset !important;
+}
+
+
+.other-w{ width: 13.33%;  }
+
+     .easy-button-button, .button-state{display: inline !important;}
+     #map-canvas-one{  min-height: 100%; }
+	 #map-canvas-two{  min-height: 500px;}
+	 #large-display{min-height: 500px; }
+	  .textLabelclass{
+	   font: 17px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 500;
+
+  color: black;
+ 
+}
+
+	  .textLabelclass-shadow{
+	   font: 17px arial, sans-serif;
+  white-space:nowrap;
+  font-weight: 700;
+  text-shadow: 0 0 0.3em black, 0 0 0.3em black,
+        0 0 0.3em black,0 0 0.3em black,0 0 0.3em;
+  color: black;
+ 
+}
+.leaflet-container .leaflet-control-attribution {
+      border-radius: 26px;
+	  background: #223E94 !important;
+    }
+	.attributes-body a {color: #FED106!important;}
+    .leaflet-control-attribution .attributes-body {
+      height: 36px;
+      line-height: 36px;
+	  color: #FED106 !important;
+    }
+    .leaflet-control-attribution .attributes-emblem {
+      height: 45px !important;
+      width: 169px !important;
+    }
+    .emblem-wrap, .emblem-wrap img {
+      height: 45px !important;
+    }
+.leaflet-tooltip-left.myCSSClass-A::before,
+.leaflet-tooltip-right.myCSSClass-A::before,
+.leaflet-tooltip-top.myCSSClass-A::before,
+.leaflet-tooltip-bottom.myCSSClass-A::before,
+.leaflet-tooltip-left.myCSSClass-I::before,
+.leaflet-tooltip-right.myCSSClass-I::before,
+.leaflet-tooltip-top.myCSSClass-I::before,
+.leaflet-tooltip-bottom.myCSSClass-I::before,
+.leaflet-tooltip-left.myCSSClass-T::before,
+.leaflet-tooltip-right.myCSSClass-T::before,
+.leaflet-tooltip-top.myCSSClass-T::before,
+.leaflet-tooltip-bottom.myCSSClass-T::before,
+.leaflet-tooltip-left.myCSSClass-P::before,
+.leaflet-tooltip-right.myCSSClass-P::before,
+.leaflet-tooltip-top.myCSSClass-P::before,
+.leaflet-tooltip-bottom.myCSSClass-P::before,
+.leaflet-tooltip-left.myCSSClass-G2::before,
+.leaflet-tooltip-right.myCSSClass-G2::before,
+.leaflet-tooltip-top.myCSSClass-G2::before,
+.leaflet-tooltip-bottom.myCSSClass-G2::before
+ {
+  display: none;
+}
+.leaflet-top {margin-top: 25px !important;}
+.leaflet-container {
+    font: 15px arial, sans-serif !important;
+}
+.easy-button-container {margin-top: 0 !important;}
+
+	</style>
+
+    <style type="text/css">
+       
+		@media screen and (min-width: 768px) {.text-center-768 {text-align: center !important;}}
+		@media screen and (max-width: 767px) {.text-r {text-align: right !important;}}
+		.bg-blue  
+        {
+            background-color: #DEE7FD !important;
+        }
+		.selected{ color: black !important;}
+		table li {text-align:left;}
+		table.dataTable>tbody>tr.child span.dtr-title
+		{min-width: 130px; padding-right:1rem; text-align: right !important;}
+    </style>
+  </head>
+
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-EYCYVHPY0D"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-EYCYVHPY0D');
+</script>
+
+ 
+<body >
+
+  <div  class="wrapper " id="page">
+<!-- only used in .shtml, asp, php. does not work in .html, so use:
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script> 
+    <script> 
+    $(function(){
+      $("#banner").load("bannerssi.htm"); 
+    });
+    </script> 
+	<div id="banner"></div> -->
+
+<noscript>    
+    <div align='center' class="noscriptmsg"><font color='red'><br/><br/>
+    There seems to be an issue with your Javascript; it may be disabled or blocked for various reasons. However, this page depends heavily on Javascript and may not function correctly.
+   </font><br/><br/></div>
+</noscript>
+
+
+<script defer src="/js/tether/tether.min.js" crossorigin="anonymous"></script>
+<meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
+<link defer rel="stylesheet" href="/js/tempbanner/boot.css" crossorigin="anonymous">
+<script  src="/js/tempbanner/jquery.3.7.1.js"></script>
+<script defer src="/js/tempbanner/boot.js" crossorigin="anonymous"></script>
+<link defer href="/js/tempbanner/fa.css" rel="stylesheet" crossorigin="anonymous">
+
+<link async rel='Stylesheet' type="text/css" href="/CSS/common.css?v=12/4/2026 4:23:23 AM" />
+<link rel="preload" as="font" href="/fonts/font-awesome-4.7.0/css/font-awesome.min.css">
+<header>
+<div class="skipnav sr-only sr-only-focusable"><a href="#maincontent">Skip main navigation</a> </div>
+<div class="header p-0 container sticky-top-z">
+<nav  class="navbar navbar-toggleable-xs  header-bootstrap   ">
+<link href="https://fonts.googleapis.com/css?family=Roboto+Slab&display=swap" rel="preload" as "font">
+<style>
+.roboto {font-family: 'Roboto Slab', serif; font-display: swap;}
+.s {font-size: .75rem !important;}
+.dropdown-toggle:focus {outline: 2px solid !important;}
+</style>
+
+<nav class="header-banner navbar navbar-toggleable-md navbar-light " >
+	 <button class="navbar-toggler navbar-toggler-right pt-3 " type="button" data-toggle="collapse" data-target="#navbarNavDropdown" aria-controls="navbarNavDropdown" aria-expanded="false" aria-label="Toggle navigation">
+    <i class="fa fa-bars fa-2x  text-yellow"></i>
+  </button>
+	
+	<span class='navbar-brand  pull-left'>
+  
+<a class="" href="https://climate.sdstate.edu">
+<img defer src="/climate_site/svg/Mesonet LogoV2-04.svg" alt='Mesonet at SDSTATE Logo' height='63'></img>
+     </a>
+	  </span> 
+  <div class="collapse navbar-collapse justify-content-end" id="navbarNavDropdown">
+    <ul class="navbar-nav justify-content-end"  >
+    
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Current' href="" id='CurrentMenu' data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Current
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="CurrentMenu">
+          <a class="dropdown-item" href="https://climate.sdstate.edu">State Maps</a>          
+		  <a class="dropdown-item" href="/weather">Local Data</a>		  
+        </div>
+      </li>
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Archives' href="" id="ArchiveMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Archives
+        </a>
+		
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="ArchiveMenu">
+		  <!--<a class="dropdown-item"  href="/information/issues/precipitation/may222024/">May 22nd Precip Notice</a>	-->
+          <a class="dropdown-item"  href="/archive/maps">State Maps</a>	
+		  <a class="dropdown-item"  href="/archive/">Local Data Graphs</a>	
+		  <!--<a class="dropdown-item" href="/request/hourly/">Hourly Data Request</a>-->	
+		  <a class="dropdown-item"  href="/request/daily/">Daily Data Request</a>
+		   <!--<a class="dropdown-item" href="/request/research/">Research Data Request</a>-->	
+		  <a class="dropdown-item"  href="/request/custom/">Custom Data Request</a>	
+		  
+		  
+        </div>
+      </li>	  
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Tools' href="" id="ToolsMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Tools
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="ToolsMenu">
+          <a class="dropdown-item"  href="/tools/et/">Ag Weather</a>
+		  <a class="dropdown-item"  href="/tools/degreedays/">Degree Days</a>	
+		  <a class="dropdown-item"  href="/tools/livestock/">Livestock Stress</a>	
+		  <a class="dropdown-item"  href="/tools/smallgrains/">Small Grains Disease</a>
+		  <a class="dropdown-item"  href="/tools/spray/">Spray Tool</a>
+        </div>
+      </li>
+	  <li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Climatologist' href="" id="ClimatologistMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Climatologist
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="ClimatologistMenu">		  
+		  <a class="dropdown-item"  href="https://www.sdstate.edu/state-climatologist">Information</a>	
+		  <!--<a class="dropdown-item"  href="/tools/dashboard/">Drought Dashboard</a>-->	
+          <a class="dropdown-item"  href="/tools/normals/daily.asp">Daily Coop Normals</a>
+		  <a class="dropdown-item"  href="/tools/frost/">Frost/Freeze Maps</a>	
+		  <a class="dropdown-item"  href="/tools/windrose/windrose.shtm">Windrose</a>	
+          <a class="dropdown-item" href="https://extension.sdstate.edu/about/our-experts/laura-edwards">SDSU Extension</a>
+    			  
+        </div>
+      </li>
+	<!--<li class="nav-item dropdown " >
+        <a class="nav-link dropdown-toggle"  aria-label='Hosting' href="" id="HostMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          Hosting
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="HostMenu">		  
+		  <a class="dropdown-item"  href="/host/faq">More Information</a>	
+		  <!--<a class="dropdown-item"  href="/host/application">Application</a>-->	   			  
+        <!--</div>
+      </li>-->
+	  <li class="nav-item dropdown" >
+        <a class="nav-link dropdown-toggle"  aria-label='About' href="" id="AboutMenu" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          About
+        </a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="AboutMenu">	
+			<a class="dropdown-item"  href="/information/?tab=faq">FAQ</a>
+			<a class="dropdown-item"  href="/information/stations/">Station Info</a>
+			<a class="dropdown-item"  href="/information/measurements/">Measurements</a>
+			<a class="dropdown-item"  href="/information/sponsor/">Sponsors</a>		
+			<a class="dropdown-item"  href="/feedback/feedback.asp">Contact Us</a>
+			<a class="dropdown-item"  href="/information/?tab=tou">Terms of Use</a>
+					  
+        </div>
+		
+      </li>
+      <!--<a href="https://twitter.com/sdmesonet" class=''  > <img defer src="/climate_site/social/twitter/twitter_socialicon_roundedsquare/Twitter_Social_Icon_rounded_Square_white.svg" alt='Twitter Logo link to Mesonet Twitter account' height='32'></img></a>
+		-->
+    </ul>
+  </div>
+</nav>  
+   
+  
+  
+ 
+</nav>
+</div>
+<meta http-equiv="X-UA-Compatible" content="IE=11" />
+</header>
+<div id='maincontent'></div><link href="/js/DataTables/datatables.2.0.8.min.css" rel="stylesheet">
+<script src="/js/DataTables/datatables.2.0.8.min.js"></script>
+
+<div class="bodytext" role='main'>
+ <link rel='Stylesheet' type="text/css" href="/CSS/common.css" />
+<h1><p class="headingtext center"> South Dakota Mesonet Station Information</p></h1>
+	<!--<div align="center">
+		<div id="map_div" style="width: 600px; height: 480px"></div>
+		Green: Active | Red: Inactive
+	</div>-->
+<div class='container'>
+  
+<div id='mapContainer' class='container p-1'  >
+	<div  id="small-display" ></div>
+	<div  class='row col-12 hidden-md-down '>
+		<div class='col-12 maps '>
+			<div id ='large-display' >
+				<div  id="map-canvas-two"></div>
+			</div>
+		</div>
+	</div>
+	<div class='row col-12 hidden-lg-up no-gutters'><div class='col-12 maps '><nav class='row nav flex no-gutters'><button id ='showMap' class='btn btn-outline-navy col-12' type='button'>Open Locations Map</button></nav></div></div>
+</div>
+
+	
+
+
+<p class="headingtext center p-1"> Active Stations</p>
+<table  class="display responsive nowrap mb-4" style="width: 100%;" id='active'>
+
+<thead>
+  <tr class="tdf0f0f0">
+    <th class=''><strong>Station</strong></th>    
+    <th  class=''><strong>NWSLI</strong></th>
+	<th  class=''><strong>Detail</strong></th>  	
+	<th class=''><strong>County</strong></th>
+	<th class=''><strong>Start </strong></th>
+
+    <th class=''><strong>Lat</strong></th>
+    <th class=''><strong>Lon</strong></th>
+	<th class=''><strong>Elv(Feet)</strong></th>
+    <th class=''><strong>Time Zone</strong></th>
+
+  </tr>
+</thead>
+<tbody>
+<tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=778'>Aberdeen W</a></div></td><td class='text-center-768'>AWMS2</td><td>Aberdeen 10WSW</td><td>BROWN</td><td>2024-11-19</td><td>45.405479</td><td>-98.683357</td><td class='text-center-768'>1395</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=779'>Academy</a></div></td><td class='text-center-768'>ACMS2</td><td>Academy 3NNW</td><td>CHARLES_MIX</td><td>2024-11-13</td><td>43.499167</td><td>-99.092967</td><td class='text-center-768'>1734</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=181'>Antelope</a></div></td><td class='text-center-768'>ATRS2</td><td>Reva 10W</td><td>HARDING</td><td>2007-8-23</td><td>45.519249</td><td>-103.288816</td><td class='text-center-768'>2899</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=703'>Artesian</a></div></td><td class='text-center-768'>ATMS2</td><td>Artesian 6N</td><td>SANBORN</td><td>2026-6-30</td><td>44.093326</td><td>-97.907766</td><td class='text-center-768'>1320</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=771'>Avon</a></div></td><td class='text-center-768'>AVMS2</td><td>Avon 3E</td><td>BON_HOMME</td><td>2024-11-13</td><td>43.009601</td><td>-98.000193</td><td class='text-center-768'>1536</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=721'>Baltic</a></div></td><td class='text-center-768'>BTCS2</td><td>Baltic 3SE</td><td>MINNEHAHA</td><td>2015-1-6</td><td>43.731801</td><td>-96.683243</td><td class='text-center-768'>1540</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=780'>Batesland</a></div></td><td class='text-center-768'>BLMS2</td><td>Batesland </td><td>BENNETT</td><td>2025-8-20</td><td>43.131135</td><td>-102.099518</td><td class='text-center-768'>3425</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=700'>Bath</a></div></td><td class='text-center-768'>BAMS2</td><td>Bath 2W</td><td>BROWN</td><td>2026-10-27</td><td>45.472423</td><td>-98.378424</td><td class='text-center-768'>1299</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=174'>Beresford</a></div></td><td class='text-center-768'>BFMS2</td><td>Beresford 7WSW</td><td>CLAY</td><td>2002-9-20</td><td>43.04041</td><td>-96.901127</td><td class='text-center-768'>1275</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=183'>Bison</a></div></td><td class='text-center-768'>BSNS2</td><td>Bison </td><td>PERKINS</td><td>2006-10-12</td><td>45.518211</td><td>-102.486748</td><td class='text-center-768'>2712</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=190'>Bowdle</a></div></td><td class='text-center-768'>BWLS2</td><td>Bowdle </td><td>EDMUNDS</td><td>2006-8-23</td><td>45.438765</td><td>-99.672858</td><td class='text-center-768'>1966</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=772'>Brentford</a></div></td><td class='text-center-768'>BDMS2</td><td>Brentford 2E</td><td>SPINK</td><td>2024-11-25</td><td>45.154518</td><td>-98.278202</td><td class='text-center-768'>1301</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=784'>Britton</a></div></td><td class='text-center-768'>BTMS2</td><td>Britton 7E</td><td>MARSHALL</td><td>2025-5-27</td><td>45.777839</td><td>-97.60516</td><td class='text-center-768'>1577</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=502'>Brookings</a></div></td><td class='text-center-768'>BKMS2</td><td>Brookings 2NE</td><td>BROOKINGS</td><td>1983-7-8</td><td>44.325</td><td>-96.7685</td><td class='text-center-768'>1643</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=785'>Buffalo</a></div></td><td class='text-center-768'>BOMS2</td><td>Buffalo 8W</td><td>HARDING</td><td>2025-9-18</td><td>45.571032</td><td>-103.718589</td><td class='text-center-768'>3056</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=763'>Camp Crook</a></div></td><td class='text-center-768'>CCMS2</td><td>Camp Crook 9SSW</td><td>HARDING</td><td>2024-9-17</td><td>45.423477</td><td>-104.016779</td><td class='text-center-768'>3282</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=99'>Caputa</a></div></td><td class='text-center-768'>CPTS2</td><td>Caputa </td><td>PENNINGTON</td><td>1992-7-14</td><td>44.000849</td><td>-103.000818</td><td class='text-center-768'>2926</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=764'>Carpenter</a></div></td><td class='text-center-768'>CPMS2</td><td>Carpenter 7SW</td><td>CLARK</td><td>2025-7-11</td><td>44.573202</td><td>-98.01212</td><td class='text-center-768'>1371</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=773'>Carthage</a></div></td><td class='text-center-768'>CGMS2</td><td>Carthage 3E</td><td>MINER</td><td>2024-11-18</td><td>44.167343</td><td>-97.660491</td><td class='text-center-768'>1483</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=781'>Center of the Nation</a></div></td><td class='text-center-768'>USAS2</td><td>Belle Fourche 21N</td><td>BUTTE</td><td>2025-9-23</td><td>44.967266</td><td>-103.771034</td><td class='text-center-768'>3157</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=766'>Cherry Creek</a></div></td><td class='text-center-768'>CHMS2</td><td>Cherry Creek 10NE</td><td>ZIEBACH</td><td>2024-8-27</td><td>44.707903</td><td>-101.365814</td><td class='text-center-768'>2042</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=743'>Clark</a></div></td><td class='text-center-768'>CLMS2</td><td>Clark 7NW</td><td>CLARK</td><td>2023-9-6</td><td>44.937414</td><td>-97.846426</td><td class='text-center-768'>1736</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=704'>Clear Lake</a></div></td><td class='text-center-768'>CRMS2</td><td>Clear Lake 8WSW</td><td>DEUEL</td><td>2026-7-6</td><td>44.72442</td><td>-96.843487</td><td class='text-center-768'>1909</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=722'>Colton</a></div></td><td class='text-center-768'>CTNS2</td><td>Colton 2ESE</td><td>MINNEHAHA</td><td>2015-7-29</td><td>43.7687</td><td>-96.8897</td><td class='text-center-768'>1608</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=708'>Conde</a></div></td><td class='text-center-768'>CDMS2</td><td>Conde 6ESE</td><td>CLARK</td><td>2026-7-28</td><td>45.140384</td><td>-97.975472</td><td class='text-center-768'>1429</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=715'>Corsica</a></div></td><td class='text-center-768'>CSMS2</td><td>Corsica 12W</td><td>DOUGLAS</td><td>2026-8-26</td><td>43.44861</td><td>-98.646159</td><td class='text-center-768'>1593</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=505'>Cottonwood</a></div></td><td class='text-center-768'>CTWS2</td><td>Cottonwood 2E</td><td>JACKSON</td><td>1989-3-2</td><td>43.960125</td><td>-101.854093</td><td class='text-center-768'>2361</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=753'>De Smet</a></div></td><td class='text-center-768'>DTMS2</td><td>De Smet 7N</td><td>KINGSBURY</td><td>2024-6-3</td><td>44.495086</td><td>-97.532496</td><td class='text-center-768'>1771</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=195'>Eagle Butte</a></div></td><td class='text-center-768'>EGBS2</td><td>Eagle Butte 8ENE</td><td>DEWEY</td><td>2005-8-19</td><td>45.023721</td><td>-101.077108</td><td class='text-center-768'>2408</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=182'>Edgemont</a></div></td><td class='text-center-768'>EDTS2</td><td>Edgemont 14NNW</td><td>FALL_RIVER</td><td>2007-7-17</td><td>43.473881</td><td>-103.971952</td><td class='text-center-768'>3704</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=786'>Elm Springs</a></div></td><td class='text-center-768'>ESMS2</td><td>Elm Springs 2E</td><td>MEADE</td><td>2025-5-9</td><td>44.3142</td><td>-102.486</td><td class='text-center-768'>2669</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=783'>Faith NW</a></div></td><td class='text-center-768'>FAMS2</td><td>Faith 21NW</td><td>PERKINS</td><td>2025-7-22</td><td>45.255233</td><td>-102.320366</td><td class='text-center-768'>2411</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=709'>Faith S</a></div></td><td class='text-center-768'>FHMS2</td><td>Faith 11S</td><td>MEADE</td><td>2026-8-2</td><td>44.864218</td><td>-102.042181</td><td class='text-center-768'>2366</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=738'>Fall River SE</a></div></td><td class='text-center-768'>FLMS2</td><td>Oelrichs 11ESE</td><td>FALL_RIVER</td><td>2023-7-24</td><td>43.100203</td><td>-103.05496</td><td class='text-center-768'>3353</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=172'>Flandreau</a></div></td><td class='text-center-768'>FLNS2</td><td>Flandreau 3NNE</td><td>MOODY</td><td>2007-12-22</td><td>44.086965</td><td>-96.584703</td><td class='text-center-768'>1623</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=798'>Fort Pierre</a></div></td><td class='text-center-768'>FPMS2</td><td>Fort Pierre 6WSW</td><td>STANLEY</td><td>2026-6-1</td><td>44.321222</td><td>-100.475582</td><td class='text-center-768'>1799</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=711'>Fort Thompson</a></div></td><td class='text-center-768'>FMMS2</td><td>Fort Thompson 14E</td><td>BUFFALO</td><td>2026-8-10</td><td>44.078801</td><td>-99.157583</td><td class='text-center-768'>1641</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=184'>Gettysburg</a></div></td><td class='text-center-768'>GTBS2</td><td>Gettysburg </td><td>POTTER</td><td>2006-9-7</td><td>44.9895</td><td>-99.9537</td><td class='text-center-768'>2063</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=775'>Gettysburg W</a></div></td><td class='text-center-768'>GWMS2</td><td>Gettysburg 14W</td><td>POTTER</td><td>2024-11-5</td><td>45.005688</td><td>-100.242115</td><td class='text-center-768'>1867</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=731'>Gregory</a></div></td><td class='text-center-768'>GGMS2</td><td>Gregory 7SSW</td><td>GREGORY</td><td>2023-5-14</td><td>43.137324</td><td>-99.493424</td><td class='text-center-768'>2190</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=751'>Gregory N</a></div></td><td class='text-center-768'>GRMS2</td><td>Gregory 16N</td><td>GREGORY</td><td>2024-5-21</td><td>43.464167</td><td>-99.438965</td><td class='text-center-768'>1931</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=720'>Groton</a></div></td><td class='text-center-768'>GOTS2</td><td>Groton 9NNE</td><td>BROWN</td><td>2013-5-5</td><td>45.573427</td><td>-98.03017</td><td class='text-center-768'>1308</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=175'>Hamill</a></div></td><td class='text-center-768'>HMLS2</td><td>Hamill 2W</td><td>TRIPP</td><td>2008-4-9</td><td>43.593784</td><td>-99.712106</td><td class='text-center-768'>1863</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=787'>Harrold</a></div></td><td class='text-center-768'>HDMS2</td><td>Harrold 8NW</td><td>SULLY</td><td>2025-8-11</td><td>44.61094</td><td>-99.82975</td><td class='text-center-768'>1658</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=723'>Hayes</a></div></td><td class='text-center-768'>HAMS2</td><td>Hayes 7SW</td><td>STANLEY</td><td>2022-10-14</td><td>44.312514</td><td>-101.129072</td><td class='text-center-768'>2024</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=788'>Hayes N</a></div></td><td class='text-center-768'>HYMS2</td><td>Hayes 14NNW</td><td>STANLEY</td><td>2025-6-26</td><td>44.559611</td><td>-101.141806</td><td class='text-center-768'>2049</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=756'>Hermosa</a></div></td><td class='text-center-768'>HSMS2</td><td>Hermosa 15ESE</td><td>CUSTER</td><td>2024-6-11</td><td>43.738743</td><td>-102.922522</td><td class='text-center-768'>2936</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=776'>Herreid</a></div></td><td class='text-center-768'>HRMS2</td><td>Herreid 2NNW</td><td>CAMPBELL</td><td>2024-11-4</td><td>45.866462</td><td>-100.091072</td><td class='text-center-768'>1711</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=196'>Highmore</a></div></td><td class='text-center-768'>HIHS2</td><td>Highmore </td><td>HYDE</td><td>2005-8-9</td><td>44.5256</td><td>-99.4601</td><td class='text-center-768'>1879</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=760'>Highmore N</a></div></td><td class='text-center-768'>HMMS2</td><td>Highmore 23N</td><td>HYDE</td><td>2024-7-7</td><td>44.857214</td><td>-99.414367</td><td class='text-center-768'>1919</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=714'>Hot Springs</a></div></td><td class='text-center-768'>HTMS2</td><td>Hot Springs 7SSE</td><td>FALL_RIVER</td><td>2026-8-18</td><td>43.346132</td><td>-103.414172</td><td class='text-center-768'>3240</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=762'>Hurley</a></div></td><td class='text-center-768'>HLMS2</td><td>Hurley 5SW</td><td>TURNER</td><td>2024-9-22</td><td>43.234973</td><td>-97.171636</td><td class='text-center-768'>1289</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=767'>Isabel</a></div></td><td class='text-center-768'>ISMS2</td><td>Isabel 3W</td><td>DEWEY</td><td>2024-9-9</td><td>45.386336</td><td>-101.492384</td><td class='text-center-768'>2357</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=31'>Jewel Cave</a></div></td><td class='text-center-768'>JWLS2</td><td>Custer 12W</td><td>CUSTER</td><td>2004-9-10</td><td>43.734353</td><td>-103.827918</td><td class='text-center-768'>5662</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=761'>Kadoka</a></div></td><td class='text-center-768'>KDMS2</td><td>Kadoka 5WNW</td><td>JACKSON</td><td>2024-7-9</td><td>43.873967</td><td>-101.591469</td><td class='text-center-768'>2354</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=739'>Kennebec</a></div></td><td class='text-center-768'>KBMS2</td><td>Kennebec 6SSE</td><td>LYMAN</td><td>2023-7-30</td><td>43.816073</td><td>-99.825408</td><td class='text-center-768'>1771</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=789'>Kyle</a></div></td><td class='text-center-768'>KYMS2</td><td>Kyle </td><td>OGLALA_LAKOTA</td><td>2025-8-22</td><td>43.417227</td><td>-102.17123</td><td class='text-center-768'>2915</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=770'>La Plant</a></div></td><td class='text-center-768'>LPMS2</td><td>La Plant </td><td>DEWEY</td><td>2024-9-3</td><td>45.145559</td><td>-100.672958</td><td class='text-center-768'>2000</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=744'>Ladner</a></div></td><td class='text-center-768'>LNMS2</td><td>Ladner </td><td>HARDING</td><td>2023-9-10</td><td>45.82681</td><td>-103.716846</td><td class='text-center-768'>3136</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=768'>Lantry</a></div></td><td class='text-center-768'>LTMS2</td><td>Lantry 5NNW</td><td>DEWEY</td><td>2024-9-10</td><td>45.087062</td><td>-101.484353</td><td class='text-center-768'>2325</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=713'>Lead</a></div></td><td class='text-center-768'>LDMS2</td><td>Lead 1SE</td><td>LAWRENCE</td><td>2026-8-16</td><td>44.343402</td><td>-103.752082</td><td class='text-center-768'>5059</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=193'>Lemmon</a></div></td><td class='text-center-768'>LMNS2</td><td>Lemmon 3ESE</td><td>PERKINS</td><td>2005-7-20</td><td>45.9189</td><td>-102.1081</td><td class='text-center-768'>2571</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=188'>Leola</a></div></td><td class='text-center-768'>LLAS2</td><td>Leola </td><td>MCPHERSON</td><td>2006-8-25</td><td>45.716616</td><td>-98.931353</td><td class='text-center-768'>1583</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=724'>Letcher</a></div></td><td class='text-center-768'>LCMS2</td><td>Letcher 2ENE</td><td>SANBORN</td><td>2022-10-19</td><td>43.902839</td><td>-98.109623</td><td class='text-center-768'>1307</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=765'>Long Lake</a></div></td><td class='text-center-768'>LLMS2</td><td>Long Lake 4NW</td><td>MCPHERSON</td><td>2025-9-6</td><td>45.906494</td><td>-99.25544</td><td class='text-center-768'>2008</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=733'>Lower Brule</a></div></td><td class='text-center-768'>LBMS2</td><td>Lower Brule 2WNW</td><td>LYMAN</td><td>2023-5-23</td><td>44.082176</td><td>-99.611052</td><td class='text-center-768'>1777</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=742'>Lowry</a></div></td><td class='text-center-768'>LRMS2</td><td>Lowry 2S</td><td>WALWORTH</td><td>2023-8-7</td><td>45.281539</td><td>-99.977321</td><td class='text-center-768'>2102</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=707'>Ludlow</a></div></td><td class='text-center-768'>LWMS2</td><td>Ludlow </td><td>HARDING</td><td>2026-7-20</td><td>45.833292</td><td>-103.370637</td><td class='text-center-768'>3074</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=752'>Madison</a></div></td><td class='text-center-768'>MDMS2</td><td>Madison 6S</td><td>LAKE</td><td>2024-5-29</td><td>43.914647</td><td>-97.089762</td><td class='text-center-768'>1751</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=192'>Martin</a></div></td><td class='text-center-768'>MATS2</td><td>Martin 4ENE</td><td>BENNETT</td><td>2005-7-21</td><td>43.199151</td><td>-101.65114</td><td class='text-center-768'>3192</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=199'>McIntosh</a></div></td><td class='text-center-768'>MCTS2</td><td>McIntosh </td><td>CORSON</td><td>2005-7-6</td><td>45.9154</td><td>-101.3448</td><td class='text-center-768'>2265</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=124'>McLaughlin</a></div></td><td class='text-center-768'>MHTS2</td><td>McLaughlin 2SE</td><td>CORSON</td><td>2018-8-16</td><td>45.7963</td><td>-100.7805</td><td class='text-center-768'>2004</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=734'>Menno</a></div></td><td class='text-center-768'>MNMS2</td><td>Menno 7ESE</td><td>HUTCHINSON</td><td>2023-6-5</td><td>43.210921</td><td>-97.452351</td><td class='text-center-768'>1476</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=748'>Midland</a></div></td><td class='text-center-768'>MLMS2</td><td>Midland 3ENE</td><td>HAAKON</td><td>2023-9-25</td><td>44.085132</td><td>-101.090927</td><td class='text-center-768'>1850</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=725'>Milesville</a></div></td><td class='text-center-768'>MVMS2</td><td>Milesville 11W</td><td>HAAKON</td><td>2022-10-13</td><td>44.474848</td><td>-101.899149</td><td class='text-center-768'>2338</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=797'>Mission Ridge</a></div></td><td class='text-center-768'>MRMS2</td><td>Mission Ridge 14SSE</td><td>STANLEY</td><td>2026-5-26</td><td>44.493842</td><td>-100.693681</td><td class='text-center-768'>2059</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=143'>Mound City</a></div></td><td class='text-center-768'>MCMS2</td><td>Mound City 4SSW</td><td>CAMPBELL</td><td>2020-12-9</td><td>45.671242</td><td>-100.115069</td><td class='text-center-768'>1746</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=735'>Mount Vernon</a></div></td><td class='text-center-768'>VNMS2</td><td>Mount Vernon </td><td>DAVISON</td><td>2023-7-17</td><td>43.717328</td><td>-98.279337</td><td class='text-center-768'>1409</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=757'>Mud Butte</a></div></td><td class='text-center-768'>MBMS2</td><td>Mud Butte 8SE</td><td>MEADE</td><td>2024-6-23</td><td>44.919593</td><td>-102.753822</td><td class='text-center-768'>2643</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=796'>Murdo</a></div></td><td class='text-center-768'>MUMS2</td><td>Murdo 9NNW</td><td>JONES</td><td>2026-5-4</td><td>44.010764</td><td>-100.767604</td><td class='text-center-768'>2246</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=792'>New Underwood</a></div></td><td class='text-center-768'>NUMS2</td><td>New Underwood 10N</td><td>MEADE</td><td>2025-5-14</td><td>44.235017</td><td>-102.828732</td><td class='text-center-768'>2841</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=701'>Newell</a></div></td><td class='text-center-768'>NLMS2</td><td>Newell 13NNW</td><td>BUTTE</td><td>2026-6-22</td><td>44.900363</td><td>-103.488019</td><td class='text-center-768'>3133</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=70'>Nisland</a></div></td><td class='text-center-768'>NISS2</td><td>Nisland </td><td>BUTTE</td><td>1989-3-2</td><td>44.678267</td><td>-103.560251</td><td class='text-center-768'>2904</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=726'>Norris</a></div></td><td class='text-center-768'>NOMS2</td><td>Norris 10NNE</td><td>MELLETTE</td><td>2022-10-22</td><td>43.599858</td><td>-101.101352</td><td class='text-center-768'>2453</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=428'>Oacoma</a></div></td><td class='text-center-768'>OCMS2</td><td>Oacoma 2W</td><td>LYMAN</td><td>1984-12-11</td><td>43.798202</td><td>-99.415724</td><td class='text-center-768'>1443</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=504'>Oak Lake</a></div></td><td class='text-center-768'>OAKS2</td><td>Astoria 4SSE</td><td>BROOKINGS</td><td>2005-6-17</td><td>44.5073</td><td>-96.5302</td><td class='text-center-768'>1884</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=737'>Oelrichs</a></div></td><td class='text-center-768'>OEMS2</td><td>Oelrichs 11SSW</td><td>FALL_RIVER</td><td>2023-7-23</td><td>43.040959</td><td>-103.347715</td><td class='text-center-768'>3590</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=730'>Oglala</a></div></td><td class='text-center-768'>OGMS2</td><td>Oglala 13W</td><td>OGLALA_LAKOTA</td><td>2022-11-20</td><td>43.179806</td><td>-102.989103</td><td class='text-center-768'>2999</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=716'>Okreek</a></div></td><td class='text-center-768'>OKMS2</td><td>Okreek 7ESE</td><td>TODD</td><td>2026-10-21</td><td>43.316238</td><td>-100.253063</td><td class='text-center-768'>2329</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=717'>Oldham</a></div></td><td class='text-center-768'>OLMS2</td><td>Oldham 2ENE</td><td>KINGSBURY</td><td>2026-11-15</td><td>44.237705</td><td>-97.277285</td><td class='text-center-768'>1749</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=727'>Onida</a></div></td><td class='text-center-768'>ONMS2</td><td>Onida 13WSW</td><td>SULLY</td><td>2022-10-30</td><td>44.646455</td><td>-100.319983</td><td class='text-center-768'>1756</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=750'>Parker</a></div></td><td class='text-center-768'>PKMS2</td><td>Parker 7NNE</td><td>TURNER</td><td>2024-5-12</td><td>43.488497</td><td>-97.079275</td><td class='text-center-768'>1468</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=187'>Parkston</a></div></td><td class='text-center-768'>PSTS2</td><td>Parkston 2WSW</td><td>HUTCHINSON</td><td>2006-9-6</td><td>43.380819</td><td>-98.014332</td><td class='text-center-768'>1422</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=793'>Philip</a></div></td><td class='text-center-768'>PLMS2</td><td>Philip 12NE</td><td>HAAKON</td><td>2025-6-11</td><td>44.181677</td><td>-101.525947</td><td class='text-center-768'>2328</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=749'>Pierre</a></div></td><td class='text-center-768'>PIMS2</td><td>Pierre 17E</td><td>HUGHES</td><td>2024-4-30</td><td>44.35412</td><td>-99.99973</td><td class='text-center-768'>1762</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=794'>Pine Ridge</a></div></td><td class='text-center-768'>PNMS2</td><td>Pine Ridge 4ENE</td><td>OGLALA_LAKOTA</td><td>2025-8-20</td><td>43.046192</td><td>-102.465278</td><td class='text-center-768'>3407</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=791'>Porcupine</a></div></td><td class='text-center-768'>PPMS2</td><td>Porcupine 18NNW</td><td>OGLALA_LAKOTA</td><td>2025-8-22</td><td>43.475731</td><td>-102.50221</td><td class='text-center-768'>2754</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=745'>Prairie City</a></div></td><td class='text-center-768'>PCMS2</td><td>Prairie City 15SSW</td><td>PERKINS</td><td>2023-9-12</td><td>45.338795</td><td>-102.919475</td><td class='text-center-768'>2834</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=728'>Provo</a></div></td><td class='text-center-768'>PVMS2</td><td>Provo 11S</td><td>FALL_RIVER</td><td>2022-10-20</td><td>43.037476</td><td>-103.798617</td><td class='text-center-768'>3796</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=729'>Ralph</a></div></td><td class='text-center-768'>RAMS2</td><td>Ralph 11NE</td><td>PERKINS</td><td>2022-10-29</td><td>45.905876</td><td>-102.922642</td><td class='text-center-768'>2747</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=718'>Red Shirt</a></div></td><td class='text-center-768'>RSMS2</td><td>Red Shirt 15SSW</td><td>OGLALA_LAKOTA</td><td>2026-11-9</td><td>43.454781</td><td>-102.972978</td><td class='text-center-768'>3261</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=21'>Redfield</a></div></td><td class='text-center-768'>RDFS2</td><td>Redfield 6E</td><td>SPINK</td><td>2014-5-5</td><td>44.885916</td><td>-98.406672</td><td class='text-center-768'>1292</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=746'>Redig</a></div></td><td class='text-center-768'>RDMS2</td><td>Redig 3N</td><td>HARDING</td><td>2023-9-17</td><td>45.3195</td><td>-103.5495</td><td class='text-center-768'>3167</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=754'>Rockham</a></div></td><td class='text-center-768'>RHMS2</td><td>Rockham 6SSE</td><td>HAND</td><td>2024-6-4</td><td>44.822449</td><td>-98.796518</td><td class='text-center-768'>1361</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=141'>Rosebud</a></div></td><td class='text-center-768'>RBMS2</td><td>Rosebud 6ESE</td><td>TODD</td><td>2018-5-1</td><td>43.19998</td><td>-100.720516</td><td class='text-center-768'>2806</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=702'>Salem</a></div></td><td class='text-center-768'>SAMS2</td><td>Salem 7NNE</td><td>MCCOOK</td><td>2026-6-28</td><td>43.818</td><td>-97.361882</td><td class='text-center-768'>1557</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=719'>Sand Lake</a></div></td><td class='text-center-768'>SDMS2</td><td>Columbia 8N</td><td>BROWN</td><td>2026-10-26</td><td>45.728573</td><td>-98.297459</td><td class='text-center-768'>1305</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=755'>Scenic</a></div></td><td class='text-center-768'>SNMS2</td><td>Scenic 6ESE</td><td>PENNINGTON</td><td>2024-6-10</td><td>43.757398</td><td>-102.442019</td><td class='text-center-768'>2722</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=173'>SF Landfill</a></div></td><td class='text-center-768'>SFWS2</td><td>Sioux Falls 10WSW</td><td>MINNEHAHA</td><td>2005-10-8</td><td>43.5033</td><td>-96.9218</td><td class='text-center-768'>1609</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=790'>Sica Hollow</a></div></td><td class='text-center-768'>SHMS2</td><td>Veblen 9S</td><td>MARSHALL</td><td>2025-6-4</td><td>45.735929</td><td>-97.253722</td><td class='text-center-768'>1989</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=180'>Sioux Falls</a></div></td><td class='text-center-768'>SFSS2</td><td>Sioux Falls </td><td>MINNEHAHA</td><td>2007-11-9</td><td>43.504714</td><td>-96.76232</td><td class='text-center-768'>1407</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=506'>South Shore</a></div></td><td class='text-center-768'>SHSS2</td><td>South Shore 8W</td><td>CODINGTON</td><td>1989-5-30</td><td>45.105356</td><td>-97.102487</td><td class='text-center-768'>1852</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=747'>Spearfish</a></div></td><td class='text-center-768'>SPMS2</td><td>Spearfish 4NNW</td><td>LAWRENCE</td><td>2023-9-18</td><td>44.565582</td><td>-103.916395</td><td class='text-center-768'>3406</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=142'>Sturgis</a></div></td><td class='text-center-768'>STMS2</td><td>Sturgis 7E</td><td>MEADE</td><td>2019-5-3</td><td>44.424508</td><td>-103.379197</td><td class='text-center-768'>3237</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=198'>Timber Lake</a></div></td><td class='text-center-768'>TIMS2</td><td>Timber Lake </td><td>DEWEY</td><td>2005-7-7</td><td>45.416613</td><td>-101.085024</td><td class='text-center-768'>2193</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=741'>Tuthill</a></div></td><td class='text-center-768'>THMS2</td><td>Tuthill 14ENE</td><td>BENNETT</td><td>2023-8-14</td><td>43.206104</td><td>-101.229541</td><td class='text-center-768'>3102</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=197'>Union Center</a></div></td><td class='text-center-768'>UNIS2</td><td>Union Center </td><td>MEADE</td><td>2005-7-8</td><td>44.566395</td><td>-102.670914</td><td class='text-center-768'>2931</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=758'>Union Center NW</a></div></td><td class='text-center-768'>UCMS2</td><td>Union Center 16NW</td><td>MEADE</td><td>2024-6-25</td><td>44.704682</td><td>-102.896362</td><td class='text-center-768'>2813</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=740'>Vivian</a></div></td><td class='text-center-768'>VVMS2</td><td>Vivian 12S</td><td>LYMAN</td><td>2023-7-31</td><td>43.750755</td><td>-100.296352</td><td class='text-center-768'>1923</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=710'>Vivian N</a></div></td><td class='text-center-768'>VIMS2</td><td>Vivian 6NNW</td><td>LYMAN</td><td>2026-8-3</td><td>44.012379</td><td>-100.324422</td><td class='text-center-768'>2033</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=45'>Volga</a></div></td><td class='text-center-768'>VGAS2</td><td>Volga </td><td>BROOKINGS</td><td>2010-7-3</td><td>44.303994</td><td>-96.91879</td><td class='text-center-768'>1643</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=706'>Wall </a></div></td><td class='text-center-768'>WAMS2</td><td>Wall  15N</td><td>PENNINGTON</td><td>2026-7-13</td><td>44.212086</td><td>-102.196793</td><td class='text-center-768'>2666</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=795'>Wanblee</a></div></td><td class='text-center-768'>WBMS2</td><td>Wanblee 5E</td><td>JACKSON</td><td>2025-9-10</td><td>43.588517</td><td>-101.560878</td><td class='text-center-768'>2710</td><td class='text-center-768'>-7</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=705'>Wasta</a></div></td><td class='text-center-768'>WTMS2</td><td>Wasta 4SE</td><td>PENNINGTON</td><td>2026-7-12</td><td>44.037344</td><td>-102.379995</td><td class='text-center-768'>2755</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=140'>Webster</a></div></td><td class='text-center-768'>WEBS2</td><td>Webster 3S</td><td>DAY</td><td>2016-4-12</td><td>45.2932</td><td>-97.5154</td><td class='text-center-768'>1852</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=759'>Wessington</a></div></td><td class='text-center-768'>WGMS2</td><td>Wessington 3W</td><td>HAND</td><td>2024-7-1</td><td>44.459205</td><td>-98.761374</td><td class='text-center-768'>1476</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=712'>Wessington Springs</a></div></td><td class='text-center-768'>WEMS2</td><td>Wessington Springs 16W</td><td>JERAULD</td><td>2026-8-11</td><td>44.056969</td><td>-98.886751</td><td class='text-center-768'>1681</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=185'>White Lake</a></div></td><td class='text-center-768'>WTES2</td><td>White Lake </td><td>AURORA</td><td>2007-5-11</td><td>43.737271</td><td>-98.69359</td><td class='text-center-768'>1643</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=186'>White River</a></div></td><td class='text-center-768'>WRIS2</td><td>White River </td><td>MELLETTE</td><td>2006-9-7</td><td>43.558554</td><td>-100.742285</td><td class='text-center-768'>2139</td><td class='text-center-768'>-6</td></tr><tr class='even '><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=732'>Winner</a></div></td><td class='text-center-768'>WNMS2</td><td>Winner 9ESE</td><td>TRIPP</td><td>2023-5-15</td><td>43.314185</td><td>-99.693085</td><td class='text-center-768'>2096</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td><i class='fa fa-mobile fa-2x' aria-hidden='true'></i> <a href='https://climate.sdstate.edu/weather/?num=736'>Woonsocket</a></div></td><td class='text-center-768'>WSMS2</td><td>Woonsocket 4NNW</td><td>SANBORN</td><td>2023-7-18</td><td>44.111303</td><td>-98.310264</td><td class='text-center-768'>1314</td><td class='text-center-768'>-6</td></tr></tbody></table>	
+
+
+<p class="headingtext center p-1"> Inactive Stations</p>
+<table  class="display responsive nowrap mb-4" style="width: 100%;" id='inactive'>
+
+<thead>
+  <tr class="tdf0f0f0">
+    <th class=''><strong>Station</strong></th>    
+    <th  class=''><strong>NWSLI</strong></th>
+	<th  class=''><strong>Detail</strong></th>  	
+	<th class=''><strong>County</strong></th>
+	<th class=''><strong>Start </strong></th>
+
+	<th class=''><strong>End </strong>	</th>
+
+    <th class=''><strong>Lat</strong></th>
+    <th class=''><strong>Lon</strong></th>
+	<th class=''><strong>Elv(Feet)</strong></th>
+    <th class=''><strong>Time Zone</strong></th>
+
+  </tr>
+</thead>
+<tbody>
+<tr class='even '><td>Volga - CoLoc</td><td class='text-center-768'>VGAXX</td><td>Volga </td><td>BROOKINGS</td><td>2023-5-21</td><td></td><td>44.304</td><td>-96.9188</td><td class='text-center-768'>1639</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Andover</td><td class='text-center-768'>X4540980</td><td>Andover 4NW</td><td>BROWN</td><td></td><td></td><td>45.4462</td><td>-97.9605</td><td class='text-center-768'>1364</td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Dakota Lakes N</td><td class='text-center-768'>X4441000</td><td>Pierre 18E</td><td>HUGHES</td><td>2002-10-13</td><td>2010-6-20</td><td>44.3545</td><td>-99.9999</td><td class='text-center-768'>1766</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Dakota Lakes W</td><td class='text-center-768'>X4421002</td><td>Pierre 13SSE</td><td>LYMAN</td><td></td><td></td><td>44.1943</td><td>-100.223</td><td class='text-center-768'>1820</td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Dell Rapids</td><td class='text-center-768'>DLRS2</td><td>Dell Rapids </td><td>MINNEHAHA</td><td>2002-11-12</td><td>2012-8-2</td><td>43.8315</td><td>-96.6966</td><td class='text-center-768'>1498</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Gettysburg W</td><td class='text-center-768'>X4501000</td><td>Gettysburg 13W</td><td>POTTER</td><td>1983-8-29</td><td>2005-6-20</td><td>45.0375</td><td>-100.225</td><td class='text-center-768'>1873</td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Mahto</td><td class='text-center-768'>X4571008</td><td>Mahto 2SE</td><td>CORSON</td><td>2013-5-9</td><td>2018-6-22</td><td>45.7365</td><td>-100.658</td><td class='text-center-768'>1944</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Newell</td><td class='text-center-768'>NWES2</td><td>Newell </td><td>BUTTE</td><td>2008-6-12</td><td>2011-11-8</td><td>44.7179</td><td>-103.4423</td><td class='text-center-768'>2871</td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Orman Dam</td><td class='text-center-768'>ORMS2</td><td>Fruitdale 6NNE</td><td>BUTTE</td><td>2008-6-12</td><td>2011-11-8</td><td>44.7503</td><td>-103.6621</td><td class='text-center-768'>2926</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Takini School</td><td class='text-center-768'>TAKS2</td><td>Howes 10E</td><td>ZIEBACH</td><td>2005-7-19</td><td>2006-9-24</td><td>44.6452</td><td>-101.8452</td><td class='text-center-768'>2276</td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Tulare</td><td class='text-center-768'>X4480984</td><td>Tulare 7ENE</td><td>SPINK</td><td>1983-7-12</td><td>2012-4-24</td><td>44.7847</td><td>-98.3815</td><td class='text-center-768'>1299</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Vale</td><td class='text-center-768'>VARS2</td><td>Vale 3E</td><td>BUTTE</td><td>2009-5-7</td><td>2011-10-11</td><td>44.6165</td><td>-103.3363</td><td class='text-center-768'>2827</td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Beresford - Legacy</td><td class='text-center-768'>BFMXX</td><td>Beresford 7WSW</td><td>CLAY</td><td>2021-12-18</td><td>2023-5-24</td><td>43.0526</td><td>-96.904</td><td class='text-center-768'>1256</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Cottonwood - Legacy</td><td class='text-center-768'>CTWXX</td><td>Cottonwood 2E</td><td>JACKSON</td><td></td><td></td><td>43.9599</td><td>-101.8539</td><td class='text-center-768'>2369</td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Groton - Legacy</td><td class='text-center-768'>GOTXX</td><td>Groton 9NNE</td><td>BROWN</td><td>2021-12-21</td><td>2023-5-24</td><td>45.5735</td><td>-98.0301</td><td class='text-center-768'>1307</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>South Shore - Legacy</td><td class='text-center-768'>SHSXX</td><td>South Shore 8W</td><td>CODINGTON</td><td>2021-12-20</td><td>2023-5-24</td><td>45.1055</td><td>-97.1024</td><td class='text-center-768'>1851</td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Sturgis - Legacy</td><td class='text-center-768'>STMXX</td><td>Sturgis 7E</td><td>MEADE</td><td></td><td></td><td>44.4245</td><td>-103.3793</td><td class='text-center-768'>3237</td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Adrian</td><td class='text-center-768'>AL-17</td><td>Adrian 3ENE</td><td>NOBLES</td><td></td><td></td><td>43.6529</td><td>-95.8789</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Baltic</td><td class='text-center-768'>AJ-17</td><td>Baltic 4SE</td><td>MINNEHAHA</td><td></td><td></td><td>43.7278</td><td>-96.6766</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Broadland</td><td class='text-center-768'>AF-15</td><td>Broadland </td><td>BEADLE</td><td></td><td></td><td>44.4933</td><td>-98.3348</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Bullhead</td><td class='text-center-768'>Z-11</td><td>Bullhead </td><td>CORSON</td><td></td><td></td><td>45.7642</td><td>-101.0676</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Bullhead</td><td class='text-center-768'>Y-12</td><td>Bullhead 19WSW</td><td>CORSON</td><td></td><td></td><td>45.6329</td><td>-101.4025</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Chelsea</td><td class='text-center-768'>AE-13</td><td>Chelsea 4WNW</td><td>FAULK</td><td></td><td></td><td>45.2002</td><td>-98.8175</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Custer State Park</td><td class='text-center-768'>U-18</td><td>Fairburn  9WSW</td><td>CUSTER</td><td></td><td></td><td>43.6532</td><td>-103.3754</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Emery</td><td class='text-center-768'>AH-18</td><td>Emery 5SSW</td><td>HANSON</td><td></td><td></td><td>43.5393</td><td>-97.6676</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Fairview</td><td class='text-center-768'>AK-19</td><td>Fairview 2SSW</td><td>LINCOLN</td><td></td><td></td><td>43.1982</td><td>-96.5089</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Faulkton</td><td class='text-center-768'>AD-13</td><td>Faulkton 4NNE</td><td>FAULK</td><td></td><td></td><td>45.0859</td><td>-99.0847</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Gettysburg</td><td class='text-center-768'>AC-14</td><td>Gettysburg 1SE</td><td>POTTER</td><td></td><td></td><td>44.9988</td><td>-99.9355</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Glad Valley</td><td class='text-center-768'>X-13</td><td>Glad Valley 12SW</td><td>ZIEBACH</td><td></td><td></td><td>45.3042</td><td>-101.9816</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Green Grass</td><td class='text-center-768'>Z-13</td><td>Green Grass 6E</td><td>DEWEY</td><td></td><td></td><td>45.1785</td><td>-101.1195</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Hazel</td><td class='text-center-768'>AH-14</td><td>Hazel 3NNE</td><td>HAMLIN</td><td></td><td></td><td>44.7919</td><td>-97.3485</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Interior</td><td class='text-center-768'>X-18</td><td>Interior 4SSW</td><td>JACKSON</td><td></td><td></td><td>43.664</td><td>-102.001</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Ipswich</td><td class='text-center-768'>AD-12</td><td>Ipswich 6WSW</td><td>EDMUNDS</td><td></td><td></td><td>45.4041</td><td>-99.1413</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Kenel</td><td class='text-center-768'>AA-11</td><td>Kenel 2SSW</td><td>CORSON</td><td></td><td></td><td>45.8337</td><td>-100.467</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Lake Andes</td><td class='text-center-768'>AF-19</td><td>Lake Andes 6 W</td><td>CHARLES_MIX</td><td></td><td></td><td>43.169</td><td>-98.6627</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Lemmon</td><td class='text-center-768'>X-11</td><td>Lemmon 2S</td><td>PERKINS</td><td></td><td></td><td>45.9129</td><td>-102.1549</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Lodgepole</td><td class='text-center-768'>V-12</td><td>Lodgepole 10SSW</td><td>PERKINS</td><td></td><td></td><td>45.6837</td><td>-102.7508</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Luverne</td><td class='text-center-768'>AK-17</td><td>Luverne 6NNW</td><td>ROCK</td><td></td><td></td><td>43.7264</td><td>-96.2535</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>McIntosh</td><td class='text-center-768'>Y-11</td><td>McIntosh 3W</td><td>CORSON</td><td></td><td></td><td>45.9256</td><td>-101.4044</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Mount Rushmore</td><td class='text-center-768'>U-17</td><td>Keystone 2SW</td><td>PENNINGTON</td><td></td><td></td><td>43.8778</td><td>-103.4495</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>North Sioux City</td><td class='text-center-768'>AK-21</td><td>North Sioux City 5WSW</td><td>Union</td><td></td><td></td><td>42.5136</td><td>-96.5947</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Onaka</td><td class='text-center-768'>AC-13</td><td>Onaka 3W</td><td>FAULK</td><td></td><td></td><td>45.1869</td><td>-99.5236</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Opal</td><td class='text-center-768'>W-14</td><td>Opal 1S</td><td>MEADE</td><td></td><td></td><td>44.8782</td><td>-102.4499</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Pipestone</td><td class='text-center-768'>AK-16</td><td>Pipestone 5ENE</td><td>PIPESTONE</td><td></td><td></td><td>44.0186</td><td>-96.2236</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Ridgeview</td><td class='text-center-768'>AA-14</td><td>Ridgeview 13SE</td><td>DEWEY</td><td></td><td></td><td>44.9344</td><td>-100.6433</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='odd'><td>Rock Rapids</td><td class='text-center-768'>AK-18</td><td>Rock Rapids 9SSW</td><td>LYON</td><td></td><td></td><td>43.31</td><td>-96.2344</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Sibley</td><td class='text-center-768'>AL-18</td><td>Sibley 9SSW</td><td>OSCEOLA</td><td></td><td></td><td>43.2768</td><td>-95.8053</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Spink</td><td class='text-center-768'>AJ-20</td><td>Spink 2W</td><td>UNION</td><td></td><td></td><td>42.8512</td><td>-96.7905</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>St Charles</td><td class='text-center-768'>AE-19</td><td>St Charles 2SSW</td><td>GREGORY</td><td></td><td></td><td>43.1002</td><td>-99.1081</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Thunder Hawk</td><td class='text-center-768'>X-12</td><td>Thunder Hawk 25S</td><td>CORSON</td><td></td><td></td><td>45.5735</td><td>-101.9842</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Wagner</td><td class='text-center-768'>AG-19</td><td>Wagner 7NNE</td><td>CHARLES_MIX</td><td></td><td></td><td>43.1717</td><td>-98.2442</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Wakpala</td><td class='text-center-768'>AA-12</td><td>Wakpala 7S</td><td>CORSON</td><td></td><td></td><td>45.5517</td><td>-100.565</td><td class='text-center-768'></td><td class='text-center-768'>-7</td></tr><tr class='even '><td>Wallace</td><td class='text-center-768'>AH-13</td><td>Wallace 2S</td><td>CODINGTON</td><td></td><td></td><td>45.0534</td><td>-97.4759</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Webster</td><td class='text-center-768'>AH-12</td><td>Webster 2E</td><td>DAY</td><td></td><td></td><td>45.339</td><td>-97.4739</td><td class='text-center-768'></td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Aurora</td><td class='text-center-768'>AURS2</td><td>Aurora 2NNE</td><td>BROOKINGS</td><td>2002-9-20</td><td></td><td>44.3099</td><td>-96.6735</td><td class='text-center-768'>1659</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Britton 8S</td><td class='text-center-768'>BTNS2</td><td>Britton 8S</td><td>MARSHALL</td><td>2013-5-5</td><td></td><td>45.6796</td><td>-97.7504</td><td class='text-center-768'>1408</td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Dakota Lakes</td><td class='text-center-768'>PRFS2</td><td>Pierre 18ESE</td><td>HUGHES</td><td>1991-1-1</td><td></td><td>44.2912</td><td>-100.0063</td><td class='text-center-768'>1492</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Faulkton</td><td class='text-center-768'>FLKS2</td><td>Faulkton </td><td>FAULK</td><td>2006-8-24</td><td></td><td>45.0292</td><td>-99.1134</td><td class='text-center-768'>1575</td><td class='text-center-768'>-6</td></tr><tr class='even '><td>Lake Cochrane</td><td class='text-center-768'>CLRS2</td><td>Lake Cochrane </td><td>DEUEL</td><td>2006-6-16</td><td></td><td>44.7154</td><td>-96.4802</td><td class='text-center-768'>1694</td><td class='text-center-768'>-6</td></tr><tr class='odd'><td>Oral</td><td class='text-center-768'>ORRS2</td><td>Oral 2SSW</td><td>FALL_RIVER</td><td>2002-11-13</td><td></td><td>43.3784</td><td>-103.281</td><td class='text-center-768'>3148</td><td class='text-center-768'>-7</td></tr></tbody></table>
+</div>
+
+<div  id="footer">
+  <footer>
+<div class="row pt-1 pb-1 pl-2 pr-2 no-gutters">
+	<div class='col-sm-12 hidden-md-up no-gutters p-0 center' >
+		<a href="https://www.sdstate.edu" aria-label='Link to sdstate.edu (opens in a new page)' target="_blank" style="border:none; ">
+			<img src="https://climate.sdstate.edu/climate_site/svg/SD Stacked White.svg" alt="SDSTATE Logo" height='75'></img>
+		</a>
+	</div>
+	<div class="hidden-sm-down col-md-4 p-0">
+		<a href="https://www.sdstate.edu" aria-label='Link to sdstate.edu (opens in a new page)' target="_blank" style="border:none; ">
+			<img src="https://climate.sdstate.edu/climate_site/svg/SD Stacked White.svg" alt="SDSTATE Logo" height='75'></img>
+		</a>
+	</div>
+	<div class="col-sm-12 col-md-4 offset-md-4  aes p-0 pr-1" >
+		<a href="https://www.sdstate.edu/aes" aria-label='Link to sdstate.edu AES page (opens in a new page)' target="_blank" style="border:none; ">
+			<img src="https://climate.sdstate.edu/climate_site/svg/AES logo at SDSU_CMYK_CC_outlined.svg" alt="South Dakota Agricultural Experiment Station Logo" height='75'></img>
+		</a>
+	</div>
+</div>
+<div class='col-12 p-0 no-gutters footer-navy homelink center' id="homelink" >    	 
+	<!--<a href="/information/?tab=faq" style="border:none;">Information</a>-->
+	<a href="/information/?tab=tou" style="border:none;">Terms of Use</a>
+	<a href="https://climate.sdstate.edu/feedback/feedback.asp" class='contactus' >Contact Us</a> 
+	<a href="https://twitter.com/sdmesonet" aria-label='Link to SD Mesonet on Twitter' > <img defer src="/climate_site/social/twitter/logo.svg" alt='Twitter Logo link to Mesonet Twitter account' height='32' class='m-1'></img></a>
+	<a href="https://www.facebook.com/SDMesonet" aria-label='Link to SD Mesonet on Facebook'  > <img defer src="/climate_site/social/facebook/f-Logos-2019-1/f_Logo_Online_04_2019/Color/PNG/f_logo_RGB-Blue_512.png" alt='Facebook Logo link to Mesonet Facebook account' height='32' class='m-2'></img></a>
+</div>
+<div class='col-12 p-0 no-gutters homelink footer-navy center'> &copy; South Dakota State University. All rights reserved.</div>
+</footer>  </div>
+</div>
+</div>
+  <script type="text/javascript" >
+
+
+$(document).ready(function() {
+
+    $('#active, #inactive').DataTable( {
+	"searching": false,
+    //"ordering": false,
+	"paging":   false,
+     render: DataTable.render.text(),
+        "info":     false,
+     
+    } );
+	
+	
+	
+} );
+
+
+</script>
+
+</body>
+</html>
+
+<script src="/js/leaflet/scripts/displayfunctions.js?12/4/2026 4:23:24 AM"></script>
+<script type="text/javascript">
+	var alldata = $.parseJSON($.ajax({type: "GET", url: "/maps/si.asp?i=1", async: false}).responseText);
+	var g3 = alldata.gen3;
+	var g2 = alldata.gen2;
+	var plan = alldata.plan;
+	var inactive = alldata.inactive;
+	//console.log(g3);
+	var data = alldata.maps;
+	
+	var mapGeneric = L.map('map-canvas-two', {fullscreenControl: true,condensedAttributionControl: false}).setView([44.29, -99.406], 7);
+	L.tileLayer('https://climate.sdstate.edu/maps/LaunchMap/{z}/{x}/{y}.png', {maxZoom: 8,minZoom: 7,id: 'sdstate.mesonet.custom.county'}).addTo(mapGeneric);
+	L.control.condensedAttribution({ emblem: '<div class="emblem-wrap"><img alt="Mesonet at SDSTATE Logo" src="/climate_site/svg/Mesonet LogoV2-04.svg"/></div>',
+		prefix: '<a href="'+alldata.copyright[2]+'" title="">'+alldata.copyright[1]+'</a> | <a href="http://leafletjs.com" title="A JS library for interactive maps">Leaflet</a>'
+		}).addTo(mapGeneric);
+    var southWest = L.latLng(41.4725, -106.525796),
+        northEast = L.latLng(46.754235, -93.764816),
+		bounds = L.latLngBounds(southWest, northEast);
+    mapGeneric.setMaxBounds(bounds);
+
+	var canvas = L.canvas();
+    var svg = L.svg();
+	function circle (latlng, options) {
+       return L.semiCircle(latlng, L.extend({
+            radius: 10000,
+            color: 'red',
+            opacity: 0.7,
+            renderer: svg,
+            weight: 2
+			}
+		, options));
+    }
+
+	
+	function popUp(f,l){
+		tmpStn = ""; 
+		tmp = "Inactive station";
+		
+		if (f.properties["ai"] == "A" || f.properties["ai"] == "G2")
+		{
+			tmp = "Active Station";
+			tmpStn = '<br>#' + f.properties["nwsid"]; 
+		}
+		if (f.properties["ai"] == "P")
+		{
+			tmp = "Planned Station";
+			tmpStn = ""; 
+		}
+		//"<a href='https://climate.sdstate.edu/mobile/sdmesonet/county_weather.asp?num="+f.properties["fivemincode"]+"'>Live Data</a> "
+			
+			l.bindPopup("<strong><u>"+f.properties["displayname"]+"</u></strong><br>"+tmp+"<br>"+f.properties["detail"]+tmpStn, {minWidth : 95}).on('click', function() {
+			$('#stn option[station="'+f.properties.displayname+'"]').prop('selected', true).trigger('change');
+				//$('#stn').val($(this)[0].feature.properties.displayname);
+			});
+
+	}
+
+	var createLabelIcon = function(labelClass,labelText){
+		return L.divIcon({ 
+			className: labelClass,
+			html: labelText
+			})
+	}
+
+	var dirt = properDirection; //via displayfunctions
+
+	
+	function styles(value) {
+			var color = '#223E94';
+			var fillColor = '#223E94';
+			fillColor = color = getColor(value, color);
+			return {
+		
+				radius:(value=="A"|| value=="P" ? 3 : 1),
+				color: color,
+				fillColor: fillColor,
+				fillOpacity: (value=="A"  ? 1 : 0)};
+		};
+		function getColor(value, d) {
+		return  value == "" ? d :
+				value == "I" ? '#808080' :
+				value == "T" ? '#808080' :
+				value == "P" ? d :
+				value == "A"   ? d :
+				value == "G2"   ? d :
+							'black';
+
+	};
+		
+	
+	var GeoDisplay = function (d,v) {
+		return new L.GeoJSON(d,{onEachFeature:popUp,pointToLayer: function (feature, latlng) {return L.circleMarker(latlng, styles(feature.properties["ai"]))
+			.bindTooltip(feature.properties[v],{permanent:"true",interactive: true, direction:dirt(feature.properties["nwsid"]),className: 'myCSSClass-'+feature.properties["ai"]});
+			}});
+	};
+	var GeoDisplayHash = function (d,v) {
+		return new L.GeoJSON(d,{onEachFeature:popUp,pointToLayer: function (feature, latlng) {return L.circleMarker(latlng, styles(feature.properties["ai"]))
+			.bindTooltip('#'+feature.properties[v],{permanent:"true",interactive: true, direction:dirt(feature.properties["nwsid"]),className: 'myCSSClass-'+feature.properties["ai"]});
+			}});
+	};
+	var GeoDisplayAI = function (d,v) {
+		return new L.GeoJSON(d,{onEachFeature:popUp,pointToLayer: function (feature, latlng) {
+		if (feature.properties["ai"] == "P")
+		return L.circleMarker(latlng, styles(feature.properties["ai"]))
+			.bindTooltip(feature.properties[v],{permanent:"true",interactive: true, direction:dirt(feature.properties["nwsid"]),className: 'myCSSClass-'+feature.properties["ai"]});
+			}});
+	};
+	
+	//Generic displays
+	var displayname = GeoDisplay(data,"displayname");
+	var detail = GeoDisplay(data,"detail");
+	var hashtag = GeoDisplayHash(data,"nwsid");
+	var planned = GeoDisplayAI(data,"displayname");
+	
+	var baseTree = [];
+	baseTree = [   
+			{	label: 'Stations', layer: displayname, name: 'Stations <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: 'Stations' , mapinfotext:"Name and location of SD Mesonet Stations.",
+				GA:'various/stations',
+				radar: false},
+			{	label: 'Detail', layer: detail, name: 'Detail <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: 'Detail' , mapinfotext:"Stations direction and location relative to closest city.",
+				GA:'various/citydetail',
+				radar: false},
+			{	label: '#Locations', layer: hashtag, name: '#Locations <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: '#Locations' , mapinfotext:'Location of SD Mesonet stations for use with social media hashtags.<br> <a href="https://twitter.com/SDMesonet" target="_blank" ><i class="fa fa-lg fa-twitter-square twitter-blue" aria-hidden="true"></i> @SDMesonet</a> <br> <a href="https://www.facebook.com/SDMesonet" target="_blank"><i class="fa fa-lg fa-facebook-square facebook-blue" aria-hidden="true"></i> SDMesonet</a>', GA:'various/SocialMediaLocations',
+				radar: false},
+			{	label: 'Planned', layer: planned, name: 'Planned <i class="fa size-menu fa-caret-down"></i>',
+				mapinfoname: 'Planned' , mapinfotext:'Location of SD Mesonet stations planned for future installations.<br> <a href="https://twitter.com/SDMesonet" target="_blank" ><i class="fa fa-lg fa-twitter-square twitter-blue" aria-hidden="true"></i> @SDMesonet</a> <br> <a href="https://www.facebook.com/SDMesonet" target="_blank"><i class="fa fa-lg fa-facebook-square facebook-blue" aria-hidden="true"></i> SDMesonet</a>', GA:'various/SocialMediaLocations',
+				radar: false}
+        ];
+	displayname.addTo(mapGeneric);
+	
+
+	var	overlaysTree = [];
+	var lay = L.control.layers.tree(baseTree, overlaysTree,
+        {
+            namedToggle: true,
+            selectorBack: false,
+            position: 'topright'
+        });
+	lay.addTo(mapGeneric);
+	
+	
+function iOS() {
+var isMacLike = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform);
+var isIOS = /(iPhone|iPod|iPad)/i.test(navigator.platform);
+ /* var iDevices = [
+    'iPad Simulator',
+    'iPhone Simulator',
+    'iPod Simulator',
+    'iPad',
+    'iPhone',
+    'iPod'
+  ];
+
+  if (!!navigator.platform) {
+    while (iDevices.length) {
+      if (navigator.platform === iDevices.pop()){ return true; }
+    }
+  }*/
+  if (isMacLike || isIOS)
+	return true;
+
+  return false;
+}
+	L.easyButton('fa-lg fa-question-circle '+ (iOS() ? 'l' : ''), function(btn, map){
+		if (dialog.options.op == 1){
+			dialog.options.op = 0;
+			dialog.close();
+			trackButtonUseLeaflet('Button','various/HelpClose');	
+		}
+		else if (dialog.options.op == 0){
+			dialog.options.op = 1;
+			dialog.open();
+			trackButtonUseLeaflet('Button','various/HelpOpen');
+		}
+		
+		if (dialog2.options.op == 1){
+			dialog2.options.op = 0;
+			dialog2.close();
+		}
+	}, 'Help button').addTo( mapGeneric);
+	
+	L.easyButton('fa-lg fa-info-circle '+ (iOS() ? 'l' : ''), function(btn, map){
+		if (dialog2.options.op == 1){
+			dialog2.options.op = 0;
+			dialog2.close();
+			trackButtonUseLeaflet('Button','various/InfoClose');
+		}
+		else if (dialog2.options.op == 0)
+		{
+			dialog2.options.op = 1;
+			dialog2.open();
+			trackButtonUseLeaflet('Button','various/InfoOpen');
+		}
+		if (dialog.options.op == 1){
+			dialog.options.op = 0;
+			dialog.close();
+		}
+	}, 'Information button').addTo( mapGeneric);    
+	mapGeneric.on('dialog:closed', function(e){ e.options.op=0; });
+ 
+	var contents = [
+                    "<h5>Map Help:</h5>",
+					"<p><i class='fa fa-lg fa-plus'></i>&nbsp;<i class='fa fa-lg fa-minus'></i> Zoom in/out</p>",
+                    "<p><i class='fa fa-lg fa-info-circle'></i> Information about current Layer</p>",
+					//"<p><i class='fa fa-lg fa-question-circle'></i> Help</p>",
+					"<p><img src='https://climate.sdstate.edu/js/leaflet/plugins/fullscreen.png' alt='Full screen the map button' height='52px' width='24px'></img> Full screen</p>",
+					
+					"<p>Click on a location to link to station's Dashboard.</p>"
+					].join('');
+
+    var dialog = L.control.dialog({anchor:[30,40],size:[190,350],initOpen:false, op:0 }).setContent(contents).addTo(mapGeneric).freeze();
+			  
+	contents = [
+				"<strong><span id='mapinfoname'>Stations</span>:</strong>",
+				"<p id= 'mapinfotext'>Name and location of SD Mesonet Stations.</p><br>",
+				"<i class='fa fa-circle low-blue-moist' aria-hidden='true'></i> Enhanced ("+g3+") <br><i class='fa fa-circle-o low-blue-moist'  aria-hidden='true'></i> Enhanced Plan ("+plan+")<br><i class='fa fa-circle low-blue-moist' aria-hidden='true'></i> Standard ("+g2+") <br><i class='fa fa-circle ' style='color: #808080;' aria-hidden='true'></i> Inactive ("+inactive+")"				
+                ].join('');
+
+    var dialog2 = L.control.dialog({anchor:[30,40],size:[190,275],initOpen:false, op:0}).setContent(contents).addTo(mapGeneric).freeze();
+
+mapGeneric.on('baselayerchange', function (eventLayer) {
+		$('#mapinfoname').html(baseTree[eventLayer.name].mapinfoname);
+		$('#mapinfotext').html(baseTree[eventLayer.name].mapinfotext);
+		trackButtonUseLeaflet('various/MapChange',baseTree[eventLayer.name].GA);
+		if (mapGeneric.isFullscreen() && screen.width < 600){
+			$('.leaflet-control-layers-expanded').removeClass( "leaflet-control-layers-expanded" );
+		}
+		//if ( baseTree[eventLayer.name].radar === true)
+		//	Rlayer.addTo(mapGeneric);
+		//else
+		//	Rlayer.remove(mapGeneric);
+	});
+	$(".leaflet-layerstree-header-name").click( function () {
+		if (mapGeneric.isFullscreen() && screen.width < 600){
+			$('.leaflet-control-layers-expanded').removeClass( "leaflet-control-layers-expanded" );
+			}
+    });
+	
+	var trackButtonUseLeaflet = function(action, label) {
+		if(typeof ga === 'function')
+			ga('send', 'event', 'Leaflet', action, label);
+	};
+
+	mapGeneric.on('fullscreenchange', function () {
+		if (mapGeneric.isFullscreen()) {trackButtonUseLeaflet('Button','various/OpenFullscreen');} 
+		else {$("#map-canvas-two").prependTo("#large-display");
+		//$('#mapContainer').toggle();
+		
+		}
+		setTimeout(function() {mapGeneric.invalidateSize();}, 100);
+	});
+
+	$('#showMap').on('click', function(){
+
+	trackButtonUseLeaflet('Button','various/ShowMap');
+	//console.log("showmap clicked");
+	
+		if ( window.screen.availWidth < 992){			
+			$("#map-canvas-two").prependTo("#small-display");
+			$('#mapContainer').show();
+			mapGeneric.toggleFullscreen();
+		}
+		else {		
+		$("#map-canvas-two").prependTo("#large-display");
+		
+		//alert("Map does not currently function in this orientation, hold the device vertical in it's default orientation.");
+		
+		}
+		displayname.remove(mapGeneric);
+		displayname.addTo(mapGeneric);
+		setTimeout(function() {mapGeneric.invalidateSize();}, 100); 
+	});
+	/*$('#showMap').on('click', function(){
+	
+	//$('#mapContainer').toggle();
+		if ( window.screen.availWidth < 992){
+			
+			$("#map-canvas-two").prependTo("#map-display-generic");
+			mapGeneric.toggleFullscreen();
+				if (!displayed){
+					displayname.remove(mapGeneric);
+					displayname.addTo(mapGeneric);
+					displayed = !displayed
+				}
+			
+			
+			setTimeout(function() {mapGeneric.invalidateSize();}, 100);  
+		}
+		else {
+		
+		$("#map-canvas-two").prependTo("#large-display");
+		setTimeout(function() {mapGeneric.invalidateSize();}, 100);
+		displayname.remove(mapGeneric);
+		displayname.addTo(mapGeneric);
+		//alert("Map does not currently function in this orientation, hold the device vertical in it's default orientation.");
+		
+		}
+	});*/
+	
+	window.addEventListener("orientationchange", function() {  
+		if (mapGeneric.isFullscreen()){alert("Map does not currently function in this orientation, hold the device vertical in it's default orientation.");
+		mapGeneric.toggleFullscreen();
+		}
+	}, false);
+$(document).ready(function (){ setTimeout(function() {mapGeneric.invalidateSize();}, 200);});
+
+
+</script>
