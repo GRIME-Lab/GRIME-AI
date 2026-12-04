@@ -791,10 +791,14 @@ Tests `usgs/usgs_service.py`: camera list, hidden cameras, image dates, image li
 | test_latest_image_downloads_once | The newest image is downloaded once, with a timeout |
 | test_midday_image_finds_real_noon_image | The image closest to local noon is found |
 | test_midday_image_falls_back_to_newest | The newest image is used when there is no noon image |
-| test_get_available_parameters_real | NWIS parameters are listed for a site |
+| test_get_available_parameters_real | A site's instantaneous parameters are listed from the USGS Water Data API, sorted by code |
 | test_get_available_parameters_without_id_or_on_error | No NWIS ID or an error gives no parameters |
+| test_water_data_sends_api_key_and_follows_pages | Water Data requests send the API key and follow every page |
+| test_water_data_retries_server_errors_only | Server errors and 429 are retried; other HTTP errors are not |
 | test_reformat_file_real_rdb | An NWIS RDB file is converted to CSV, keeping the site number's leading zero |
-| test_fetch_stage_and_discharge | Stage and discharge files are downloaded and saved |
+| test_fetch_stage_and_discharge | A local day of sensor readings is saved as JSON and as a CSV with one row per UTC time, a value and a qualifier column per series, and blanks where a series has no reading |
+| test_sensor_csv_reads_in_sensor_image_correlator | SensorImageCorrelator matches images to the new sensor CSV |
+| test_sensor_table_names_series_of_one_parameter | Several series of one parameter get distinct column names; approval and qualifier codes are written |
 | test_download_file_failure_leaves_no_partial_image | A downloaded image is written whole; a failed download leaves no file |
 | test_write_gap_report_never_raises | Writing the gap report never raises an error |
 

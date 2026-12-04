@@ -258,7 +258,7 @@ class USGSClient:
         folder: str
     ) -> Tuple[str, str]:
         """
-        Fetch stage/discharge data for a site.
-        Returns (txt_path, csv_path).
+        Fetch the site's instantaneous sensor data (stage, discharge and the rest) from the
+        USGS Water Data API. Returns (json_path, csv_path); see USGSService.fetch_stage_and_discharge.
         """
         return self._svc.fetch_stage_and_discharge(nwis_id, site_name, start_date, end_date, start_time, end_time, folder)

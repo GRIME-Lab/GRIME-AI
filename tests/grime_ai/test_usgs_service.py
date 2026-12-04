@@ -310,22 +310,65 @@ def test_midday_image_falls_back_to_newest(loaded, monkeypatch):
 # ----------------------------------------------------------------------------------------------------------------------
 # NWIS parameters and stage/discharge
 # ----------------------------------------------------------------------------------------------------------------------
-def test_get_available_parameters_real(svc, monkeypatch):
-    monkeypatch.setattr(us.urllib.request, "urlopen",
-                        lambda url, timeout=None: Opened(text("usgs_nwis_iv.json").encode()))
-    params = svc.get_available_parameters("06934500")
-    assert len(params) == 11
+@pytest.fixture
+def water_data(svc, monkeypatch):
+    """USGS Water Data API answers from the saved real responses for Hermann (06934500), 2026-11-30:
+    the site's time-series metadata, and one local day of readings in two pages. Requests are recorded."""
+    asked = []
+
+    def fake_get(url, params=None, headers=None, timeout=None, **kwargs):
+        asked.append((url, params, headers, timeout))
+        if "time-series-metadata" in url:
+            return Resp(text("nwis_v1_time_series_metadata.json"))
+        if "cursor=" in url:
+            return Resp(text("nwis_v1_continuous_p2.json"))
+        if "/continuous/items" in url:
+            return Resp(text("nwis_v1_continuous_p1.json"))
+        return Resp(text("usgs_cameras.json"))
+    monkeypatch.setattr(us.requests, "get", fake_get)
+    svc.asked = asked
+    return svc
+
+
+def test_get_available_parameters_real(water_data):
+    params = water_data.get_available_parameters("06934500")
+    assert [p["code"] for p in params] == ["00010", "00060", "00065", "00095", "00300", "00301", "00400",
+                                           "32295", "32319", "32321", "63680", "99133", "99416"]
     assert params[1] == {"code": "00060", "description": "Discharge, cubic feet per second",
-                         "ts_id": "USGS:06934500:00060:00000"}
+                         "ts_id": "58e3917dbd20444fa9a018994c70d683"}
+    url, params_sent, _, timeout = water_data.asked[0]
+    assert url == us.WATER_DATA_API + "/collections/time-series-metadata/items"
+    assert params_sent["monitoring_location_id"] == "USGS-06934500" and timeout == us.WATER_DATA_TIMEOUT_S
+    assert not any("waterservices" in u for u, *_ in water_data.asked)
 
 
 def test_get_available_parameters_without_id_or_on_error(svc, monkeypatch):
     assert svc.get_available_parameters("") == []
 
     def fail(*a, **k):
-        raise OSError("offline")
-    monkeypatch.setattr(us.urllib.request, "urlopen", fail)
+        raise requests.exceptions.ConnectionError("offline")
+    monkeypatch.setattr(us.requests, "get", fail)
+    monkeypatch.setattr("time.sleep", lambda s: None)
     assert svc.get_available_parameters("06934500") == []
+
+
+def test_water_data_sends_api_key_and_follows_pages(water_data):
+    water_data.set_api_key("k")
+    items = water_data._water_data_items("continuous", {"monitoring_location_id": "USGS-06934500"})
+    assert len(items) == 999                                           # 600 + 399
+    first, second = water_data.asked
+    assert first[1]["limit"] == us.WATER_DATA_PAGE_SIZE and first[2] == {"X-Api-Key": "k"}
+    assert "cursor=" in second[0] and second[1] is None and second[2] == {"X-Api-Key": "k"}
+
+
+@pytest.mark.parametrize("status, tries", [(503, 3), (429, 3), (404, 1)])
+def test_water_data_retries_server_errors_only(svc, monkeypatch, status, tries):
+    asked = []
+    monkeypatch.setattr(us.requests, "get", lambda url, **k: asked.append(url) or Resp("", status))
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    with pytest.raises(requests.exceptions.HTTPError):
+        svc._water_data_items("continuous", {})
+    assert len(asked) == tries
 
 
 def test_reformat_file_real_rdb(svc, tmp_path):
@@ -338,16 +381,56 @@ def test_reformat_file_real_rdb(svc, tmp_path):
     assert df["site_no"].iloc[0] == "06934500"                       # leading zero kept
 
 
-def test_fetch_stage_and_discharge(svc, monkeypatch, tmp_path):
-    urls = []
-    monkeypatch.setattr(us.urllib.request, "urlopen", lambda url: urls.append(url) or Opened(b""))
-    monkeypatch.setattr(us.urllib.request, "urlretrieve",
-                        lambda url, dst: shutil.copy(SRC / "usgs_nwis_iv.rdb", dst))
-    txt, csv_path = svc.fetch_stage_and_discharge("06934500", HERMANN, date(2026, 11, 30), date(2026, 12, 1),
-                                                  time(8), time(17), str(tmp_path / "data"))
-    assert os.path.basename(txt) == f"{HERMANN} - 06934500 - 2026-11-30T0800 - 2026-12-01T1700.txt"
-    assert os.path.isfile(csv_path) and csv_path.endswith(".csv")
-    assert "sites=06934500&startDT=2026-11-30&endDT=2026-12-01" in urls[0]
+def test_fetch_stage_and_discharge(water_data, tmp_path):
+    water_data.initialize()
+    json_path, csv_path = water_data.fetch_stage_and_discharge(
+        "06934500", HERMANN, date(2026, 11, 30), date(2026, 11, 30), time(8), time(17), str(tmp_path / "data"))
+    stem = f"{HERMANN} - 06934500 - 2026-11-30T0800 - 2026-11-30T1700"
+    assert os.path.basename(json_path) == stem + ".json" and os.path.basename(csv_path) == stem + ".csv"
+
+    readings = [a for a in water_data.asked if "/continuous/" in a[0]]
+    assert readings[0][1]["time"] == "2026-11-30T06:00:00Z/2026-12-01T05:59:59Z"     # the local day, CST
+
+    df = pd.read_csv(csv_path, dtype=str)
+    assert df.columns[:6].tolist() == ["agency_cd", "site_no", "datetime", "tz_cd",
+                                       "Temperature, water, degrees Celsius [00010]",
+                                       "Temperature, water, degrees Celsius [00010]_cd"]
+    assert len(df) == 97 and df["site_no"].iloc[0] == "06934500" and set(df["tz_cd"]) == {"UTC"}
+    noon = df[df["datetime"] == "2026-11-30 12:00:00"].iloc[0]
+    assert noon["Discharge, cubic feet per second [00060]"] == "41500"
+    assert noon["Discharge, cubic feet per second [00060]_cd"] == "P"
+    codes = df[[c for c in df.columns if c.endswith("]_cd")]].stack().dropna()
+    assert codes.isin(["P", "P:e"]).all()
+    assert (codes == "P:e").sum() == 94                                      # the 94 estimated readings
+    assert df["Discharge, cubic feet per second [00060]"].notna().sum() == 69   # sparse readings stay blank
+
+    saved = json.load(open(json_path))
+    assert len(saved["readings"]) == 999 and len(saved["time_series"]) == 13
+
+
+def test_sensor_csv_reads_in_sensor_image_correlator(water_data, tmp_path):
+    from GRIME_AI.SensorImageCorrelator import SensorImageCorrelator
+    water_data.initialize()
+    _, csv_path = water_data.fetch_stage_and_discharge(
+        "06934500", HERMANN, date(2026, 11, 30), date(2026, 11, 30), time(8), time(17), str(tmp_path))
+    out = SensorImageCorrelator().sensor_values_for_images([f"{HERMANN}___2026-11-30T18-00-03Z.jpg"], csv_path)
+    row = out.iloc[0]
+    assert row["Sensor Time (UTC)"] == "2026-11-30 18:00:00" and row["Sensor Match"] == "Matched"
+    assert row["Discharge, cubic feet per second [00060]"] == "40800"
+
+
+def test_sensor_table_names_series_of_one_parameter(svc):
+    series = [{"id": "a", "parameter_code": "00010", "parameter_description": "Temperature", "sublocation_identifier": None},
+              {"id": "b", "parameter_code": "00010", "parameter_description": "Temperature", "sublocation_identifier": "Bottom"},
+              {"id": "c", "parameter_code": "00010", "parameter_description": "Temperature", "sublocation_identifier": None}]
+    readings = [{"time_series_id": i, "time": "2026-11-30T12:00:00+00:00", "value": v,
+                 "approval_status": "Approved", "qualifier": ["ICE", "ESTIMATED"] if i == "c" else None}
+                for i, v in (("a", "1"), ("b", "2"), ("c", "3"))]
+    df = svc._sensor_table("06934500", series, readings)
+    assert df.columns[4:].tolist() == ["Temperature [00010]", "Temperature [00010]_cd",
+                                       "Temperature, Bottom [00010]", "Temperature, Bottom [00010]_cd",
+                                       "Temperature [00010, c]", "Temperature [00010, c]_cd"]
+    assert df.iloc[0, 4:].tolist() == ["1", "A", "2", "A", "3", "A:ICE:e"]
 
 
 def test_download_file_failure_leaves_no_partial_image(svc, monkeypatch, tmp_path):
