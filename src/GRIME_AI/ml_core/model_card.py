@@ -73,9 +73,10 @@ CHECKPOINT_KEYS = [
     ("suggested_blob_filter_mode", "Recommended blob-filter mode; advisory only (present after the blob-filter update)"),
 ]
 
-# NEON / PhenoCam style: ..._YYYY_MM_DD_HHMMSS.jpg
+# NEON / PhenoCam style: ..._YYYY_MM_DD_HHMMSS.jpg; USGS HIVIS style: ...___YYYY-MM-DDTHH-MM-SSZ.jpg
 _TS_PATTERNS = [
     re.compile(r"(\d{4})_(\d{2})_(\d{2})_(\d{2})(\d{2})(\d{2})"),
+    re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})"),
     re.compile(r"(\d{4})(\d{2})(\d{2})[_T-]?(\d{2})(\d{2})(\d{2})"),
 ]
 

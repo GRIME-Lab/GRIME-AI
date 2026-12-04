@@ -185,12 +185,15 @@ def extract_datetime_from_path(filepath):
 # ======================================================================================================================
 # Masked texture features
 # ======================================================================================================================
-def _crop_to_mask(gray, mask):
-    """Crop gray and mask to the mask's bounding box. Returns (gray, mask) or (None, None)."""
+def _crop_to_mask(gray, mask, margin=0):
+    """Crop gray and mask to the mask's bounding box, widened by margin pixels on each side (within the
+    image) so operators that look at neighbors see the real ones. Returns (gray, mask) or (None, None)."""
     ys, xs = np.nonzero(mask)
     if ys.size == 0:
         return None, None
-    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    margin = int(margin)
+    y0, y1 = max(ys.min() - margin, 0), min(ys.max() + 1 + margin, mask.shape[0])
+    x0, x1 = max(xs.min() - margin, 0), min(xs.max() + 1 + margin, mask.shape[1])
     return gray[y0:y1, x0:x1], mask[y0:y1, x0:x1]
 
 
@@ -243,7 +246,8 @@ def masked_lbp(gray, mask, points, radius):
     """Normalized histogram of uniform LBP codes inside the mask (points + 2 bins)."""
     from skimage.feature import local_binary_pattern
     n_bins = int(points) + 2
-    g, m = _crop_to_mask(gray, mask)
+    # widen the crop by the LBP radius so every pixel inside the mask is coded from its real neighbors
+    g, m = _crop_to_mask(gray, mask, margin=np.ceil(float(radius)))
     if g is None:
         return [np.nan] * n_bins
     codes = local_binary_pattern(g, int(points), float(radius), method="uniform")[m]

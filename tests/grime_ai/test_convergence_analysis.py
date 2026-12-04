@@ -103,9 +103,6 @@ def test_levelled_off_curve():
     assert r.epochs_to_meaningful_gain is None
 
 
-@pytest.mark.xfail(strict=True, raises=ZeroDivisionError,
-                   reason="Bug: with improvement_threshold_sigmas = 0 the threshold is 0 and the level-off "
-                          "projection divides by it.")
 def test_zero_sigma_threshold_on_decaying_curve():
     r = ca.analyze_convergence(EPOCHS, decay(), 0.0)
     assert r.epochs_to_meaningful_gain == 1

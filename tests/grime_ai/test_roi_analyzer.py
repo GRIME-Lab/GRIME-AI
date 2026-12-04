@@ -153,8 +153,6 @@ def test_dominant_colors_two_color_roi(two_color, method):
     assert a.dominant_hsv_list[0] == pytest.approx(tuple(green_hsv), abs=1)
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: cluster centers are truncated to integers instead of rounded, so pure "
-                                       "green (0, 200, 0) is reported as (1, 199, 1) and its HSV as (60, 254, 199).")
 def test_dominant_colors_exact_for_two_flat_colors(two_color):
     a = run(two_color, clusters=2)
     assert a.dominant_rgb_list[0] == GREEN[::-1]

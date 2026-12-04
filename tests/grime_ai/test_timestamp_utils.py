@@ -1,7 +1,6 @@
 """Date and time extraction from image filenames (TimeStamp_Utils).
 
-Filenames are the examples documented in TimeStamp_Utils.py. Tests marked xfail(strict=True)
-document known bugs; each one starts passing, and is reported as XPASS, when its bug is fixed.
+Filenames are the examples documented in TimeStamp_Utils.py.
 """
 import datetime as dt
 import warnings
@@ -105,8 +104,6 @@ def test_extract_date_real_phenocam_date(name, date, time):
     assert TimeStamp_Utils().extractDateFromFilename(name)[0] == date
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: same as NEON. The time token is split on '_', "
-                                       "so PhenoCam times fall back to 00:00:00.")
 @pytest.mark.parametrize("name, date, time", PHENOCAM_REAL)
 def test_extract_date_real_phenocam_keeps_time(name, date, time):
     assert TimeStamp_Utils().extractDateFromFilename(name) == (date, time)
@@ -120,8 +117,6 @@ def test_extract_date_time_real_phenocam_time(name, date, time):
     assert t.extractDateTime(name)[1] == time.strftime("%H:%M:%S")
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: same as NEON. The date is returned as '2025_04_15' "
-                                       "instead of ISO '2025-04-15'.")
 @pytest.mark.parametrize("name, date, time", PHENOCAM_REAL)
 def test_extract_date_time_real_phenocam_iso_date(name, date, time):
     t = TimeStamp_Utils()
@@ -137,26 +132,18 @@ def test_extract_date_out_of_range_month_defaults_to_epoch():
     assert TimeStamp_Utils().extractDateFromFilename("site_20221399_x.jpg")[0] == dt.date(1970, 1, 1)
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: NEON time is lost. arrTime is '073006' and is split on '_', "
-                                       "so the time falls back to 00:00:00.")
 def test_extract_date_neon_keeps_time():
     assert TimeStamp_Utils().extractDateFromFilename(NEON) == (dt.date(2022, 6, 1), dt.time(7, 30, 6))
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: USGS format #1 (documented in the code) has no 'T' before the time, "
-                                       "so parsing fails and returns 1970-01-01.")
 def test_extract_date_usgs_format_1():
     assert TimeStamp_Utils().extractDateFromFilename(USGS_1) == (dt.date(2022, 6, 4), dt.time(11, 0, 1))
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: USGS format #2 (documented in the code) has no 'T' before the time, "
-                                       "so parsing fails and returns 1970-01-01.")
 def test_extract_date_usgs_format_2():
     assert TimeStamp_Utils().extractDateFromFilename(USGS_2) == (dt.date(2023, 4, 6), dt.time(0, 2, 51))
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason="Bug: the range check allows day 30 in February, so dt.date() raises ValueError.")
 def test_extract_date_impossible_day_defaults_to_epoch():
     assert TimeStamp_Utils().extractDateFromFilename("site_20230230_x.jpg")[0] == dt.date(1970, 1, 1)
 
@@ -188,8 +175,6 @@ def test_extract_date_time(name, expected):
     assert t.extractDateTime(name) == expected
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: for NEON filenames the date is returned as '2022_06_01' "
-                                       "instead of ISO '2022-06-01' like the other sources.")
 def test_extract_date_time_neon_iso_date():
     t = TimeStamp_Utils()
     t.detectDateTime(NEON)
@@ -230,7 +215,6 @@ def test_convert_to_iso_time_invalid_returns_message():
 # ----------------------------------------------------------------------------------------------------------------------
 # Source hygiene
 # ----------------------------------------------------------------------------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="Regex strings on lines 185-212 lack the r prefix (invalid escape '\\d').")
 def test_source_has_no_invalid_escapes():
     source = Path(tsu.__file__).read_text(encoding="utf-8")
     with warnings.catch_warnings():

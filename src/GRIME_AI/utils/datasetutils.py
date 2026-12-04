@@ -365,6 +365,9 @@ class DatasetUtils:
                 continue
             mask = self.rasterize_polygon(seg, (h, w))
             if mask.sum() > 0:
+                # A category can have several annotations; its mask is their union
+                if cid in all_masks:
+                    mask = np.logical_or(all_masks[cid], mask).astype(np.uint8)
                 all_masks[cid] = mask
 
         return all_masks

@@ -3,7 +3,7 @@ export) and the daily browse-page scraper with its time filter and image count.
 
 Server responses are real ones saved in data/sources (first page of the cameras and roilists API, and the browse
 page for NEON.D10.ARIK.DP1.20002 on 2025-04-15, which lists 30 images from 04:30 to 19:00). No test uses the
-network. Tests marked xfail(strict=True) document known bugs.
+network.
 """
 import datetime
 import json
@@ -86,8 +86,6 @@ def test_fetch_plain_list_response(api):
     assert api._fetch("x/").columns.tolist() == ["a.b"]
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: the real cameras API returns 'Sitename' (capital S), but "
-                                       "get_cameras_with_counts looks for 'sitename', so it always raises.")
 def test_get_cameras_with_counts(api):
     assert "camera_count" in api.get_cameras_with_counts().columns
 
@@ -167,6 +165,11 @@ def test_image_count_over_days(browse, monkeypatch):
                                            datetime.time(12, 0), datetime.time(13, 0))
     assert n == 6
     assert urls == [DAY_URL, DAY_URL[:-2] + "16"]
+
+
+def test_close_chrome_driver_without_driver():
+    pc.PhenoCam().closeChromeDriver()            # no browser was started: nothing to close, no error
+    assert pc.driver is None and pc.bChromeDriverLoaded is False
 
 
 def test_daily_list():

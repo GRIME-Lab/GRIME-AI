@@ -1,7 +1,6 @@
 """Image Organizer core (image_organizer.py): metadata reading, naming, renaming, CSV log and revert.
 
-All files are small generated images in pytest's temporary folder. Tests marked xfail(strict=True)
-document known bugs; each one starts passing, and is reported as XPASS, when its bug is fixed.
+All files are small generated images in pytest's temporary folder.
 """
 import csv
 import warnings
@@ -223,8 +222,6 @@ def test_infer_exact_tags_from_filename(name, site, expected):
     assert io.infer_exact_tags_from_filename(Path(name), site) == expected
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: the hyphen in 'white-tailed deer' is split away, "
-                                       "so the canonical tag can only match through the WTD abbreviation.")
 def test_infer_tags_white_tailed_deer_spelled_out():
     assert io.infer_exact_tags_from_filename(Path("White-tailed_Deer_01.jpg"), "") == ["White-tailed Deer"]
 
@@ -318,8 +315,6 @@ def test_organize_images_resolution_suffix_on_collision(tmp_path):
     assert any(n.endswith(("_8x8.jpg", "_16x8.jpg")) for n in names)
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: the collision counter is looked up under the pre-counter name, so it "
-                                       "stays at _02 and the disk-level fallback adds _001 (e.g. _8x8_02_001).")
 def test_organize_images_counter_increments(tmp_path):
     for i in range(4):
         make_jpeg(tmp_path / f"a{i}.jpg", f"2024:05:10 15:15:{i:02d}")
@@ -411,8 +406,6 @@ def test_revert_unreadable_log(tmp_path):
     assert errors[0].startswith("Failed to read log CSV")
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: moved-no-date rows have an empty original_full_path, which resolves to "
-                                       "the current folder, so revert moves the file into _revert_conflicts.")
 def test_revert_leaves_moved_no_date_rows_alone(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     no_date = tmp_path / "n.png"
@@ -430,8 +423,6 @@ def test_revert_leaves_moved_no_date_rows_alone(tmp_path, monkeypatch):
 # ----------------------------------------------------------------------------------------------------------------------
 # Source hygiene
 # ----------------------------------------------------------------------------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="The _excel_hyperlink docstring (line 449) contains C:\\full\\path, "
-                                       "an invalid escape ('\\p') in a non-raw string.")
 def test_source_has_no_invalid_escapes():
     source = Path(io.__file__).read_text(encoding="utf-8")
     with warnings.catch_warnings():

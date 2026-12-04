@@ -9,10 +9,9 @@ from typing import Dict, Optional
 from .usgs_types import CameraInfo, LatestImage
 from appcore.reporting.gap_report import generate_gap_report
 from appcore.dialogs.api_keys import APIKeyManager
+from appcore.http_client import DEFAULT_TIMEOUT
 
-# Legacy AWS endpoint - kept as fallback until USGS decommissions it (after July 2026)
-ENDPOINT_LEGACY  = "https://jj5utwupk5.execute-api.us-east-1.amazonaws.com"
-# New NIMS API endpoint (api.waterdata.usgs.gov)
+# NIMS API endpoint (api.waterdata.usgs.gov)
 ENDPOINT_NEW     = "https://api.waterdata.usgs.gov/nims/v0"
 # S3 image base - overlayDir from /cameras confirms this per-camera
 IMAGE_ENDPOINT   = "https://usgs-nims-images.s3.amazonaws.com/overlay"
@@ -35,6 +34,9 @@ from datetime import datetime, date, time, timedelta
 
 # Local noon, the center of the midday window for the midday preview image
 MIDDAY           = time(12, 0, 0)
+# Image list requests are widened by this much on each side, so an image saved a few seconds after
+# the hour (e.g. 12:00:03 for a 12:00 end time) is included.
+LIST_WINDOW_PAD  = timedelta(seconds=30)
 from typing import List, Tuple, Union
 from urllib.parse import quote
 
@@ -45,6 +47,16 @@ def _to_date(d):
     if isinstance(d, datetime):
         return d.date()
     return datetime.fromisoformat(str(d)).date()
+
+
+def _to_date_str(d) -> str:
+    """YYYY-MM-DD from a date, datetime or text."""
+    return _to_date(d).strftime("%Y-%m-%d")
+
+
+def _to_time_str(t) -> str:
+    """HH:MM:SS from a time, datetime or text (HH:MM or HH:MM:SS)."""
+    return _to_time(t).strftime("%H:%M:%S")
 
 
 def _to_time(t):
@@ -182,12 +194,8 @@ class USGSService:
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
     def list_files_url(self) -> str:
-        """listFiles URL for the endpoint stored in settings (APIKeyManager).
-        New NIMS API: <endpoint>/listFiles. Legacy AWS Lambda: <endpoint>/prod/listFiles.
-        """
-        if "api.waterdata.usgs.gov" in self._endpoint:
-            return f"{self._endpoint}/listFiles"
-        return f"{self._endpoint}/prod/listFiles"
+        """listFiles URL for the NIMS endpoint stored in settings (APIKeyManager): <endpoint>/listFiles."""
+        return f"{self._endpoint}/listFiles"
 
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
@@ -207,51 +215,22 @@ class USGSService:
     def fetch_cameras(self) -> Dict[str, dict]:
         """Fetch and return the camera list without storing it ({} on failure), so it can run in a
         background thread and a failed fetch leaves the current list in place.
-        Tries the new NIMS endpoint first, falls back to the legacy AWS Lambda endpoint if it fails.
-        The active endpoint is whatever was loaded from APIKeyManager (defaults to ENDPOINT_NEW).
+        Uses the NIMS endpoint loaded from APIKeyManager (defaults to ENDPOINT_NEW).
         """
         cam_dict: Dict[str, dict] = {}
-
-        endpoints_to_try = [
-            (self._endpoint, "new"),
-            (ENDPOINT_LEGACY, "legacy"),
-        ]
-        # Avoid trying the same URL twice if the user has set the endpoint to legacy
-        if self._endpoint == ENDPOINT_LEGACY:
-            endpoints_to_try = [(ENDPOINT_LEGACY, "legacy")]
-
-        for endpoint, label in endpoints_to_try:
-            try:
-                if "api.waterdata.usgs.gov" in endpoint:
-                    # New NIMS API - returns a list directly; apply hideCam filter (no locus field)
-                    uri = f"{endpoint}/cameras"
-                    resp = requests.get(uri, headers=self._api_headers(), timeout=15)
-                    resp.raise_for_status()
-                    camera_data = resp.json()
-                    for element in camera_data:
-                        # Keep ALL cameras (including hidden); visibility is
-                        # applied later by _apply_hidden_filter().
-                        cam_id = element.get("camId")
-                        if isinstance(cam_id, str):
-                            cam_dict[cam_id] = element
-                else:
-                    # Legacy AWS Lambda endpoint
-                    uri = f"{endpoint}/prod/cameras?enabled=true"
-                    data = urllib.request.urlopen(uri, timeout=15).read()
-                    camera_data = json.loads(data.decode("utf-8"))
-                    for element in camera_data:
-                        if element.get("locus") == "aws":
-                            cam_id = element.get("camId")
-                            if isinstance(cam_id, str):
-                                cam_dict[cam_id] = element
-
-                print(f"[USGSService] Loaded {len(cam_dict)} cameras from {label} endpoint")
-                break  # success - no need to try fallback
-
-            except Exception as e:
-                print(f"[USGSService] {label} endpoint failed: {e}")
-                cam_dict = {}
-
+        try:
+            # NIMS returns a list; keep ALL cameras (including hidden). Visibility is applied
+            # later by _apply_hidden_filter().
+            resp = requests.get(f"{self._endpoint}/cameras", headers=self._api_headers(), timeout=DEFAULT_TIMEOUT)
+            resp.raise_for_status()
+            for element in resp.json():
+                cam_id = element.get("camId")
+                if isinstance(cam_id, str):
+                    cam_dict[cam_id] = element
+            print(f"[USGSService] Loaded {len(cam_dict)} cameras from {self._endpoint}")
+        except Exception as e:
+            print(f"[USGSService] Camera list request to {self._endpoint} failed: {e}")
+            cam_dict = {}
         return cam_dict
 
     # --------------------------------------------------------------------------------
@@ -384,14 +363,13 @@ class USGSService:
 
     # ------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------
-    def latest_image(self, site_name: str) -> LatestImage:
+    def latest_image(self, site_name: str, timeout=DEFAULT_TIMEOUT) -> LatestImage:
         url = f"{IMAGE_ENDPOINT}/{site_name}/{site_name}_newest.jpg"
-        r = requests.get(url, stream=True)
+        r = requests.get(url, timeout=timeout)
         if r.status_code == 404:
             return LatestImage(error_code=404, content=None)
         r.raise_for_status()
-        content = urllib.request.urlopen(url).read()
-        return LatestImage(error_code=0, content=content)
+        return LatestImage(error_code=0, content=r.content)
 
     # ------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------
@@ -475,7 +453,7 @@ class USGSService:
 
                 # Only increment if we actually download
                 if not os.path.isfile(dst) or os.path.getsize(dst) == 0:
-                    urllib.request.urlretrieve(file_url, dst)
+                    self._download_file(file_url, dst)
                     downloaded += 1
                 else:
                     # Optional: track skipped files separately
@@ -486,6 +464,19 @@ class USGSService:
                 missing += 1
         self._write_gap_report(site_name, save_folder)
         return downloaded, missing
+
+    # ------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------
+    @staticmethod
+    def _download_file(url: str, dst: str, timeout=DEFAULT_TIMEOUT) -> None:
+        """Download url to dst. The file is written under a temporary name and renamed when complete,
+        so a failed or interrupted download never leaves a partial image that later runs would skip."""
+        resp = requests.get(url, timeout=timeout)
+        resp.raise_for_status()
+        part = dst + ".part"
+        with open(part, "wb") as f:
+            f.write(resp.content)
+        os.replace(part, dst)
 
     # ------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------
@@ -513,7 +504,7 @@ class USGSService:
                 file_url = f"{IMAGE_ENDPOINT}/{site_name}/{image}"
                 dst = os.path.join(save_folder, os.path.basename(image))
                 if not os.path.isfile(dst) or os.path.getsize(dst) == 0:
-                    urllib.request.urlretrieve(file_url, dst)
+                    self._download_file(file_url, dst)
                     downloaded += 1
             except Exception as e:
                 print(f"Download failed for {image}: {e}")
@@ -722,8 +713,8 @@ class USGSService:
                                      start_time: time, end_time: time) -> Tuple[str, str]:
 
         '''
-        https://jj5utwupk5.execute-api.us-east-1.amazonaws.com/prod/listFiles?camId=NE_Platte_River_near_Grand_Island&after=2025-02-07:22:59:00&before=2025-02-07:23:01:00
-        https://jj5utwupk5.execute-api.us-east-1.amazonaws.com/prod/listFiles?camId=CA_SALINAS_R_NR_BRADLEY_CA&after=2025-12-01:11:59:30&before=2025-12-01:13:00:30
+        (&after=..., &before=...) for day `index` of the range, widened by LIST_WINDOW_PAD, e.g.
+        &after=2025-12-01:11:59:30&before=2025-12-01:13:00:30 for 12:00-13:00.
         :param index:
         :param start_date:
         :param start_time:
@@ -737,8 +728,8 @@ class USGSService:
         else:
             day_start = datetime.combine(start_day, start_time)
             day_end = datetime.combine(start_day, end_time)
-        after_dt = day_start - timedelta(seconds=30)
-        before_dt = day_end + timedelta(seconds=30)
+        after_dt = day_start - LIST_WINDOW_PAD
+        before_dt = day_end + LIST_WINDOW_PAD
         after = f"&after={after_dt.strftime('%Y-%m-%d:%H:%M:%S')}"
         before = f"&before={before_dt.strftime('%Y-%m-%d:%H:%M:%S')}"
         return after, before

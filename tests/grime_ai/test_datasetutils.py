@@ -203,8 +203,6 @@ def test_load_all_true_masks_single_annotation_category(real_folder):
     assert np.array_equal(masks[1], union_mask(COCO(str(SAMPLE)), info["id"], category_id=1))  # one Herbaceous
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: each annotation overwrites the category's mask, so a category with "
-                                       "several annotations (9 Infrastructure polygons here) keeps only the last one.")
 def test_load_all_true_masks_unions_annotations_of_a_category(real_folder):
     du, index = real_index(real_folder)
     info = index[str(real_folder / IMG_B)]["image_info"]

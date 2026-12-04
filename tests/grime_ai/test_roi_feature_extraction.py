@@ -154,9 +154,6 @@ def test_masked_lbp_is_a_density():
     assert len(hist) == 10 and sum(hist) == pytest.approx(1.0)
 
 
-@pytest.mark.xfail(strict=True, reason="Bug: the image is cropped to the mask's bounding box before LBP, so pixels "
-                                       "on the box edge lose their real neighbors and get edge codes. A flat region "
-                                       "inside a flat image gives 36% non-flat codes here.")
 def test_masked_lbp_flat_region_uses_real_neighbors():
     mask = np.zeros((20, 20), bool)
     mask[5:15, 5:15] = True

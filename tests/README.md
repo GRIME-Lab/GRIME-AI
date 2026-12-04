@@ -483,6 +483,7 @@ Tests `phenocam/Phenocam_API.py` and `phenocam/PhenoCam.py`: the PhenoCam API cl
 | test_visible_images_redirect_means_no_images | A redirect away from the day page gives no images |
 | test_visible_images_server_error | A server error gives no images |
 | test_image_count_over_days | Images are counted over several days, one browse page per day |
+| test_close_chrome_driver_without_driver | Closing the browser driver when none was started does nothing and raises no error |
 | test_daily_list | The daily image list adds, returns and clears visible and IR images |
 
 ## test_recipe_manager.py
@@ -738,7 +739,8 @@ Tests `usgs/usgs_client.py` and `usgs/usgs_hivis.py`: the GUI-facing USGS wrappe
 | test_hivis_loads_cameras | Cameras load on start; hidden cameras can be shown or hidden |
 | test_hivis_unreachable_shows_message | An unreachable USGS server shows an error message |
 | test_hivis_camera_info_tracks_ids | Selecting a camera stores its camera ID, NWIS ID and name |
-| test_image_count_converts_local_window_to_utc | A local time window is converted to UTC for the request, and the images inside it are counted |
+| test_image_count_converts_local_window_to_utc | A local time window, widened by 30 seconds on each side, is converted to UTC for the request, and the images inside it are counted |
+| test_image_count_whole_day | A 00:00 to 00:00 window counts every image of the day |
 | test_image_count_includes_image_on_the_end_hour | An image taken seconds after the end hour is counted |
 | test_image_count_cache | The image list is cached for the same site, dates and times only, and can be cleared |
 | test_image_count_sends_api_key | The API key is sent with the image list request |
@@ -752,7 +754,7 @@ Tests `usgs/usgs_client.py` and `usgs/usgs_hivis.py`: the GUI-facing USGS wrappe
 | test_download_images_failure_shows_message | A failed download shows a message |
 | test_fetch_stage_and_discharge | Stage and discharge files are returned; a connection error shows a message |
 | test_build_image_datetime_filter | The date-time filter is padded by 30 seconds on each side |
-| test_legacy_wrappers | fetchListOfImages and reformat_file run |
+| test_legacy_wrappers | fetchListOfImages and reformat_file pass through to the USGS service |
 
 ## test_usgs_service.py
 
@@ -764,7 +766,7 @@ Tests `usgs/usgs_service.py`: camera list, hidden cameras, image dates, image li
 | test_key_and_endpoint_setters | The API key header and endpoint can be set |
 | test_fetch_cameras_real_list | The camera list loads from the current endpoint |
 | test_hidden_cameras | Cameras marked hidden, or missing the flag, are handled correctly |
-| test_fetch_cameras_falls_back_to_legacy | The legacy endpoint is tried when the current one fails |
+| test_fetch_cameras_uses_only_the_nims_endpoint | The camera list is requested from the NIMS endpoint only, with a timeout |
 | test_fetch_cameras_all_fail_returns_empty | No camera list gives an empty list |
 | test_camera_info | Camera details are returned by camera ID |
 | test_image_date_range_real | The first and last image dates are read from the S3 listings |
@@ -773,20 +775,21 @@ Tests `usgs/usgs_service.py`: camera list, hidden cameras, image dates, image li
 | test_to_time | Times and date-times convert to times |
 | test_build_hivis_urls_and_count | Per-day request URLs are built and images counted |
 | test_build_image_datetime_filter_pads_30_seconds | The date-time filter is padded by 30 seconds on each side |
-| test_build_hivis_command | The HIVIS request command is built |
+| test_build_hivis_command | The listFiles request URL is built from dates and times given as text or objects |
 | test_collect_image_names_from_real_list | Image names are collected from a real listFiles response |
 | test_image_count | Images are counted over a date and time range |
 | test_fetch_list_of_images_retries_connection_errors | Connection errors are retried |
 | test_fetch_list_of_images_does_not_retry_http_errors | HTTP errors are not retried |
 | test_fetch_list_of_images_gives_up_after_three | Requests stop after 3 failed tries |
 | test_latest_image | The newest image is downloaded |
-| test_latest_image_downloads_once | The newest image is downloaded only once |
+| test_latest_image_downloads_once | The newest image is downloaded once, with a timeout |
 | test_midday_image_finds_real_noon_image | The image closest to local noon is found |
 | test_midday_image_falls_back_to_newest | The newest image is used when there is no noon image |
 | test_get_available_parameters_real | NWIS parameters are listed for a site |
 | test_get_available_parameters_without_id_or_on_error | No NWIS ID or an error gives no parameters |
 | test_reformat_file_real_rdb | An NWIS RDB file is converted to CSV, keeping the site number's leading zero |
 | test_fetch_stage_and_discharge | Stage and discharge files are downloaded and saved |
+| test_download_file_failure_leaves_no_partial_image | A downloaded image is written whole; a failed download leaves no file |
 | test_write_gap_report_never_raises | Writing the gap report never raises an error |
 
 ## test_vegetation_indices.py

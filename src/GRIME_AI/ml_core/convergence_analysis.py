@@ -200,8 +200,10 @@ def analyze_convergence(epochs: Sequence[float], losses: Sequence[float],
     steps = math.floor(-math.log(1.0 - threshold / remaining) / rate) + 1
     result.epochs_to_meaningful_gain = steps
     result.projected_gain = trend.predict(last_epoch) - trend.predict(last_epoch + steps)
-    # remaining * exp(-rate * steps) <= threshold
-    result.epochs_to_level_off = math.ceil(math.log(remaining / threshold) / rate)
+    # remaining * exp(-rate * steps) <= threshold. With a zero threshold (k = 0) any decrease counts,
+    # so the curve never levels off by this test and there is no level-off epoch.
+    if threshold > 0:
+        result.epochs_to_level_off = math.ceil(math.log(remaining / threshold) / rate)
     return result
 
 

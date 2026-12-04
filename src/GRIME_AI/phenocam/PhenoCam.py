@@ -50,8 +50,10 @@ class PhenoCam:
         global driver
 
         bChromeDriverLoaded = False
-        driver.close()
-        driver.quit()
+        if driver is not None:
+            driver.close()
+            driver.quit()
+            driver = None
 
     # ==================================================================================================================
     # THIS FUNCTION GETS THE LIST OF ALL AVAILABLE VISIBLE IMAGES FOR A GIVEN DATE.
@@ -156,7 +158,7 @@ class PhenoCam:
         del progressBar
 
         try:
-            PhenoCam.closeChromeDriver()
+            self.closeChromeDriver()
         except Exception:
             pass
 

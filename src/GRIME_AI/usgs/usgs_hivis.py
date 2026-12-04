@@ -3,6 +3,7 @@ import datetime
 from PyQt5.QtWidgets import QMessageBox
 from appcore.App_QMessageBox import App_QMessageBox
 from .usgs_client import USGSClient
+from .usgs_service import LIST_WINDOW_PAD
 
 class USGS_HIVIS:
 
@@ -165,7 +166,7 @@ class USGS_HIVIS:
         from urllib.request import Request, urlopen
         from urllib.error import HTTPError, URLError
         from urllib.parse import urlencode, urlparse
-        from datetime import datetime
+        from datetime import datetime, time as clock_time
         import json
         import time
         import socket
@@ -193,6 +194,22 @@ class USGS_HIVIS:
                 site_tz = pytz.UTC
 
         # ============================================================================
+        # TIME WINDOW. 00:00 to 00:00 means the whole day, as in USGSService and PhenoCam.
+        # The filter accepts images up to LIST_WINDOW_PAD outside the window, within the day.
+        # ============================================================================
+        whole_day = (startTime.hour == 0 and startTime.minute == 0 and
+                     endTime.hour == 0 and endTime.minute == 0)
+        window_start = clock_time(0, 0, 0) if whole_day else startTime
+        window_end = clock_time(23, 59, 59) if whole_day else endTime
+
+        def seconds_of_day(t):
+            return t.hour * 3600 + t.minute * 60 + t.second
+
+        pad = int(LIST_WINDOW_PAD.total_seconds())
+        first_second = max(seconds_of_day(window_start) - pad, 0)
+        last_second = min(seconds_of_day(window_end) + pad, seconds_of_day(clock_time(23, 59, 59)))
+
+        # ============================================================================
         # RETRY LOGIC FOR NETWORK ISSUES
         # ============================================================================
         max_retries = 3
@@ -211,10 +228,12 @@ class USGS_HIVIS:
                 # window correctly spans the full local date+time range, including
                 # cases where the local window crosses midnight UTC.
                 from datetime import datetime as _dt
-                local_start_aware = site_tz.localize(_dt.combine(startDate, startTime))
-                local_end_aware   = site_tz.localize(_dt.combine(endDate,   endTime))
-                utc_start = local_start_aware.astimezone(pytz.UTC)
-                utc_end   = local_end_aware.astimezone(pytz.UTC)
+                local_start_aware = site_tz.localize(_dt.combine(startDate, window_start))
+                local_end_aware   = site_tz.localize(_dt.combine(endDate,   window_end))
+                # Widened by LIST_WINDOW_PAD, like the per-day requests in USGSService, so an image saved a
+                # few seconds after the end time (e.g. 12:00:03 for 12:00) is listed.
+                utc_start = (local_start_aware - LIST_WINDOW_PAD).astimezone(pytz.UTC)
+                utc_end   = (local_end_aware + LIST_WINDOW_PAD).astimezone(pytz.UTC)
 
                 params = {
                     "camId": siteName,
@@ -261,6 +280,18 @@ class USGS_HIVIS:
                     self._clear_cache()
                     return 0
 
+            except HTTPError as e:
+                # HTTP error from server (don't retry these)
+                print(f"HTTP error: {e.code} {e.reason}")
+                msg = App_QMessageBox(
+                    'API Error',
+                    f'Server returned error {e.code}: {e.reason}',
+                    QMessageBox.Close
+                )
+                msg.displayMsgBox()
+                self._clear_cache()
+                return 0
+
             except URLError as e:
                 # Network error (timeout, connection refused, etc.)
                 print(f"Network error (attempt {attempt + 1}/{max_retries}): {e.reason}")
@@ -279,18 +310,6 @@ class USGS_HIVIS:
                     msg.displayMsgBox()
                     self._clear_cache()
                     return 0
-
-            except HTTPError as e:
-                # HTTP error from server (don't retry these)
-                print(f"HTTP error: {e.code} {e.reason}")
-                msg = App_QMessageBox(
-                    'API Error',
-                    f'Server returned error {e.code}: {e.reason}',
-                    QMessageBox.Close
-                )
-                msg.displayMsgBox()
-                self._clear_cache()
-                return 0
 
             except json.JSONDecodeError as e:
                 # Invalid JSON response (don't retry)
@@ -364,7 +383,7 @@ class USGS_HIVIS:
                     ts_local = ts_utc.astimezone(site_tz)
                     
                     # Compare in local time (what user entered in UI)
-                    if startTime <= ts_local.time() <= endTime:
+                    if first_second <= seconds_of_day(ts_local.time()) <= last_second:
                         filtered_filenames.append(fname)
 
                 except (ValueError, IndexError, AttributeError) as e:
