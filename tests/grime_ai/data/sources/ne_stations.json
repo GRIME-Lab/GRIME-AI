@@ -1,0 +1,290 @@
+{
+ "data": [
+  {
+   "id": 135,
+   "name": "Merriman 21S",
+   "location": "Merriman 21S",
+   "latitude": 42.61576,
+   "longitude": -101.72452,
+   "elevation": 1098.93,
+   "mapLabelOffset": null,
+   "mapIconOffset": null,
+   "sponsoredBy": "United States Army Corps of Engineers",
+   "timezone": "America/Denver",
+   "sensors": {
+    "hasTenMeterTempHumidity": true,
+    "hasTenMeterWind": true,
+    "hasSoilSensors": [
+     {
+      "depth": 2,
+      "enabled": true
+     },
+     {
+      "depth": 4,
+      "enabled": true
+     },
+     {
+      "depth": 8,
+      "enabled": true
+     },
+     {
+      "depth": 10,
+      "enabled": false
+     },
+     {
+      "depth": 14,
+      "enabled": false
+     },
+     {
+      "depth": 20,
+      "enabled": true
+     },
+     {
+      "depth": 30,
+      "enabled": true
+     },
+     {
+      "depth": 40,
+      "enabled": true
+     }
+    ]
+   },
+   "nrd": "Middle Niobrara",
+   "nwsli": "MEIN1",
+   "rfc_region": "Missouri Basin",
+   "county": "Cherry",
+   "huc6": "Niobrara",
+   "huc8": "Middle Niobrara"
+  },
+  {
+   "id": 145,
+   "name": "Marsland 6S",
+   "location": "Marsland 6S",
+   "latitude": 42.355655,
+   "longitude": -103.331281,
+   "elevation": 1379.18,
+   "mapLabelOffset": null,
+   "mapIconOffset": null,
+   "sponsoredBy": "United States Army Corps of Engineers",
+   "timezone": "America/Denver",
+   "sensors": {
+    "hasTenMeterTempHumidity": true,
+    "hasTenMeterWind": true,
+    "hasSoilSensors": [
+     {
+      "depth": 2,
+      "enabled": true
+     },
+     {
+      "depth": 4,
+      "enabled": true
+     },
+     {
+      "depth": 8,
+      "enabled": true
+     },
+     {
+      "depth": 10,
+      "enabled": false
+     },
+     {
+      "depth": 14,
+      "enabled": false
+     },
+     {
+      "depth": 20,
+      "enabled": true
+     },
+     {
+      "depth": 30,
+      "enabled": true
+     },
+     {
+      "depth": 40,
+      "enabled": true
+     }
+    ]
+   },
+   "nrd": "Upper Niobrara-White",
+   "nwsli": "MAUN1",
+   "rfc_region": "Missouri Basin",
+   "county": "Box Butte",
+   "huc6": "Niobrara",
+   "huc8": "Upper Niobrara"
+  },
+  {
+   "id": 153,
+   "name": "Harrison 15S",
+   "location": "Harrison 15S",
+   "latitude": 42.481939,
+   "longitude": -103.78938,
+   "elevation": 1433.22,
+   "mapLabelOffset": null,
+   "mapIconOffset": null,
+   "sponsoredBy": "United States Army Corps of Engineers",
+   "timezone": "America/Denver",
+   "sensors": {
+    "hasTenMeterTempHumidity": true,
+    "hasTenMeterWind": true,
+    "hasSoilSensors": [
+     {
+      "depth": 2,
+      "enabled": true
+     },
+     {
+      "depth": 4,
+      "enabled": true
+     },
+     {
+      "depth": 8,
+      "enabled": true
+     },
+     {
+      "depth": 10,
+      "enabled": false
+     },
+     {
+      "depth": 14,
+      "enabled": false
+     },
+     {
+      "depth": 20,
+      "enabled": true
+     },
+     {
+      "depth": 30,
+      "enabled": true
+     },
+     {
+      "depth": 40,
+      "enabled": true
+     }
+    ]
+   },
+   "nrd": "Upper Niobrara-White",
+   "nwsli": "HIMN1",
+   "rfc_region": "Missouri Basin",
+   "county": "Sioux",
+   "huc6": "Niobrara",
+   "huc8": "Niobrara Headwaters"
+  },
+  {
+   "id": 34,
+   "name": "Lincoln 1500 N 45th",
+   "location": "Lincoln 1500 N 45th",
+   "latitude": 40.830056,
+   "longitude": -96.656944,
+   "elevation": 359.12,
+   "mapLabelOffset": {
+    "x": -10,
+    "y": 18
+   },
+   "mapIconOffset": null,
+   "sponsoredBy": "USDA Farm Service Agency",
+   "timezone": "America/Chicago",
+   "sensors": {
+    "hasTenMeterTempHumidity": true,
+    "hasTenMeterWind": true,
+    "hasSoilSensors": [
+     {
+      "depth": 2,
+      "enabled": true
+     },
+     {
+      "depth": 4,
+      "enabled": true
+     },
+     {
+      "depth": 8,
+      "enabled": true
+     },
+     {
+      "depth": 10,
+      "enabled": false
+     },
+     {
+      "depth": 14,
+      "enabled": true
+     },
+     {
+      "depth": 20,
+      "enabled": true
+     },
+     {
+      "depth": 30,
+      "enabled": true
+     },
+     {
+      "depth": 40,
+      "enabled": true
+     }
+    ]
+   },
+   "nrd": "Lower Platte South",
+   "nwsli": "LIMN1",
+   "rfc_region": "Missouri Basin",
+   "county": "Lancaster",
+   "huc6": "Lower Platte",
+   "huc8": "Salt"
+  },
+  {
+   "id": 163,
+   "name": "Amelia 13S",
+   "location": "Amelia 13S",
+   "latitude": 42.04487,
+   "longitude": -98.95214,
+   "elevation": 684.05,
+   "mapLabelOffset": null,
+   "mapIconOffset": null,
+   "sponsoredBy": "USDA Farm Service Agency",
+   "timezone": "America/Chicago",
+   "sensors": {
+    "hasTenMeterTempHumidity": true,
+    "hasTenMeterWind": true,
+    "hasSoilSensors": [
+     {
+      "depth": 2,
+      "enabled": true
+     },
+     {
+      "depth": 4,
+      "enabled": true
+     },
+     {
+      "depth": 8,
+      "enabled": true
+     },
+     {
+      "depth": 10,
+      "enabled": false
+     },
+     {
+      "depth": 14,
+      "enabled": false
+     },
+     {
+      "depth": 20,
+      "enabled": true
+     },
+     {
+      "depth": 30,
+      "enabled": true
+     },
+     {
+      "depth": 40,
+      "enabled": true
+     }
+    ]
+   },
+   "nrd": "Lower Loup",
+   "nwsli": "AMMN1",
+   "rfc_region": "Missouri Basin",
+   "county": "Garfield",
+   "huc6": "Loup",
+   "huc8": "Cedar"
+  }
+ ],
+ "meta": {
+  "disclaimer": "This API endpoint is not intended for public use and may change without notice"
+ }
+}

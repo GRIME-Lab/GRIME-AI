@@ -1,0 +1,310 @@
+"""usgs/usgs_client.py and usgs/usgs_hivis.py: the GUI-facing USGS wrappers. Camera info lines, hidden cameras,
+pixmaps, the time-zone-aware image count and its cache, downloads and error messages.
+
+Server responses are real ones saved in data/sources (USGS NIMS camera list and a listFiles response for Missouri
+River at Hermann on 2026-11-30, hourly images at about HH:00:05 UTC). Message boxes are replaced with a recorder,
+and no test uses the network. Tests marked xfail(strict=True) document known bugs.
+"""
+import io
+import json
+import socket
+import time as time_module
+from datetime import date, time
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+
+import pytest
+import requests
+
+import GRIME_AI.usgs.usgs_hivis as uh
+import GRIME_AI.usgs.usgs_service as us
+from GRIME_AI.usgs.usgs_client import USGSClient
+
+SRC = Path(__file__).parent / "data" / "sources"
+HERMANN = "MO_Missouri_River_at_Hermann"
+DAY = date(2026, 11, 30)
+
+
+def text(name):
+    return (SRC / name).read_text(encoding="utf-8")
+
+
+class Resp:
+    def __init__(self, body):
+        self.text = body
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return json.loads(self.text)
+
+
+@pytest.fixture
+def cameras(user_root, monkeypatch):
+    monkeypatch.setattr(us.requests, "get", lambda url, **k: Resp(text("usgs_cameras.json")))
+
+
+@pytest.fixture
+def messages(monkeypatch):
+    shown = []
+
+    class Recorder:
+        def __init__(self, title, body, *args):
+            shown.append((title, body))
+
+        def displayMsgBox(self):
+            pass
+    monkeypatch.setattr(uh, "App_QMessageBox", Recorder)
+    return shown
+
+
+@pytest.fixture
+def list_files(monkeypatch):
+    """listFiles answers with the real Hermann list; the requested URLs are recorded."""
+    urls = []
+
+    def fake_urlopen(req, timeout=None):
+        urls.append(req.full_url)
+        return io.BytesIO(text("usgs_listfiles.json").encode())
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    return urls
+
+
+@pytest.fixture
+def hivis(cameras, messages):
+    return uh.USGS_HIVIS()
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    from PyQt5.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+def tiny_jpeg():
+    import cv2
+    import numpy as np
+    return cv2.imencode(".jpg", np.zeros((4, 6, 3), np.uint8))[1].tobytes()
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# USGSClient
+# ----------------------------------------------------------------------------------------------------------------------
+def test_client_camera_info_lines(cameras):
+    client = USGSClient()
+    client.initialize()
+    assert client.get_sites() == [HERMANN, "NE_Platte_River_near_Grand_Island"]
+    assert client.get_camera_info_lines(HERMANN) == [
+        "camName: Missouri River at Hermann", f"camId: {HERMANN}", "nwisId: 06934500", "lat: 38.70980556",
+        "lng: -91.4385", "tz: US/Central", "camDesc: Missouri River at Hermann, MO"]
+    assert client.get_camera_info_lines("nope") == ["camId: nope"]
+    assert client.get_camera_tz(HERMANN) == "US/Central"
+
+
+def test_client_hidden_cameras(cameras):
+    client = USGSClient()
+    client.set_cameras(client.fetch_cameras())
+    assert client.is_hidden("HI_Kilauea_KWcam")
+    assert client.toggle_show_hidden() is True and len(client.get_sites()) == 4
+    client.set_show_hidden(False)
+    assert len(client.get_sites()) == 2
+
+
+def test_client_passes_key_and_endpoint(cameras):
+    client = USGSClient()
+    client.set_api_key("k")
+    client.set_endpoint(us.ENDPOINT_LEGACY)
+    assert client._svc.api_headers() == {"X-Api-Key": "k"}
+    assert client._svc.list_files_url() == us.ENDPOINT_LEGACY + "/prod/listFiles"
+
+
+def test_client_latest_pixmap(cameras, qapp, monkeypatch):
+    client = USGSClient()
+    monkeypatch.setattr(client._svc, "latest_image", lambda site: us.LatestImage(0, tiny_jpeg()))
+    code, pix = client.get_latest_pixmap(HERMANN)
+    assert code == 0 and (pix.width(), pix.height()) == (6, 4)
+    monkeypatch.setattr(client._svc, "latest_image", lambda site: us.LatestImage(404, None))
+    assert client.get_latest_pixmap(HERMANN) == (404, None)
+
+
+def test_client_midday_image_and_pixmap(cameras, qapp, monkeypatch):
+    client = USGSClient()
+    client.initialize()
+    seen = []
+    monkeypatch.setattr(client._svc, "midday_image",
+                        lambda site, tz, *a: seen.append(tz) or (us.LatestImage(0, tiny_jpeg()), True))
+    code, img, midday = client.get_midday_image(HERMANN, 2, 3, 50, 10)
+    assert (code, img.width(), midday) == (0, 6, True) and seen == ["US/Central"]
+    code, pix, midday = client.get_midday_pixmap(HERMANN, 2, 3, 50, 10)
+    assert (code, pix.width(), midday) == (0, 6, True)
+    monkeypatch.setattr(client._svc, "midday_image", lambda *a: (us.LatestImage(0, b"not an image"), False))
+    assert client.get_midday_image(HERMANN, 2, 3, 50, 10) == (404, None, False)
+
+
+def test_client_parameters_use_camera_nwis_id(cameras, monkeypatch):
+    client = USGSClient()
+    client.initialize()
+    monkeypatch.setattr(client._svc, "get_available_parameters", lambda nwis: [nwis])
+    assert client.get_available_parameters(HERMANN) == ["06934500"]
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# USGS_HIVIS setup and camera info
+# ----------------------------------------------------------------------------------------------------------------------
+def test_hivis_loads_cameras(hivis):
+    assert hivis.get_camera_list() == [HERMANN, "NE_Platte_River_near_Grand_Island"]
+    assert set(hivis.get_camera_dictionary()) == set(hivis.init_camera_dictionary())
+    hivis.set_show_hidden(True)
+    assert len(hivis.get_camera_list()) == 4 and hivis.is_hidden("HI_Kilauea_KWcam")
+    assert hivis.toggle_show_hidden() is False
+
+
+def test_hivis_unreachable_shows_message(user_root, messages, monkeypatch):
+    monkeypatch.setattr(uh.USGSClient, "initialize", lambda self: (_ for _ in ()).throw(OSError("offline")))
+    uh.USGS_HIVIS()
+    assert messages == [("USGS NIMS Error", "Unable to access USGS NIMS Database!")]
+
+
+def test_hivis_camera_info_tracks_ids(hivis):
+    lines = hivis.get_camera_info(HERMANN)
+    assert "tz: US/Central" in lines
+    assert (hivis.get_camId(), hivis.get_nwisID(), hivis.get_camName()) == (
+        HERMANN, "06934500", "Missouri River at Hermann")
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Image count (local time window) and cache
+# ----------------------------------------------------------------------------------------------------------------------
+def test_image_count_converts_local_window_to_utc(hivis, list_files):
+    n = hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12))      # CST = UTC-6
+    assert list_files[-1] == (f"{us.ENDPOINT_NEW}/listFiles?camId={HERMANN}&after=2026-11-30T14%3A00%3A00Z"
+                              "&before=2026-11-30T18%3A00%3A00Z&limit=50000")
+    assert n == 4 and [f[-24:-4] for f in hivis._cached_filenames] == [
+        "2026-11-30T17-00-07Z", "2026-11-30T16-00-04Z", "2026-11-30T15-00-04Z", "2026-11-30T14-00-03Z"]
+
+
+@pytest.mark.xfail(strict=True, reason="Bug: the request and filter end exactly at the end time, so the image "
+                                       "taken at 12:00:03 local is left out of an 08:00-12:00 window. The per-day "
+                                       "path in USGSService pads the window by 30 seconds for this.")
+def test_image_count_includes_image_on_the_end_hour(hivis, list_files):
+    assert hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12)) == 5
+
+
+def test_image_count_cache(hivis, list_files):
+    hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12))
+    assert hivis.get_cached_filenames(HERMANN, DAY, DAY, time(8), time(12)) == hivis._cached_filenames
+    assert hivis.get_cached_filenames(HERMANN, DAY, DAY, time(9), time(12)) is None
+    hivis._clear_cache()
+    assert hivis.get_cached_filenames(HERMANN, DAY, DAY, time(8), time(12)) is None
+
+
+def test_image_count_sends_api_key(hivis, list_files, monkeypatch):
+    sent = []
+
+    def fake_urlopen(req, timeout=None):
+        sent.append(req.get_header("X-api-key"))
+        return io.BytesIO(b"[]")
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    hivis._client.set_api_key("secret")
+    hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12))
+    assert sent == ["secret"]
+
+
+def test_image_count_empty_list_shows_message(hivis, messages, monkeypatch):
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=None: io.BytesIO(b"[]"))
+    assert hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12)) == 0
+    assert messages[-1][0] == "Images unavailable" and hivis._cache_params is None
+
+
+def test_image_count_bad_json_shows_message(hivis, messages, monkeypatch):
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=None: io.BytesIO(b"<html>oops</html>"))
+    assert hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12)) == 0
+    assert messages[-1] == ("API Error", "Received invalid response from USGS HIVIS API")
+
+
+@pytest.mark.xfail(strict=True, reason="Bug: HTTPError is a kind of URLError, and the URLError handler comes first, "
+                                       "so HTTP errors are retried 3 times (2 s apart) and reported as a network "
+                                       "error. The HTTPError handler ('don't retry these') is never reached.")
+def test_image_count_http_error_not_retried(hivis, messages, monkeypatch):
+    monkeypatch.setattr(time_module, "sleep", lambda s: None)
+    attempts = []
+
+    def fail(req, timeout=None):
+        attempts.append(1)
+        raise HTTPError("u", 500, "Server Error", {}, None)
+    monkeypatch.setattr("urllib.request.urlopen", fail)
+    assert hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12)) == 0
+    assert len(attempts) == 1 and messages[-1][0] == "API Error"
+
+
+@pytest.mark.parametrize("error", [URLError("refused"), socket.gaierror("no DNS")])
+def test_image_count_retries_network_errors(hivis, messages, monkeypatch, error):
+    monkeypatch.setattr(time_module, "sleep", lambda s: None)
+    attempts = []
+
+    def fail(req, timeout=None):
+        attempts.append(1)
+        raise error
+    monkeypatch.setattr("urllib.request.urlopen", fail)
+    assert hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12)) == 0
+    assert len(attempts) == 3 and messages[-1][0] == "Network Error"
+
+
+def test_image_count_skips_unparseable_names(hivis, monkeypatch):
+    names = json.loads(text("usgs_listfiles.json")) + ["notes.txt", f"{HERMANN}___bad.jpg"]
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=None: io.BytesIO(json.dumps(names).encode()))
+    assert hivis.get_image_count(HERMANN, None, DAY, DAY, time(7), time(18)) == 11
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Downloads and NWIS
+# ----------------------------------------------------------------------------------------------------------------------
+def test_download_images_uses_cache(hivis, list_files, monkeypatch, tmp_path):
+    hivis.get_image_count(HERMANN, None, DAY, DAY, time(8), time(12))
+    calls = len(list_files)
+    got = []
+    monkeypatch.setattr(hivis._client, "download_images_from_list",
+                        lambda site, names, folder, progress: got.append(list(names)) or (len(names), 0))
+    assert hivis.download_images(HERMANN, DAY, DAY, time(8), time(12), str(tmp_path)) == (4, 0)
+    assert len(list_files) == calls and len(got[0]) == 4      # no new listFiles request
+
+
+def test_download_images_cache_miss_recounts(hivis, list_files, monkeypatch, tmp_path):
+    monkeypatch.setattr(hivis._client, "download_images_from_list", lambda site, names, folder, p: (len(names), 0))
+    assert hivis.download_images(HERMANN, DAY, DAY, time(8), time(12), str(tmp_path)) == (4, 0)
+    assert len(list_files) == 1
+
+
+def test_download_images_failure_shows_message(hivis, list_files, messages, monkeypatch, tmp_path):
+    def fail(*a):
+        raise OSError("disk full")
+    monkeypatch.setattr(hivis._client, "download_images_from_list", fail)
+    assert hivis.download_images(HERMANN, DAY, DAY, time(8), time(12), str(tmp_path)) == (0, 0)
+    assert messages[-1][0] == "Images unavailable"
+
+
+def test_fetch_stage_and_discharge(hivis, messages, monkeypatch):
+    monkeypatch.setattr(hivis._client, "fetch_stage_and_discharge", lambda *a: ("a.txt", "a.csv"))
+    assert hivis.fetchStageAndDischarge("06934500", HERMANN, DAY, DAY, time(8), time(12), "f") == ("a.txt", "a.csv")
+
+    def fail(*a):
+        raise requests.exceptions.ConnectionError("offline")
+    monkeypatch.setattr(hivis._client, "fetch_stage_and_discharge", fail)
+    assert hivis.fetchStageAndDischarge("06934500", HERMANN, DAY, DAY, time(8), time(12), "f") == (None, None)
+    assert messages[-1][0] == "USGS - Retrieval Error"
+
+
+def test_build_image_datetime_filter(hivis):
+    assert hivis.buildImageDateTimeFilter(1, DAY, DAY, time(8), time(12)) == (
+        "&after=2026-12-01:07:59:30", "&before=2026-12-01:12:00:30")
+
+
+@pytest.mark.xfail(strict=True, raises=AttributeError,
+                   reason="Bug: fetchListOfImages and reformat_file call USGSClient methods that do not exist.")
+@pytest.mark.parametrize("call", ["list", "reformat"])
+def test_legacy_wrappers(hivis, call):
+    if call == "list":
+        hivis.fetchListOfImages(HERMANN, "&after=x", "&before=y")
+    else:
+        hivis.reformat_file("in.txt", "out.csv")

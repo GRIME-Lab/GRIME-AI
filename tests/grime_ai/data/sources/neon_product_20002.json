@@ -1,0 +1,7 @@
+{
+ "data": {
+  "productCode": "DP1.20002.001",
+  "productName": "Land-water interface images",
+  "productAbstract": "Interactions between terrestrial vegetation and aquatic ecosystems are critical to interpreting chemical, physical, and biological parameters of systems. At all NEON aquatic sites, photos are collected that capture the land-water interface. Photos may also be used for qualitative estimates of snow cover, riparian characteristics, or weather.\n \nImages are sent to and processed by PhenoCam, a cooperative network that archives and distributes imagery and derived data products from digital cameras deployed at research sites across North America and around the world. These images are available for viewing and downloading from the [PhenoCam Gallery](https://phenocam.nau.edu/webcam/).\n\nLatency:\nImages collected in any given day are published by the following day."
+ }
+}

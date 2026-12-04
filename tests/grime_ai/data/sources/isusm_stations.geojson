@@ -1,0 +1,185 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "AEEI4",
+   "properties": {
+    "elevation": 301.99127,
+    "sname": "Ames - Horticulture ISU-RDF",
+    "time_domain": "(2013-Now)",
+    "archive_begin": "2013-11-14",
+    "archive_end": null,
+    "state": "IA",
+    "country": "US",
+    "climate_site": "IA0200",
+    "wfo": "DMX",
+    "tzname": "America/Chicago",
+    "ncdc81": "USW00094989",
+    "ncei91": "USW00094989",
+    "ugc_county": "IAC169",
+    "ugc_zone": "IAZ048",
+    "county": "Story",
+    "sid": "AEEI4",
+    "network": "ISUSM",
+    "online": true,
+    "synop": null,
+    "attributes": {
+     "HAS_PHOUR": "1"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -93.5848,
+     42.1067
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "AHDI4",
+   "properties": {
+    "elevation": 275.0,
+    "sname": "Ames - Hinds Farm",
+    "time_domain": "(2023-Now)",
+    "archive_begin": "2023-06-21",
+    "archive_end": null,
+    "state": "IA",
+    "country": "US",
+    "climate_site": "IA0200",
+    "wfo": "DMX",
+    "tzname": "America/Chicago",
+    "ncdc81": "USW00094989",
+    "ncei91": "USW00094989",
+    "ugc_county": "IAC169",
+    "ugc_zone": "IAZ048",
+    "county": "Story",
+    "sid": "AHDI4",
+    "network": "ISUSM",
+    "online": true,
+    "synop": null,
+    "attributes": {
+     "NO_4INCH": "1",
+     "HAS_PHOUR": "1"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -93.6188,
+     42.0628
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "AHTI4",
+   "properties": {
+    "elevation": 306.091,
+    "sname": "Ames - Horticulture (Vineyard)",
+    "time_domain": "(2016-Now)",
+    "archive_begin": "2016-11-28",
+    "archive_end": null,
+    "state": "IA",
+    "country": "US",
+    "climate_site": "IA0200",
+    "wfo": "DMX",
+    "tzname": "America/Chicago",
+    "ncdc81": "USW00094989",
+    "ncei91": "USW00094989",
+    "ugc_county": "IAC169",
+    "ugc_zone": "IAZ048",
+    "county": "Story",
+    "sid": "AHTI4",
+    "network": "ISUSM",
+    "online": true,
+    "synop": null,
+    "attributes": {
+     "HAS_PHOUR": "1"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -93.586,
+     42.1081
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "AKCI4",
+   "properties": {
+    "elevation": 316.0,
+    "sname": "Ames - Kitchen Farm",
+    "time_domain": "(2021-Now)",
+    "archive_begin": "2021-12-17",
+    "archive_end": null,
+    "state": "IA",
+    "country": "US",
+    "climate_site": "IA0200",
+    "wfo": "DMX",
+    "tzname": "America/Chicago",
+    "ncdc81": "USC00130200",
+    "ncei91": "USC00130200",
+    "ugc_county": "IAC015",
+    "ugc_zone": "IAZ047",
+    "county": "Boone",
+    "sid": "AKCI4",
+    "network": "ISUSM",
+    "online": true,
+    "synop": null,
+    "attributes": {
+     "HAS_PHOUR": "1",
+     "NO_4INCH": "1"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -93.7031,
+     41.9968
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "AMFI4",
+   "properties": {
+    "elevation": 303.0633,
+    "sname": "Ames - Finch Farm",
+    "time_domain": "(2018-Now)",
+    "archive_begin": "2018-11-15",
+    "archive_end": null,
+    "state": "IA",
+    "country": "US",
+    "climate_site": "IA0200",
+    "wfo": "DMX",
+    "tzname": "America/Chicago",
+    "ncdc81": "USC00130200",
+    "ncei91": "USC00130200",
+    "ugc_county": "IAC169",
+    "ugc_zone": "IAZ048",
+    "county": "Story",
+    "sid": "AMFI4",
+    "network": "ISUSM",
+    "online": true,
+    "synop": null,
+    "attributes": {
+     "HAS_PHOUR": "1",
+     "NO_4INCH": "1"
+    }
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -93.6984,
+     42.0621
+    ]
+   }
+  }
+ ],
+ "generated_at": "2026-12-04T04:01:18Z",
+ "count": 29
+}
