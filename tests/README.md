@@ -121,6 +121,8 @@ Tests `Color.py`: image loading, K-means color quantization, dominant HSV colors
 | test_segment_colors_keeps_matching_hue | Pixels matching an ROI's hue are kept and the rest are black |
 | test_segment_colors_combines_rois | Matches from several ROIs are combined |
 | test_segment_colors_red | Red hues near 0 are matched |
+| test_segment_colors_hue_wraps_around | Hues match across the 179 to 0 wrap, within 8 below and 15 above a cluster |
+| test_segment_colors_limits_are_parameters | The hue and saturation limits can be passed in |
 
 ## test_convergence_analysis.py
 
@@ -706,7 +708,7 @@ Tests `TimeStamp_Utils.py`: date and time extraction from image filenames, inclu
 | test_extract_date_time_neon_iso_date | NEON dates come back in ISO form |
 | test_extract_date_time_falls_back_to_exif | Names with no date are read from EXIF |
 | test_convert_to_iso_time | HHMMSS, HH_MM_SS and HH-MM-SS convert to HH:MM:SS |
-| test_convert_to_iso_time_invalid_returns_message | An invalid time returns the error message |
+| test_convert_to_iso_time_invalid_returns_message | An invalid time, or one of the wrong length or form, returns the error message |
 | test_source_has_no_invalid_escapes | The source compiles with no invalid escape warnings |
 
 ## test_usgs_downloads.py
@@ -716,12 +718,15 @@ Tests `usgs/usgs_service.py`: USGS image downloads with a faked network.
 | Test | What it checks |
 | --- | --- |
 | test_downloads_every_image_without_cancel | All images download and a gap report is written |
-| test_cancel_mid_download_stops_at_next_image | Cancel stops before the next image |
+| test_downloads_run_in_parallel | Images download in parallel, up to the number of workers, with no partial files left |
+| test_cancel_mid_download_stops_at_next_image | With one download at a time, cancel stops before the next image |
+| test_cancel_lets_running_downloads_finish | Cancel starts no new downloads; those already running finish |
 | test_cancel_before_first_image_downloads_nothing | Cancel before starting downloads nothing |
 | test_gap_report_written_after_cancel | The gap report is still written after a cancel |
 | test_existing_images_are_skipped_and_not_counted | Files already on disk are skipped and not counted |
 | test_failed_image_counted_as_missing | A failed download is counted as missing |
-| test_progress_reported_for_each_image | Progress is reported for every image |
+| test_progress_reported_for_each_image | Progress is reported once before the first download, then as each image finishes |
+| test_progress_and_cancel_run_on_the_calling_thread | Progress and cancel checks run on the calling thread only |
 | test_download_images_uses_cached_list_and_honors_cancel | The cached image list is reused and cancel is honored |
 
 ## test_usgs_hivis.py
@@ -766,6 +771,7 @@ Tests `usgs/usgs_service.py`: camera list, hidden cameras, image dates, image li
 | test_key_and_endpoint_setters | The API key header and endpoint can be set |
 | test_fetch_cameras_real_list | The camera list loads from the current endpoint |
 | test_hidden_cameras | Cameras marked hidden, or missing the flag, are handled correctly |
+| test_retired_or_empty_endpoint_uses_nims | A saved retired or empty endpoint is replaced by the NIMS endpoint |
 | test_fetch_cameras_uses_only_the_nims_endpoint | The camera list is requested from the NIMS endpoint only, with a timeout |
 | test_fetch_cameras_all_fail_returns_empty | No camera list gives an empty list |
 | test_camera_info | Camera details are returned by camera ID |

@@ -13,6 +13,8 @@ from appcore.http_client import DEFAULT_TIMEOUT
 
 # NIMS API endpoint (api.waterdata.usgs.gov)
 ENDPOINT_NEW     = "https://api.waterdata.usgs.gov/nims/v0"
+# Hosts of retired NIMS endpoints. A setting saved before the change may still name one; ENDPOINT_NEW is used instead.
+RETIRED_ENDPOINT_HOSTS = ("jj5utwupk5.execute-api.us-east-1.amazonaws.com",)
 # S3 image base - overlayDir from /cameras confirms this per-camera
 IMAGE_ENDPOINT   = "https://usgs-nims-images.s3.amazonaws.com/overlay"
 
@@ -37,8 +39,13 @@ MIDDAY           = time(12, 0, 0)
 # Image list requests are widened by this much on each side, so an image saved a few seconds after
 # the hour (e.g. 12:00:03 for a 12:00 end time) is included.
 LIST_WINDOW_PAD  = timedelta(seconds=30)
+# Image list requests: tries after a network error, seconds between them, and seconds to wait for an answer
+IMAGE_LIST_TRIES = 3
+IMAGE_LIST_RETRY_DELAY_S = 2
+IMAGE_LIST_TIMEOUT_S = 30
 from typing import List, Tuple, Union
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
 
 def _to_date(d):
@@ -152,7 +159,7 @@ class USGSService:
         try:
             _mgr = APIKeyManager()
             self._api_key   = _mgr.get_usgs_key() or ""
-            self._endpoint  = _mgr.get_usgs_endpoint() or ENDPOINT_NEW
+            self.set_endpoint(_mgr.get_usgs_endpoint())
         except Exception as _e:
             print(f"[USGSService] Could not load settings: {_e}")
             self._endpoint  = ENDPOINT_NEW
@@ -172,8 +179,12 @@ class USGSService:
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
     def set_endpoint(self, endpoint: str) -> None:
-        """Update the NIMS API base endpoint at runtime."""
-        self._endpoint = endpoint.rstrip("/") if endpoint else ENDPOINT_NEW
+        """Update the NIMS API base endpoint at runtime. Empty, or a retired endpoint, gives ENDPOINT_NEW."""
+        endpoint = (endpoint or "").strip().rstrip("/")
+        if urlparse(endpoint).hostname in RETIRED_ENDPOINT_HOSTS:
+            print(f"[USGSService] Endpoint {endpoint} is retired; using {ENDPOINT_NEW}")
+            endpoint = ""
+        self._endpoint = endpoint or ENDPOINT_NEW
 
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
@@ -404,7 +415,8 @@ class USGSService:
     # ------------------------------------------------------------------------------------
     def download_images(self, site_name: str, start_date: date, end_date: date,
                         start_time: time, end_time: time, save_folder: str,
-                        progress: Optional[callable] = None, cancel_check=None) -> Tuple[int, int]:
+                        progress: Optional[callable] = None, cancel_check=None,
+                        max_workers: Optional[int] = None) -> Tuple[int, int]:
         """
         Download images. Now optimized to use cached filenames from get_image_count.
         Falls back to old method if cache unavailable.
@@ -434,36 +446,7 @@ class USGSService:
         # ============================================================================
         # DOWNLOAD IMAGES USING THE LIST
         # ============================================================================
-        downloaded, missing = 0, 0
-        total = len(names)
-        for idx, image in enumerate(names):
-            if progress:
-                progress(idx, total, image)
-            if cancel_check and cancel_check():
-                print("USGS image download cancelled by user.")
-                break
-            if not image or image == "[]":
-                continue
-            try:
-                file_url = f"{IMAGE_ENDPOINT}/{site_name}/{image}"
-                dst = os.path.join(save_folder, image)
-
-                # Normalize: if `image` is absolute, strip it down
-                dst = os.path.join(save_folder, os.path.basename(image))
-
-                # Only increment if we actually download
-                if not os.path.isfile(dst) or os.path.getsize(dst) == 0:
-                    self._download_file(file_url, dst)
-                    downloaded += 1
-                else:
-                    # Optional: track skipped files separately
-                    # skipped += 1
-                    pass
-            except Exception as e:
-                print(f"Download failed for {dst}: {e}")
-                missing += 1
-        self._write_gap_report(site_name, save_folder)
-        return downloaded, missing
+        return self._download_list(site_name, names, save_folder, progress, cancel_check, max_workers)
 
     # ------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------
@@ -483,32 +466,74 @@ class USGSService:
     def download_images_from_list(self, site_name: str, names: List[str],
                                   save_folder: str,
                                   progress: Optional[callable] = None,
-                                  cancel_check=None) -> Tuple[int, int]:
+                                  cancel_check=None,
+                                  max_workers: Optional[int] = None) -> Tuple[int, int]:
         """
         Download a pre-filtered list of image filenames.
         Used by USGS_HIVIS.download_images() to avoid re-querying the API
         when the timezone-aware filtered list is already cached.
         """
+        return self._download_list(site_name, names, save_folder, progress, cancel_check, max_workers)
+
+    # ------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------
+    def _download_list(self, site_name: str, names: List[str], save_folder: str,
+                       progress: Optional[callable], cancel_check, max_workers: Optional[int]) -> Tuple[int, int]:
+        """
+        Download images in parallel. Returns (downloaded, missing); images already on disk are skipped and
+        not counted. max_workers None uses the thread pool's own default.
+
+        progress(done, total, image) and cancel_check() are called on the calling thread only (a progress
+        window may process GUI events): progress(0, total, None) first, then once as each image finishes.
+        A new download starts only after cancel_check() has returned False; downloads already running finish.
+        """
         os.makedirs(save_folder, exist_ok=True)
-        downloaded, missing = 0, 0
+        names = [n for n in names if n and n != "[]"]
         total = len(names)
-        for idx, image in enumerate(names):
-            if progress:
-                progress(idx, total, image)
-            if cancel_check and cancel_check():
-                print("USGS image download cancelled by user.")
-                break
-            if not image or image == "[]":
-                continue
-            try:
-                file_url = f"{IMAGE_ENDPOINT}/{site_name}/{image}"
-                dst = os.path.join(save_folder, os.path.basename(image))
-                if not os.path.isfile(dst) or os.path.getsize(dst) == 0:
-                    self._download_file(file_url, dst)
-                    downloaded += 1
-            except Exception as e:
-                print(f"Download failed for {image}: {e}")
-                missing += 1
+        downloaded, missing, done = 0, 0, 0
+
+        def fetch(image):
+            dst = os.path.join(save_folder, os.path.basename(image))
+            if os.path.isfile(dst) and os.path.getsize(dst) > 0:
+                return False                    # already downloaded
+            self._download_file(f"{IMAGE_ENDPOINT}/{site_name}/{image}", dst)
+            return True
+
+        if progress:
+            progress(0, total, None)
+        pending = iter(names)
+        running = {}
+        cancelled = False
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            workers = pool._max_workers
+
+            def start_more():
+                nonlocal cancelled
+                while not cancelled and len(running) < workers:
+                    if cancel_check and cancel_check():
+                        cancelled = True
+                        print("USGS image download cancelled by user.")
+                        return
+                    image = next(pending, None)
+                    if image is None:
+                        return
+                    running[pool.submit(fetch, image)] = image
+
+            start_more()
+            while running:
+                finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    image = running.pop(future)
+                    try:
+                        if future.result():
+                            downloaded += 1
+                    except Exception as e:
+                        print(f"Download failed for {image}: {e}")
+                        missing += 1
+                    done += 1
+                    if progress:
+                        progress(done, total, image)
+                start_more()
         self._write_gap_report(site_name, save_folder)
         return downloaded, missing
 
@@ -747,12 +772,12 @@ class USGSService:
         # ============================================================================
         # RETRY LOGIC FOR NETWORK ISSUES
         # ============================================================================
-        max_retries = 3
-        retry_delay = 2  # seconds
+        max_retries = IMAGE_LIST_TRIES
+        retry_delay = IMAGE_LIST_RETRY_DELAY_S
 
         for attempt in range(max_retries):
             try:
-                resp = requests.get(url, headers=self._api_headers(), timeout=30)
+                resp = requests.get(url, headers=self._api_headers(), timeout=IMAGE_LIST_TIMEOUT_S)
                 resp.raise_for_status()
                 return resp.text
 

@@ -3,7 +3,8 @@ import datetime
 from PyQt5.QtWidgets import QMessageBox
 from appcore.App_QMessageBox import App_QMessageBox
 from .usgs_client import USGSClient
-from .usgs_service import LIST_WINDOW_PAD
+from .usgs_service import (LIST_WINDOW_PAD, IMAGE_LIST_TRIES, IMAGE_LIST_RETRY_DELAY_S,
+                           IMAGE_LIST_TIMEOUT_S)
 
 class USGS_HIVIS:
 
@@ -146,7 +147,9 @@ class USGS_HIVIS:
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
-    def get_image_count(self, siteName, nwisID, startDate, endDate, startTime, endTime):
+    def get_image_count(self, siteName, nwisID, startDate, endDate, startTime, endTime,
+                        max_retries=IMAGE_LIST_TRIES, retry_delay=IMAGE_LIST_RETRY_DELAY_S,
+                        window_pad=LIST_WINDOW_PAD):
         """
         Fetch all images for the date range in one API call, then filter by time.
         CACHES the filtered list for later use by download_images.
@@ -159,6 +162,9 @@ class USGS_HIVIS:
             endDate: datetime.date object
             startTime: datetime.time object
             endTime: datetime.time object
+            max_retries: tries of the request after a network error
+            retry_delay: seconds between tries
+            window_pad: datetime.timedelta the time window is widened by on each side
 
         Returns:
             int: Number of images within the specified date and time range
@@ -205,15 +211,13 @@ class USGS_HIVIS:
         def seconds_of_day(t):
             return t.hour * 3600 + t.minute * 60 + t.second
 
-        pad = int(LIST_WINDOW_PAD.total_seconds())
+        pad = int(window_pad.total_seconds())
         first_second = max(seconds_of_day(window_start) - pad, 0)
         last_second = min(seconds_of_day(window_end) + pad, seconds_of_day(clock_time(23, 59, 59)))
 
         # ============================================================================
         # RETRY LOGIC FOR NETWORK ISSUES
         # ============================================================================
-        max_retries = 3
-        retry_delay = 2  # seconds
 
         for attempt in range(max_retries):
             try:
@@ -230,10 +234,10 @@ class USGS_HIVIS:
                 from datetime import datetime as _dt
                 local_start_aware = site_tz.localize(_dt.combine(startDate, window_start))
                 local_end_aware   = site_tz.localize(_dt.combine(endDate,   window_end))
-                # Widened by LIST_WINDOW_PAD, like the per-day requests in USGSService, so an image saved a
+                # Widened by window_pad, like the per-day requests in USGSService, so an image saved a
                 # few seconds after the end time (e.g. 12:00:03 for 12:00) is listed.
-                utc_start = (local_start_aware - LIST_WINDOW_PAD).astimezone(pytz.UTC)
-                utc_end   = (local_end_aware + LIST_WINDOW_PAD).astimezone(pytz.UTC)
+                utc_start = (local_start_aware - window_pad).astimezone(pytz.UTC)
+                utc_end   = (local_end_aware + window_pad).astimezone(pytz.UTC)
 
                 params = {
                     "camId": siteName,
@@ -251,7 +255,7 @@ class USGS_HIVIS:
                 headers.update(self._client._svc.api_headers())   # X-Api-Key when a key is stored
                 req = Request(url, headers=headers)
 
-                with urlopen(req, timeout=30) as resp:
+                with urlopen(req, timeout=IMAGE_LIST_TIMEOUT_S) as resp:
                     filenames = json.load(resp)
 
                 # Success - break out of retry loop
