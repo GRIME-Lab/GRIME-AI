@@ -1,6 +1,29 @@
 # GRIME AI Test Catalog
 
-Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`.
+Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`. Tests that use the `user_root` fixture run in a temporary GRIME-AI folder, never the real one.
+
+## test_app_utils.py
+
+Tests `App_Utils.py`: image helpers, file lists, GRIME AI folder setup, URL checks and date ranges. Runs in a temporary GRIME-AI folder with no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_resize_with_aspect_ratio | Images resize to a given width or height, keeping the aspect ratio |
+| test_convert_qimage_to_mat_shape | A QImage converts to a height x width x 3 array |
+| test_convert_qimage_to_mat | A QImage converts to an array in RGB order |
+| test_show_image_window_reuses_window_by_title | Gray, RGB, RGBA, float and 16-bit images show in one window per title |
+| test_separate_and_sum_channels | Color channels are split into float arrays and summed |
+| test_get_max_num_color_clusters | The largest color-cluster count across ROIs is found |
+| test_draw_grid_vertical_lines | Vertical grid lines are drawn every 100 pixels |
+| test_draw_grid_horizontal_lines_span_width | Horizontal grid lines are drawn every 100 pixels across the full width |
+| test_get_image_count | Images are counted by extension, in one folder or with subfolders |
+| test_get_file_list | File lists are sorted, optionally include subfolders, and are saved to sorted_list.txt |
+| test_get_file_list_default_extension | The default extension finds JPG files only |
+| test_fetch_downloads_folder_path | The Downloads folder is found and created |
+| test_create_grime_folders | Every GRIME AI folder is created and the image and root folders are saved in the app config |
+| test_create_grime_folders_keeps_existing_settings | Folder settings the user already changed are kept |
+| test_check_url_validity | A reachable URL gives 0; repeated HTTP or connection errors give -1 after 3 tries |
+| test_get_range_of_dates | Every month from start to end is listed |
 
 ## test_clustering.py
 
@@ -371,6 +394,32 @@ Tests `ml_core/model_card.py`: the Hugging Face style model card (Markdown) and 
 | test_write_model_card_writes_markdown_and_pdf | The Markdown card and a PDF beside it are written |
 | test_write_model_card_without_pdf | The PDF can be turned off |
 
+## test_recipe_manager.py
+
+Tests `recipe_manager/recipe_manager.py`: recipes (study-site folder sets), re-rooting, the recipe store and the models folder lookup. Runs in a temporary GRIME-AI folder. The Recipe Manager dialog is left for the GUI tests.
+
+| Test | What it checks |
+| --- | --- |
+| test_os_path_and_dates | Paths use the system's separators; stored dates display correctly |
+| test_button_styles_use_the_color | Button styles are built from the given color |
+| test_field_tables_are_consistent | Every folder field has a recipe attribute and no field is listed twice |
+| test_derive_from_root_fills_every_subfolder | Every subfolder is filled as root/default; image input follows test images |
+| test_derive_from_root_keeps_filled_fields_unless_overwriting | Fields the user set are kept unless resetting |
+| test_derive_from_root_without_root_does_nothing | With no root, nothing is filled |
+| test_rebase_path | Paths under the old root move to the new root; similar names and other paths are left alone |
+| test_rebase_path_case_follows_os | Root matching ignores case on Windows only |
+| test_rebase_subfolders | Every subfolder under the old root moves; others stay |
+| test_to_dict_from_dict_round_trip | A recipe saves and loads unchanged |
+| test_from_dict_old_videos_gifs_field_and_unknown_keys | Old recipes with one Videos/GIFs folder load into both fields |
+| test_store_default_path_is_settings_folder | Recipes are kept in the Settings folder |
+| test_store_save_and_load | Recipes and the active recipe save and load |
+| test_store_corrupt_file_starts_empty | An unreadable recipes file starts an empty store |
+| test_store_wrong_shape_file_starts_empty | A recipes file of the wrong shape starts an empty store |
+| test_store_remove_clears_active | Removing the active recipe leaves none active |
+| test_store_unique_name | Duplicate names get (2), (3) and so on |
+| test_models_root_from_active_recipe | The models folder comes from the active recipe |
+| test_models_root_falls_back_to_default | With no active recipe or an empty models field, the default models folder is used |
+
 ## test_roi_analyzer.py
 
 Tests `ROI_Analyzer.py`: loading an image and mask, ROI statistics, greenness, area, dominant colors and the results picture.
@@ -428,6 +477,24 @@ Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture
 | test_with_sensor_columns_failure_returns_rows_unchanged | A sensor correlation failure leaves the features unchanged |
 | test_segmentation_pairs | Images are paired with masks from one or more output folders; missing masks, filters and skipped files are handled |
 
+## test_save_utils.py
+
+Tests `Save_Utils.py`: GRIME AI's standard folders, recipe folder overrides and the settings file. Runs in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_standard_folders_are_created | The user, Settings, Models, Artifacts and PhenoCam folders are found and created |
+| test_settings_folder_created_on_construction | The Settings folder is created when Save_Utils starts |
+| test_output_folders_default_location | Composite slice, video and GIF folders default to the GRIME-AI folder |
+| test_output_folders_follow_active_recipe | Composite slice, video and GIF folders follow the active recipe |
+| test_recipe_folder_that_cannot_be_created_names_the_recipe | A recipe folder that cannot be created gives an error naming the recipe |
+| test_default_folder_that_cannot_be_created_names_the_default | A default folder that cannot be created gives an error naming the default |
+| test_recipe_override_reads_app_config | Recipe folders are read from the app config; blank values are ignored |
+| test_recipe_override_failure_returns_none | A config read error means no recipe folder |
+| test_create_segmented_images_folder | The Segmented_Images folder is created inside the given folder |
+| test_save_settings_writes_cfg | The settings file is written with its ROI and FilePaths sections |
+| test_read_config_file | The settings file can be read back |
+
 ## test_seasonal_holdout.py
 
 Tests `ml_core/seasonal_dropout.py`: season assignment and season hold-out filtering for leave-one-season-out validation.
@@ -452,6 +519,53 @@ Tests `ml_core/seasonal_only.py`: keeping only images from selected seasons, usi
 | test_filter_seasons_only_partitions | Images are split into kept and excluded for several seasons |
 | test_filter_season_only_single_season | The single-season version gives the same split |
 | test_unparseable_names_are_excluded | Names without a USGS date are excluded |
+
+## test_site_config_manager.py
+
+Tests `utils/site_config_manager.py`: the site config editor's core and command line. Datasets are small generated folders. The GUI editor is left for the GUI tests.
+
+| Test | What it checks |
+| --- | --- |
+| test_tables_are_consistent | Every parameter has a label, and every choice parameter has its choices |
+| test_str2bool | True and false words are read as booleans |
+| test_str2bool_rejects_other_text | Other words are rejected |
+| test_misc_helpers | Flag names, labels, choices and learning-rate lists convert correctly |
+| test_validate_split_accepts | Splits that sum to 100% or less are accepted |
+| test_validate_split_rejects | Negative splits or splits over 100% are rejected |
+| test_load_and_write_keep_line_endings | Config files keep their line endings and non-ASCII text |
+| test_check_training_folder_valid | A complete dataset folder is valid; extra images are listed |
+| test_check_training_folder_missing_and_orphans | Missing images and orphan annotations make a folder invalid |
+| test_check_training_folder_bad_json | Unreadable or malformed annotation files are reported |
+| test_check_training_folder_not_a_dataset | Folders without images or an annotation file are not datasets |
+| test_check_training_folder_string_image_entries | Image entries given as plain paths are accepted |
+| test_scan_training_folders | Every valid dataset under the root is found; incomplete ones are reported |
+| test_scan_training_folders_root_itself_is_dot | A dataset at the root itself is listed as "." |
+| test_scan_training_folders_errors | A missing root or a system/Conda folder is refused |
+| test_describe_incomplete | The incomplete-folder report lists problems and shortens long lists |
+| test_folder_details_and_load_categories | Image counts and categories are read; missing or bad files give none |
+| test_check_label_consistency | Folders are marked canonical, subset, conflict or unreadable against the first |
+| test_check_label_consistency_exact_match | A folder with the same categories as the canonical one matches |
+| test_collect_training_labels | Labels from all selected folders are combined, with coverage and conflicts |
+| test_parse_label | "id - name" labels are split; malformed ones give none |
+| test_training_categories_round_trip | The training category saves and reads back in the Training tab's format |
+| test_build_path_section | The Path section lists each selected folder and its annotation file |
+| test_default_config_path | The default config is site_config.json in the Settings folder |
+| test_cli_missing_config | A missing config file is reported |
+| test_cli_show | --show prints the current values |
+| test_cli_no_parameters_changes_nothing | No flags leave the file unchanged |
+| test_cli_partial_merge | Only the given values change; everything else is kept |
+| test_cli_bad_split_writes_nothing | An invalid split is refused and nothing is written |
+| test_cli_rejects_bad_choice | A value outside a parameter's choices is refused |
+| test_cli_select_all_and_label | --select-all and --label set the folders, training label and Path section |
+| test_cli_select_and_deselect_keep_lists_disjoint | Selected and available folders never overlap, and selection order is kept |
+| test_cli_select_invalid_folder | Selecting an incomplete folder is refused and nothing is written |
+| test_cli_select_without_rescan_checks_disk | A folder is checked on disk when no rescan is asked for |
+| test_cli_unknown_label | An unknown training label is refused |
+| test_cli_select_without_root | Scanning without an images root is refused |
+| test_cli_list_folders | --list-folders shows datasets, the canonical one and incomplete folders |
+| test_cli_list_labels | --list-labels shows labels, the current one, consistency and conflicts |
+| test_cli_list_needs_root | Listing without an images root or selection is refused |
+| test_add_config_subparser | The config subcommand reads the same flags |
 
 ## test_texture_and_entropy.py
 
