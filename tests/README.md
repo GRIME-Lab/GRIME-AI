@@ -98,6 +98,27 @@ Tests `Color.py`: image loading, K-means color quantization, dominant HSV colors
 | test_segment_colors_combines_rois | Matches from several ROIs are combined |
 | test_segment_colors_red | Red hues near 0 are matched |
 
+## test_convergence_analysis.py
+
+Tests `ml_core/convergence_analysis.py`: trend fitting, noise, meaningful-improvement projection and early-stopping bookkeeping, on loss curves built from known formulas.
+
+| Test | What it checks |
+| --- | --- |
+| test_min_epochs_from_term_count | Minimum epochs follow from each trend's term count (5 for a line, 6 for a decaying curve) |
+| test_aicc_formula | AICc matches its formula and stays finite for a perfect fit |
+| test_too_few_epochs | Fewer than 5 epochs gives no trend and enough_epochs = False |
+| test_five_epochs_fit_line_only | Five epochs fit a straight line only |
+| test_decaying_curve_selected_and_recovered | A decaying loss is fitted as a decaying curve with the right plateau, drop and rate |
+| test_straight_line_selected_and_recovered | A straight-line loss is fitted as a line with the right intercept, slope and noise |
+| test_noise_is_residual_standard_error | Noise is the residual standard error of the trend |
+| test_rising_loss_is_not_decreasing | A rising loss is reported as not decreasing |
+| test_line_projection_is_smallest_epoch_count_beyond_threshold | For a line, the projected epochs are the fewest whose decrease exceeds k x noise |
+| test_decay_projection_and_level_off | For a decaying curve, the projected epochs to the next meaningful gain and to level-off are correct |
+| test_levelled_off_curve | A curve with little decrease left is reported as levelled off |
+| test_zero_sigma_threshold_on_decaying_curve | A threshold of 0 sigmas gives a projection instead of an error |
+| test_tracker_any_decrease_counts_before_trend | Before a trend can be fitted, any decrease counts as an improvement |
+| test_tracker_requires_meaningful_drop_once_trend_exists | Once a trend exists, only a decrease larger than k x noise counts |
+
 ## test_datasetutils.py
 
 Tests `utils/datasetutils.py`: category lookup, mask decoding, dataset loading, the annotation index, ground-truth masks and train/validation splitting, using real sevmveblack PhenoCam annotations.
@@ -128,6 +149,28 @@ Tests `utils/datasetutils.py`: category lookup, mask decoding, dataset loading, 
 | test_split_dataset_rejects_bad_fractions | Negative fractions or fractions summing over 1 raise ValueError |
 | test_split_dataset_keeps_copies_together | Copies of an image in two folders always land in the same split |
 | test_save_split_dataset | The split is saved as JSON, creating the folder if needed |
+
+## test_device_utils.py
+
+Tests `ml_core/device_utils.py`: device choice (CUDA, MPS, CPU), per-device helpers and platform information. CUDA and MPS are simulated. Skipped when torch is not installed.
+
+| Test | What it checks |
+| --- | --- |
+| test_device_choice | CUDA, then MPS, then CPU is chosen, with the right GPU name |
+| test_cuda_name_falls_back | An unreadable CUDA device name becomes "NVIDIA GPU" |
+| test_mps_available_never_raises | A failing MPS check returns False |
+| test_mps_fallback_env_set | The MPS CPU-fallback setting is on |
+| test_type_of | Devices given as torch.device, int or text map to cuda, mps or cpu |
+| test_type_of_none_uses_current_device | No device means the current device |
+| test_amp_pin_memory_and_ultralytics | Mixed precision and pinned memory are CUDA only; Ultralytics gets 0, "mps" or "cpu" |
+| test_cpu_helpers_do_nothing | Cache, synchronize and memory calls do nothing on CPU |
+| test_cuda_helpers_call_cuda | Cache, synchronize and memory calls use CUDA on CUDA |
+| test_helper_errors_are_swallowed | Errors in these calls are ignored |
+| test_manual_seed_all_is_reproducible | The same seed gives the same random numbers |
+| test_os_label_windows | Windows 11 is recognized from its build number, with the edition |
+| test_os_label_mac_and_linux | macOS and Linux labels show version and machine |
+| test_platform_info | Platform information has every key, in display order |
+| test_platform_info_mps | Platform information reports MPS and the Apple GPU |
 
 ## test_exif_data.py
 
@@ -185,6 +228,23 @@ Tests `GreenImageGenerator.py` against `vegetation_indices.py`: greenness edge-c
 | test_expected_values_match_get_greenness | The spreadsheet's expected GCC, NDVI and RGI equal what GRIME AI computes |
 | test_reference_color_detects_red_blue_swap | Reading the reference color in BGR order changes NDVI and RGI |
 | test_expected_indices | Each case's indices equal the expected values |
+
+## test_holdout_evaluator.py
+
+Tests `ml_core/holdout_evaluator.py`: holdout-season image selection, prompts, metrics, overlays, CSV and PDF report. The SAM 2 model itself is not run. Skipped when torch is not installed.
+
+| Test | What it checks |
+| --- | --- |
+| test_init_creates_output_folder | The Holdout_Validation folder is created |
+| test_collect_eval_pairs | Only images from the holdout seasons with the target annotated are evaluated |
+| test_build_centroid_prompt | The prompt is the centroid of the true mask; an empty mask gives none |
+| test_compute_metrics_known_counts | Precision, recall, Dice, IoU and accuracy match known counts |
+| test_compute_metrics_empty_prediction_and_truth | Empty prediction and truth give Dice 0 and accuracy 1 |
+| test_aggregate | Metrics are averaged over images with the image count and seasons |
+| test_save_overlay_colors | The overlay panel is side by side with true positives green, false positives red, false negatives cyan |
+| test_save_csv | The CSV has one row per image plus an AGGREGATE row |
+| test_save_report_pdf | The PDF report is written |
+| test_run_requires_sam2 | Running without sam2 installed raises ImportError |
 
 ## test_image_organizer.py
 
@@ -251,6 +311,65 @@ Tests `ImageQualityCheck.py` (ImageQualityAnalyzer): image-quality triage on syn
 | test_focus_roi_crops_blur_region | Blur is measured only inside the focus ROI |
 | test_fft_blur_skipped_with_too_few_images | FFT blur is skipped when the folder has too few images |
 | test_fft_blur_flags_blurred_images_in_folder | FFT blur flags the blurred frames in a fixed-camera folder |
+
+## test_lora_segmentation_losses.py
+
+Tests `ml_core/lora_segmentation_losses.py`: Dice, Tversky, focal and Lovasz losses on small tensors with known answers. Skipped when torch is not installed.
+
+| Test | What it checks |
+| --- | --- |
+| test_binary_dice_perfect_and_disjoint | Binary Dice loss is 0 for a perfect match and 1 for no overlap |
+| test_binary_dice_known_overlap | Binary Dice loss matches a known overlap |
+| test_multiclass_dice | Multi-class Dice loss is 0 for perfect and 1 for swapped classes |
+| test_tversky_perfect_prediction | Tversky loss is 0 for a perfect prediction |
+| test_tversky_alpha_beta_weight_errors | Alpha weights false positives and beta false negatives as in the formula |
+| test_tversky_skips_background_for_multiclass | Multi-class Tversky averages over foreground classes only |
+| test_focal_gamma_zero_is_cross_entropy | Focal loss with gamma 0 equals cross-entropy |
+| test_focal_down_weights_easy_pixels | Focal loss matches its formula for an easy pixel |
+| test_lovasz_perfect_prediction | Lovasz loss is 0 for a perfect prediction |
+| test_lovasz_grad_of_empty_input | The Lovasz gradient of an empty input is empty |
+| test_lovasz_completely_wrong_prediction_is_one | Lovasz loss is 1 for a completely wrong prediction |
+| test_lovasz_batch_without_foreground | A batch with no foreground gives a loss of 0 instead of an error |
+
+## test_ml_helpers.py
+
+Tests `ml_core/ml_helpers.py`: the shared point-prompt protocol, category colors, mask-to-polygon conversion and COCO output.
+
+| Test | What it checks |
+| --- | --- |
+| test_centroids_to_pixels | Normalized centroids convert to pixel coordinates |
+| test_sample_pooled_prompts_all_when_under_caps | All positives and negatives are used when under the caps |
+| test_sample_pooled_prompts_negatives_capped_by_balance | Negatives are capped at negative balance x positives |
+| test_sample_pooled_prompts_caps_positives_and_negatives | Positives are capped at the maximum and negatives follow |
+| test_sample_pooled_prompts_no_positives | A category with no centroids gives no prompts |
+| test_sample_pooled_prompts_seeded_draw_repeats | The same seed gives the same draw |
+| test_sample_pooled_prompts_string_keys | Centroids stored with string keys give prompts |
+| test_build_centroid_point_prompts_tensors | Prompts come back as float and int64 tensors and repeat with the fixed seed |
+| test_get_color_for_category | Each category has its color; unknown categories are gray |
+| test_init_coco_structure | A COCO structure is created with the given or default categories |
+| test_mask_to_polygon_square_and_hole | A square with a hole gives an outer and an inner polygon |
+| test_mask_to_polygon_drops_small_and_empty | Small regions and empty masks give no polygons |
+| test_add_coco_entries_and_save | Image and annotation entries have the right IDs, area and box, and save to predictions.json |
+
+## test_model_card.py
+
+Tests `ml_core/model_card.py`: the Hugging Face style model card (Markdown) and its PDF, using real PhenoCam and USGS image names.
+
+| Test | What it checks |
+| --- | --- |
+| test_parse_timestamp | Dates and times are read from PhenoCam and camera names; invalid or missing ones give none |
+| test_parse_timestamp_usgs | Dates and times are read from USGS names |
+| test_fmt | Numbers are formatted and non-numbers shown as N/A |
+| test_coverage | Date range, months and times of day are found from the image names |
+| test_metrics_table | The metrics table lists the saved model and final epoch values |
+| test_card_front_matter | The metadata header names the license, base model and target tag |
+| test_card_body_values | The card shows the run's categories, prompts, data, training, platform and metrics |
+| test_card_limitations | Limited times of day, missing months and small validation sets are listed |
+| test_card_with_minimal_info | A card is written when the run gives almost no information |
+| test_inline_markdown | Links, placeholders, code marks and non-Latin-1 characters are converted for the PDF |
+| test_front_matter_split_and_rows | The metadata header is split off and read into rows |
+| test_write_model_card_writes_markdown_and_pdf | The Markdown card and a PDF beside it are written |
+| test_write_model_card_without_pdf | The PDF can be turned off |
 
 ## test_roi_analyzer.py
 
@@ -321,6 +440,18 @@ Tests `ml_core/seasonal_dropout.py`: season assignment and season hold-out filte
 | test_unparseable_filename_returns_none | Filenames without a date return None |
 | test_unparseable_images_are_kept | Images without a date are kept, not dropped |
 | test_filter_seasons_partitions_by_season | Images are split into held-out and kept seasons |
+
+## test_seasonal_only.py
+
+Tests `ml_core/seasonal_only.py`: keeping only images from selected seasons, using real USGS names.
+
+| Test | What it checks |
+| --- | --- |
+| test_is_selected_season | Images are matched to meteorological and astronomical seasons; unparseable names never match |
+| test_full_paths_are_accepted | Full paths work as well as file names |
+| test_filter_seasons_only_partitions | Images are split into kept and excluded for several seasons |
+| test_filter_season_only_single_season | The single-season version gives the same split |
+| test_unparseable_names_are_excluded | Names without a USGS date are excluded |
 
 ## test_texture_and_entropy.py
 
