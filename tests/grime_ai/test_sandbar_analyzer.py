@@ -9,6 +9,8 @@
 
 """Sandbar Analyzer: image/mask pairing, internal edges inside the eroded mask, edge statistics and the overlay
 images, on a synthetic sandbar with one known internal edge."""
+import os
+
 import cv2
 import numpy as np
 import pytest
@@ -44,7 +46,7 @@ def test_generate_file_pairs(tmp_path):
     (tmp_path / "a_overlay.jpg").write_bytes(b"")
     (tmp_path / "d_mask.png").write_bytes(b"")            # no image
     pairs = Sandbar_Analyzer.generate_file_pairs(str(tmp_path))
-    assert sorted((p[0].split("/")[-1], p[1].split("/")[-1]) for p in pairs) == \
+    assert sorted((os.path.basename(p[0]), os.path.basename(p[1])) for p in pairs) == \
         [("a.jpg", "a_mask.png"), ("b.jpg", "b_mask.png")]
 
 
