@@ -142,6 +142,9 @@ class MLImageSegmentation:
                                     use_tta=False):
         if self.missing_items:
             return
+        # Checked before the progress wheel opens, so an unknown mode cannot leave it open.
+        if str(mode).lower() not in ("sam2", "segformer", "yolo", "maskrcnn"):
+            raise ValueError(f"Unknown mode: {mode}")
         if self._check_for_required_files(mode) != 0:
             return
 

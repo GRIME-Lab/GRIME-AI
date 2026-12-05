@@ -699,6 +699,9 @@ class SAM2Trainer:
     def train_sam(self, learnrate, weight_decay, train_images, val_images, epochs=20, target_label=None):
 
         self.reset_metrics()
+        # Closing the previous run's progress wheel (at the end of training or of the
+        # graphs) sets this flag; clear it so the next learning rate or category runs.
+        self.progress_bar_closed = False
 
         # Progress budget: per epoch, one tick per trained sample and per
         # validation image, PLUS a one-time Phase 1 budget of two ticks per
@@ -720,6 +723,10 @@ class SAM2Trainer:
         np.random.seed(seed)
         device_utils.manual_seed_all(seed)
 
+        # Deterministic mode is for this training run only; the caller's setting is
+        # restored in the finally block below so later work in the session is unaffected.
+        _det_was_on = torch.are_deterministic_algorithms_enabled()
+        _det_was_warn_only = torch.is_deterministic_algorithms_warn_only_enabled()
         torch.use_deterministic_algorithms(True)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
@@ -1015,6 +1022,7 @@ class SAM2Trainer:
                 )
 
         finally:
+            torch.use_deterministic_algorithms(_det_was_on, warn_only=_det_was_warn_only)
             if not self.progress_bar_closed and 'progressBar' in locals():
                 progressBar.close()
             if 'progressBar' in locals():
@@ -2719,11 +2727,14 @@ class SAM2Trainer:
                 for rank, (loss, old_path) in enumerate(self.best_checkpoints, start=1):
                     rank_suffix = rank_names[rank - 1] if rank <= len(rank_names) else f"{rank}th"
 
-                    # Extract epoch number from the checkpoint metadata or filename
-                    epoch_num = epochs if old_path == temp_path else self._extract_epoch_from_path(old_path)
-
-                    # Create new meaningful name with category
-                    new_filename = f"best_{rank_suffix}_{target_category_name}_epoch{epoch_num:03d}_valloss{loss:.4f}_lr{learnrate}.torch"
+                    # The new checkpoint is named from this run. A checkpoint saved by an
+                    # earlier run (another learning rate or category) keeps its own
+                    # category, epoch, loss and learning rate; only its rank changes.
+                    if old_path == temp_path:
+                        details = f"{target_category_name}_epoch{epochs:03d}_valloss{loss:.4f}_lr{learnrate}.torch"
+                    else:
+                        details = os.path.basename(old_path).split("_", 2)[2]
+                    new_filename = f"best_{rank_suffix}_{details}"
                     new_path = os.path.join(self.model_output_folder, new_filename)
 
                     # Rename if needed
@@ -3203,8 +3214,9 @@ class SAM2Trainer:
             # In TEST_MODE, use first test category
             target_label = self.TEST_CATEGORIES[0]
         else:
-            # In normal mode, use config
-            target_label = self.site_config["train_model"]["TRAINING_CATEGORIES"][0]
+            # In normal mode, use config. Each entry is {"label_id", "label_name"}; the
+            # name is what self.categories is matched on.
+            target_label = self._report_target_label()
         
         target_id = next((c["id"] for c in self.categories if c["name"] == target_label), None)
         for img in images:

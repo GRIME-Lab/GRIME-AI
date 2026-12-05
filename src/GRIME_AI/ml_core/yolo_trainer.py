@@ -152,6 +152,14 @@ def _coco_to_yolo_label(ann_path: str, image_src_dir: str,
     return stems
 
 
+def _link_or_copy(src: Path, dst: Path) -> None:
+    """Hard-link src to dst (no extra disk space); copy when a link is not possible."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
 def build_yolo_dataset(
     image_dirs: List[str],
     annotation_paths: List[str],
@@ -161,15 +169,17 @@ def build_yolo_dataset(
     seed: int = 42,
 ) -> Tuple[str, str, Dict[int, int], int, int]:
     """
-    Build a YOLO segmentation dataset without copying or symlinking images.
+    Build a YOLO segmentation dataset.
 
-    Labels (.txt) are written to:
-        dataset/labels/train/
-        dataset/labels/val/
+    Ultralytics finds each image's label by replacing the last /images/ folder
+    in the image path with /labels/, so images and labels are laid out as:
+        dataset/images/{train,val}/<image>
+        dataset/labels/{train,val}/<image stem>.txt
 
-    The dataset.yaml points train/val directly at the original source image
-    directories so no image duplication or symlinking occurs — safe for
-    datasets of any size.
+    Images are hard-linked from their source folders (no extra disk space);
+    when a hard link is not possible (e.g. a different drive) the image is
+    copied. Source images are never modified, and the dataset folder is
+    removed after training.
 
     Returns:
         (yaml_path, dataset_root, category_id_to_yolo_class, n_train, n_val)
@@ -253,13 +263,18 @@ def build_yolo_dataset(
         ("train", train_entries, train_img_list),
         ("val",   val_entries,   val_img_list),
     ]:
+        img_out = dataset_root / "images" / split_name
         lbl_out = dataset_root / "labels" / split_name
+        img_out.mkdir(parents=True, exist_ok=True)
         lbl_out.mkdir(parents=True, exist_ok=True)
 
         with open(img_list_path, "w", encoding="utf-8") as flist:
             for img_path, lbl_path in entries:
-                # Write image path to list file
-                flist.write(str(img_path).replace("\\", "/") + "\n")
+                # Image under images/<split>/, so Ultralytics finds labels/<split>/<stem>.txt
+                dst_img = img_out / img_path.name
+                if not dst_img.exists():
+                    _link_or_copy(img_path, dst_img)
+                flist.write(str(dst_img.resolve()).replace("\\", "/") + "\n")
                 # Copy label to labels/split/ (labels are small generated files)
                 dst_lbl = lbl_out / lbl_path.name
                 if not dst_lbl.exists():
@@ -476,14 +491,22 @@ class YOLOTrainer:
         self.num_train_images = n_train
         self.num_val_images   = n_val
 
+        # Each learning rate is trained and then graphed before the next one starts,
+        # because _train_one_lr resets the metric lists. The dataset folder is kept
+        # until every learning rate has been trained.
         _training_start = _time.perf_counter()
-        for lr in self.learning_rates:
-            print(f"\n[YOLOTrainer] Training with lr={lr}")
-            self._train_one_lr(yaml_path, dataset_root_str, lr)
+        try:
+            for lr in self.learning_rates:
+                print(f"\n[YOLOTrainer] Training with lr={lr}")
+                _lr_start = _time.perf_counter()
+                self._train_one_lr(yaml_path, dataset_root_str, lr)
+                self.training_time_seconds = _time.perf_counter() - _lr_start
+                if self.progress_bar_closed:
+                    break
+                self._plot_training_graphs(lr=lr)
+        finally:
+            self._cleanup_dataset(dataset_root_str, yaml_path)
         self.training_time_seconds = _time.perf_counter() - _training_start
-
-        for lr in self.learning_rates:
-            self._plot_training_graphs(lr=lr)
 
     # ─────────────────────────────────────────────────────────────────────────
     def _train_one_lr(self, yaml_path: str, dataset_root_str: str, lr: float):
@@ -561,10 +584,21 @@ class YOLOTrainer:
         model = YOLO(weights_path)
 
         # ── Progress wheel ────────────────────────────────────────────────────
+        # The wheel calls on_close for every close, including the one in
+        # _on_finished, so only a close before the run is done is a cancel.
+        run_state = {"done": False}
+        # Closing the previous run's graph wheel sets this flag; clear it for this run.
+        self.progress_bar_closed = False
+
+        def _on_wheel_closed():
+            if not run_state["done"]:
+                self.progress_bar_closed = True
+                worker.request_stop()
+
         progressBar = QProgressWheel(
             title=f"YOLOv11-seg Training — {self.site_name}  (lr={lr})",
             total=self.num_epochs,
-            on_close=lambda: worker.request_stop(),
+            on_close=_on_wheel_closed,
             parent=self.parent_widget,
         )
         progressBar.show()
@@ -619,9 +653,11 @@ class YOLOTrainer:
             )
 
         def _on_finished():
+            run_state["done"] = True
             progressBar.close()
 
         def _on_error(msg):
+            run_state["done"] = True
             progressBar.close()
             print(f"[YOLOTrainer] Training error:\n{msg}")
 
@@ -641,13 +677,16 @@ class YOLOTrainer:
         # If user closed the wheel, give the worker a moment to finish cleanly
         if not worker.isFinished():
             worker.wait(5000)
+        # Deliver the worker's last queued signals now, while the progress wheel
+        # and the slots they call still exist; otherwise they are delivered during
+        # the next learning rate's event loop, after these objects are gone.
+        QApplication.processEvents()
 
         run_dir      = Path(self.model_output_folder) / run_name
         results_csv  = run_dir / "results.csv"
 
         if self.progress_bar_closed:
             print("[YOLOTrainer] Training cancelled by user.")
-            self._cleanup_dataset(dataset_root_str, yaml_path)
             return
 
         run_dir = Path(self.model_output_folder) / run_name
@@ -674,8 +713,6 @@ class YOLOTrainer:
             self._save_app_checkpoint(best_weights, lr)
 
         print(f"[YOLOTrainer] Run complete. Outputs in: {run_dir}")
-
-        self._cleanup_dataset(dataset_root_str, yaml_path)
 
     # ─────────────────────────────────────────────────────────────────────────
     def _save_app_checkpoint(self, best_pt_path: Path, lr: float):
@@ -1124,11 +1161,11 @@ class YOLOTrainer:
 
         # ── PDF Diagnostic Report ─────────────────────────────────────────────
         acc_png = os.path.join(
-            self.model_output_folder,
+            viz.graphs_folder,
             f"{self.formatted_time}_{self.site_name}_AccuracyCurves_lr{lr_tag}.png"
         )
         loss_png = os.path.join(
-            self.model_output_folder,
+            viz.graphs_folder,
             f"{self.formatted_time}_{self.site_name}_LossCurves_lr{lr_tag}.png"
         )
         viz.save_training_report(
