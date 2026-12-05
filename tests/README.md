@@ -2,6 +2,26 @@
 
 Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`. Tests that use the `user_root` fixture run in a temporary GRIME-AI folder, never the real one.
 
+## test_api_key_verifier.py
+
+Tests `dialogs/api_keys/api_key_verifier.py`: NEON token and USGS key checks, request headers, result lines and rate-limit notes. HTTP requests are replaced by recorded responses; no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_mask_never_shows_the_key | A key is never shown, only masked |
+| test_rate_note | The rate-limit note states the multiple over anonymous use |
+| test_neon_without_token_sends_nothing | No request is sent without a NEON token |
+| test_neon_accepted | An accepted token gives OK with rate limit, remaining and reset, and the token is not shown |
+| test_neon_custom_endpoint | A custom NEON endpoint is used |
+| test_neon_rejected_shows_detail | A rejected token gives FAIL with the server's message |
+| test_neon_unexpected_status_and_missing_rate_headers | Other HTTP codes give UNEXPECTED; missing rate headers show Not available |
+| test_neon_request_errors | Network errors, timeouts and other errors give FAIL with a reason |
+| test_usgs_uses_current_water_data_api | The USGS check uses the current Water Data API |
+| test_usgs_key_accepted | An accepted USGS key gives OK with the API version |
+| test_usgs_anonymous | A missing or blank key is an anonymous request, reported as anonymous |
+| test_usgs_failures_show_detail | Rejected and unexpected responses give FAIL with the first 120 characters of the message |
+| test_usgs_network_error | A network error gives FAIL |
+
 ## test_app_utils.py
 
 Tests `App_Utils.py`: image helpers, file lists, GRIME AI folder setup, URL checks and date ranges. Runs in a temporary GRIME-AI folder with no network access.
@@ -25,6 +45,30 @@ Tests `App_Utils.py`: image helpers, file lists, GRIME AI folder setup, URL chec
 | test_create_grime_folders_keeps_existing_settings | Folder settings the user already changed are kept |
 | test_check_url_validity | A reachable URL gives 0; repeated HTTP or connection errors give -1 after 3 tries |
 | test_get_range_of_dates | Every month from start to end is listed |
+
+## test_cli_segment.py
+
+Tests `cli_segment.py`: arguments, input checks, category checks and the SAM2 and SegFormer loops. The models are replaced by small stand-ins with known output, so no checkpoints are needed.
+
+| Test | What it checks |
+| --- | --- |
+| test_parse_args | Command-line options and their defaults are read |
+| test_parse_args_rejects_unknown_mode | An unknown model type is rejected |
+| test_collect_single_image | A single image is found |
+| test_collect_folder_sorted_and_filtered | A folder gives its images in order and skips other files |
+| test_collect_errors | Both or neither of --image and --folder, or a missing image or folder, stops with a message |
+| test_collect_empty_folder | A folder with no images stops with a message |
+| test_validate_inputs | A missing model stops with a message; the output folder is created |
+| test_validate_sam2_category_errors | A category not in the checkpoint, with no centroid data, or not a number stops with a message |
+| test_validate_sam2_category_lists_available_ids | The message names the trained category and the IDs available |
+| test_validate_sam2_category_ok | A trained category passes |
+| test_run_segformer_outputs | SegFormer writes the mask, probability map, overlay and copy at the image's size |
+| test_run_segformer_skips_mask_copy_and_prob | --no-mask, --no-copy and no probability maps are honored |
+| test_run_sam2_saves_each_image | SAM2 saves every image with its score and probability map at the image's size |
+| test_run_sam2_skips_images_without_a_mask | An image with no mask is skipped with a warning |
+| test_run_sam2_without_logits_uses_score | With no probability map from the model, the score is used instead of NaN |
+| test_run_sam2_model_load_failure | A model that fails to load stops with a message |
+| test_main_runs_segformer | The full command runs and reports what it did |
 
 ## test_clustering.py
 
@@ -123,6 +167,84 @@ Tests `Color.py`: image loading, K-means color quantization, dominant HSV colors
 | test_segment_colors_red | Red hues near 0 are matched |
 | test_segment_colors_hue_wraps_around | Hues match across the 179 to 0 wrap, within 8 below and 15 above a cluster |
 | test_segment_colors_limits_are_parameters | The hue and saturation limits can be passed in |
+
+## test_color_seg_feature_export.py
+
+Tests `dialogs/color_segmentation/color_seg_feature_export.py`: per-image masks, masked texture, column layout, CSV rows and the XLSX workbook, on synthetic images whose answers are known.
+
+| Test | What it checks |
+| --- | --- |
+| test_load_image_mask_binary | A binary mask file marks every non-zero pixel as inside |
+| test_load_image_mask_class_index | A class-index mask marks only pixels equal to the chosen class |
+| test_load_image_mask_color_file_is_converted_to_gray | A color mask file is converted to gray before use |
+| test_load_image_mask_reasons | A missing, wrong-size or empty mask gives no mask and a reason |
+| test_erode_shrinks_by_kernel_and_treats_border_as_outside | Erosion removes the filter footprint and treats the image edge as outside |
+| test_masked_glcm_contrast_matches_unmasked_glcm | With a full mask, GLCM contrast equals the unmasked GLCM contrast |
+| test_masked_glcm_contrast_of_checkerboard | A checkerboard gives GLCM contrast 255²/2 |
+| test_masked_glcm_ignores_pixels_outside_mask | Noise outside the mask does not change GLCM contrast |
+| test_masked_texture_with_too_few_samples_is_none | Every texture method gives no value when too few pixels are inside |
+| test_masked_lbp_entropy_of_flat_region_is_zero | A flat region has LBP entropy 0 |
+| test_masked_wavelet_detail_var_of_flat_region_is_zero | A flat region has wavelet detail variance 0 |
+| test_block_all_marks_only_fully_inside_blocks | Wavelet blocks count only when every pixel is inside |
+| test_largest_inside_rect_matches_brute_force | The largest rectangle inside a mask matches a brute-force search |
+| test_largest_inside_rect_of_full_mask_is_whole_image | A full mask gives the whole image |
+| test_compute_texture_scalars_order_and_selection | Only the selected texture methods are computed, in a fixed order |
+| test_compute_texture_scalars_all_methods_on_flat_image | All texture methods run, and a flat image gives 0 |
+| test_compute_texture_scalars_too_small_writes_placeholder | An image too small for texture gives -999 for every method |
+| test_compute_texture_scalars_downsamples_large_images | Images are reduced to at most 512 pixels on the long side before texture |
+| test_entropy_of_flat_image_is_zero | A flat image has entropy 0 |
+| test_entropy_of_two_equal_levels_is_one_bit | Two equally common gray levels give 1 bit |
+| test_entropy_counts_white_pixels | Pixels at 255 are counted in the entropy |
+| test_entropy_accepts_inside_pixel_strip | Entropy works on the inside-pixel strip used for polygon ROIs |
+| test_create_hyperlink_is_one_quoted_csv_field | The image hyperlink is one quoted CSV field |
+| test_create_hyperlink_with_comma_in_path | A hyperlink to a path with a comma reads back as one CSV field |
+| test_region_layout_whole_image_columns | Whole-image columns and their order |
+| test_region_layout_roi_columns_are_prefixed_and_split_by_sheet | ROI columns carry the ROI name and go to the right XLSX sheet |
+| test_region_layout_mask_adds_area_columns | A per-image mask adds area columns |
+| test_texture_columns_need_the_texture_flag | Texture columns appear only when Texture is selected |
+| test_layout_order_whole_rois_then_mask | Columns run whole image, then each ROI, then the mask |
+| test_csv_line_inserts_blank_column_between_groups | A blank CSV column separates regions |
+| test_fmt | Values are written with the right number of decimals; -999 stays an integer |
+| test_flags_from_params | Feature switches are read from the color segmentation settings |
+| test_roi_specs_from_roi_objects | Rectangle and polygon ROIs become plain data for worker processes |
+| test_roi_values_use_only_pixels_inside_the_roi | Each ROI's greenness and intensity use only its own pixels |
+| test_polygon_roi_excludes_bounding_box_corners | A polygon ROI ignores pixels in its bounding box but outside the polygon |
+| test_hsv_hue_is_reported_in_degrees | Dominant hue is reported in degrees (green near 120) |
+| test_uniform_region_with_more_clusters_than_colors | Extra color clusters on a uniform region get -999 and coverage 0 |
+| test_roi_outside_image_gets_no_values | An ROI outside the image, or with no area, gets no values |
+| test_roi_smaller_than_clustering_needs_gets_no_values | An ROI too small for color clustering gets no values |
+| test_header_and_row_have_the_same_columns | The CSV header and each data row have the same columns |
+| test_feature_row_mask_region | Mask features include area, area fraction and greenness inside the mask |
+| test_feature_row_missing_mask_writes_placeholders | A missing mask writes -999 in every mask column |
+| test_compute_image_row_missing_file | A missing image gives no row |
+| test_compute_image_row_bad_image_does_not_raise | An unreadable image gives no row instead of stopping the export |
+| test_write_feature_xlsx_sheets_and_separators | The XLSX has the right sheets, hyperlinks, values and gray separator columns |
+| test_write_feature_xlsx_with_no_records | No XLSX is written when there are no rows |
+| test_extract_roi_features_writes_csv_and_xlsx_in_order | A folder export writes the CSV and XLSX in image order and skips missing images |
+| test_extract_features_with_nothing_selected_returns_early | Nothing is written when neither Whole Image nor an ROI is selected |
+| test_training_data_filenames_share_a_stem | The CSV and XLSX share one TrainingData_ file name |
+| test_extract_texture_and_save_file_option | The texture workbook and Fourier plot file are written |
+| test_extract_texture_and_save_closes_its_figure | Each plot is closed after it is saved |
+| test_extract_texture_and_save_embed_leaves_no_temp_file | An embedded plot leaves no temporary file behind |
+
+## test_color_seg_roi_coco_export.py
+
+Tests `dialogs/color_segmentation/color_seg_roi_coco_export.py`: Color Segmentation ROIs to COCO 1.0 and back, with categories, polygons, boxes, areas, one copy of every ROI per image, and reading ROIs from ROI_Masks and other COCO files.
+
+| Test | What it checks |
+| --- | --- |
+| test_rectangle_becomes_four_corners | A rectangle ROI becomes its four corners |
+| test_polygon_and_freeform_use_their_vertices | Polygon and freeform ROIs keep their points |
+| test_polygon_without_points_falls_back_to_the_rectangle | A polygon with too few points uses its rectangle |
+| test_bbox_and_area | Boxes and true polygon areas, in either winding |
+| test_as_path | Image entries can be paths or image objects |
+| test_export_replicates_every_roi_on_every_image | Every ROI is written for every image; same-named ROIs share a category; missing images get size 0 |
+| test_export_default_filename | The default file name is ROI_Masks_ with a timestamp |
+| test_unnamed_roi_is_called_roi | An unnamed ROI is called roi |
+| test_export_errors | No ROIs or no images is an error |
+| test_round_trip | Exported ROIs read back with their names, shapes, points and boxes |
+| test_other_coco_files | Other COCO files: longest polygon kept, flat polygons and boxes read, RLE skipped |
+| test_load_errors | A file with no images or no usable ROIs is an error |
 
 ## test_convergence_analysis.py
 
@@ -338,6 +460,22 @@ Tests `ImageQualityCheck.py` (ImageQualityAnalyzer): image-quality triage on syn
 | test_fft_blur_skipped_with_too_few_images | FFT blur is skipped when the folder has too few images |
 | test_fft_blur_flags_blurred_images_in_folder | FFT blur flags the blurred frames in a fixed-camera folder |
 
+## test_image_triage.py
+
+Tests `ImageTriage.py` without the GUI: flagging, moving, the CSV/XLSX/JSON report and image alignment, on synthetic images whose answers are known. Runs in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_report_flags_dark_and_bright_images | Dark and bright images are marked Review; a good image is Nominal |
+| test_xlsx_and_settings_sidecar | The XLSX results and settings sheets and the JSON settings file are written |
+| test_flagged_images_are_moved | Flagged images are moved to MovedImages and the report shows where |
+| test_no_report_and_nothing_flagged | With no report and nothing flagged, no files are written |
+| test_recursive_search | Subfolders are searched only when asked |
+| test_shift_of_translated_image | A 12-pixel shift is measured |
+| test_alignment_of_rotated_image_leaves_input_unchanged | A 5-degree rotation is measured and the image is not drawn on |
+| test_featureless_images_do_not_stop_alignment | Images with too few features give no shift or rotation instead of stopping the run |
+| test_triage_with_alignment_writes_poly_and_warp | Alignment writes the feature-match and warped images and reports the rotation |
+
 ## test_lora_segmentation_losses.py
 
 Tests `ml_core/lora_segmentation_losses.py`: Dice, Tversky, focal and Lovasz losses on small tensors with known answers. Skipped when torch is not installed.
@@ -356,6 +494,27 @@ Tests `ml_core/lora_segmentation_losses.py`: Dice, Tversky, focal and Lovasz los
 | test_lovasz_grad_of_empty_input | The Lovasz gradient of an empty input is empty |
 | test_lovasz_completely_wrong_prediction_is_one | Lovasz loss is 1 for a completely wrong prediction |
 | test_lovasz_batch_without_foreground | A batch with no foreground gives a loss of 0 instead of an error |
+
+## test_mask_visualizer.py
+
+Tests `dialogs/ML_image_processing/mask_visualizer.py`: decoding COCO polygons and RLE masks, mask centroids, and the overlay, border and corner-marker drawings, on masks whose centroid is known.
+
+| Test | What it checks |
+| --- | --- |
+| test_default_colors_are_stable_per_category | Each category always gets the same color |
+| test_polygons_from_seg | Single and multiple polygons are read the same way |
+| test_decode_polygon_and_cache | Polygons decode to masks, cached on the annotation |
+| test_decode_without_cache | With caching off, the annotation is left unchanged |
+| test_decode_compressed_and_uncompressed_rle | Compressed and uncompressed RLE decode correctly |
+| test_decode_bad_input | Missing or malformed segmentations give no mask or an empty one |
+| test_polygon_centroid | A square's centroid is its center, in either winding |
+| test_centroid_of_two_polygons_is_area_weighted | Several polygons give an area-weighted centroid |
+| test_centroid_of_degenerate_polygon_uses_its_points | A zero-area polygon uses the mean of its points |
+| test_rle_centroid | RLE centroids; an empty mask gives none |
+| test_overlay_all_masks_fills_each_annotation | All masks are filled in their category color; the image is unchanged |
+| test_overlay_single_mask | A single polygon or RLE mask is filled |
+| test_draw_mask_border | Polygon and RLE borders are drawn, in place or on a copy |
+| test_draw_centroid_and_corner_markers | Centroid labels stay inside the image; corner markers are drawn |
 
 ## test_mesonets.py
 
@@ -437,6 +596,71 @@ Tests `ml_core/model_card.py`: the Hugging Face style model card (Markdown) and 
 | test_write_model_card_writes_markdown_and_pdf | The Markdown card and a PDF beside it are written |
 | test_write_model_card_without_pdf | The PDF can be turned off |
 
+## test_model_config_manager.py
+
+Tests `dialogs/ML_image_processing/model_config_manager.py`: the ML site configuration template, defaults, loading, saving, updating and backup.
+
+| Test | What it checks |
+| --- | --- |
+| test_template_version_and_structure | The template carries the software version and the model and path sections |
+| test_template_is_a_new_copy_each_time | Changing one template does not change the next |
+| test_get_default | Defaults are read from the template |
+| test_get_default_unknown_key_uses_fallback | An unknown key gives the fallback |
+| test_defaulted_keys_are_all_in_the_template | Every defaulted key is in the template |
+| test_set_defaults_matches_template_values | Defaults match the template values |
+| test_set_defaults_covers_output_and_blob_settings | Probability-map, diagnostic-panel and blob settings get defaults |
+| test_set_defaults_overwrite_resets_values_but_keeps_site_keys | Overwriting resets training settings and keeps site and folder settings |
+| test_set_defaults_without_overwrite_fills_only_missing_or_empty | Without overwrite, only missing or empty values are filled |
+| test_set_defaults_lists_are_not_shared_between_configs | Default lists are not shared between configurations |
+| test_set_defaults_nested_load_model | SAM2 checkpoint and model config defaults are filled in load_model |
+| test_set_defaults_with_load_model_null | A null load_model section is replaced instead of crashing |
+| test_flatten_nested_dicts_and_lists_of_dicts | Nested settings flatten to dotted and indexed names |
+| test_flatten_keeps_empty_lists | Empty lists are kept when flattening |
+| test_load_existing_config | An existing configuration file is read |
+| test_load_missing_file_creates_folders_and_template | A missing file is created with the template |
+| test_load_empty_or_invalid_file_writes_template | An empty or invalid file is replaced with the template |
+| test_load_as_dataframe | The configuration loads as a one-row table |
+| test_load_errors | A missing path or unknown return type is an error |
+| test_save_template | The template is saved with defaults |
+| test_save_config_round_trip | A saved configuration reads back the same; saving nothing is an error |
+| test_update_config_keeps_template_order_and_overlays | Updates keep template order, existing values and new values |
+| test_update_config_without_save_or_path | Updates without saving work; saving without a path is an error |
+| test_backup_config | The configuration is backed up and loaded |
+| test_backup_config_missing_or_invalid | A missing or invalid file gives an empty configuration |
+
+## test_model_training_visualization.py
+
+Tests `ml_core/model_training_visualization.py`: training graphs, rule-based training diagnostics, recommendations for the next run and the PDF report, on made-up training curves whose diagnosis is known. Every test checks that no figure is left open.
+
+| Test | What it checks |
+| --- | --- |
+| test_init_creates_graphs_folder_and_sorts_categories | The graphs folder is created and categories are sorted by ID |
+| test_make_title | Graph titles carry the site and model names |
+| test_info_box_lists_only_given_values | The settings box lists only the values given |
+| test_accuracy_and_loss_curves | Accuracy and loss graphs are saved with the site and learning rate in the name |
+| test_curves_with_no_data_write_nothing | Graphs with no data are skipped |
+| test_loss_curves_are_downsampled | Long loss series are reduced to the plotting limit |
+| test_confusion_matrix | The confusion matrix, plain and normalized, is saved with sample weights |
+| test_confusion_matrix_with_one_class_present | A confusion matrix with only background is drawn |
+| test_score_curves | Precision-recall, ROC and F1 curves are saved with sample weights; no prefix or no data saves nothing |
+| test_score_curves_convert_class_ids_to_binary | Category IDs are treated as background and target |
+| test_epoch_metric_curves_truncate_mismatched_lengths | IoU and Dice curves with mismatched lengths are cut to the shorter one |
+| test_insufficient_data | Too little data gives a warning and no recommendations |
+| test_good_convergence | Good curves are reported as good convergence |
+| test_overfitting | A large train/validation gap is overfitting, with weight decay and image count recommendations |
+| test_underfitting_with_low_learning_rate | Low validation accuracy is underfitting, with learning rate and epoch recommendations |
+| test_overfit_and_underfit_together_is_a_pipeline_mismatch | Overfitting and underfitting together point to a train/validation pipeline mismatch |
+| test_instability | A noisy validation curve is reported as unstable |
+| test_loss_divergence | Validation loss rising while training loss falls is reported |
+| test_dice_is_used_when_train_and_val_dice_are_given | Diagnostics use Dice when train and validation Dice are given |
+| test_low_iou_and_dice_findings | Low IoU and Dice are reported |
+| test_small_validation_set | Small validation sets are reported with what they cannot resolve |
+| test_threshold_offset_matters_only_with_a_dice_gain | A threshold away from 0.50 is reported only when it changes Dice enough |
+| test_settings_recommendations | Early stopping and scheduler patience recommendations |
+| test_still_improving_recommends_more_epochs | A still-falling loss recommends more epochs, with the time it will take |
+| test_save_training_report_pdf | The PDF training report is written |
+| test_save_training_report_with_no_epochs | No PDF is written when training stopped before the first epoch |
+
 ## test_neon_api.py
 
 Tests `neon/NEON_API.py`: field site metadata (page link, download, CSV check and parsing), NEON API requests and errors, available months, product abstract, the PhenoCam site table and the latest PhenoCam image. Uses real saved server responses; no network access. Runs in a temporary GRIME-AI folder.
@@ -487,6 +711,32 @@ Tests `phenocam/Phenocam_API.py` and `phenocam/PhenoCam.py`: the PhenoCam API cl
 | test_image_count_over_days | Images are counted over several days, one browse page per day |
 | test_close_chrome_driver_without_driver | Closing the browser driver when none was started does nothing and raises no error |
 | test_daily_list | The daily image list adds, returns and clears visible and IR images |
+
+## test_process_image.py
+
+Tests `ProcessImage.py`: edge and feature detection (Canny, Sobel, Laplacian of Gaussian, SIFT, ORB) on synthetic images with known edges, and the conversion of results to images for display.
+
+| Test | What it checks |
+| --- | --- |
+| test_canny_finds_the_step_edge_only | Canny finds the one edge in a step image |
+| test_canny_swaps_reversed_thresholds | Reversed Canny thresholds give the same result |
+| test_canny_uses_the_edge_dialog_kernel | Canny uses the Edge Detection dialog's kernel size; invalid sizes fall back to 3 |
+| test_process_canny_pixmap_and_overlay_leave_input_unchanged | Canny display and contour overlay leave the source image unchanged |
+| test_threshold_range | The threshold range is ±33% of the threshold |
+| test_sobel_on_a_ramp | Sobel of a ramp gives the known gradient |
+| test_sobel_invalid_kernel_falls_back_to_3 | An invalid Sobel kernel size falls back to 3 |
+| test_process_sobel | Sobel X, Y and magnitude display at the image's size |
+| test_process_sobel_unknown_method_is_empty | An unknown Sobel method gives an empty image |
+| test_gradient_magnitude | Gradient magnitude is computed |
+| test_to_u8_keeps_both_edge_polarities | Negative and positive gradients both display, clipped at 255 |
+| test_pixmaps_copy_the_buffer | Displayed images keep their colors after the source array changes; empty arrays give empty images |
+| test_log_marks_the_step_edge | Laplacian of Gaussian marks the step edge and nothing else |
+| test_log_flat_image_has_no_edges_and_pad_keeps_size | A flat image has no edges; padding keeps the image size |
+| test_laplacian_response_and_pixmap | Laplacian works on gray and color images, with and without Gaussian smoothing |
+| test_keypoints_are_drawn_on_a_copy | SIFT and ORB keypoints are drawn on a copy of the image |
+| test_keypoints_on_gray_input | SIFT and ORB accept a gray image |
+| test_process_sift_and_orb | SIFT and ORB display at the image's size |
+| test_image_alignment_recovers_a_shift | Alignment to a reference image undoes a 10-pixel shift |
 
 ## test_recipe_manager.py
 
@@ -571,6 +821,25 @@ Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture
 | test_with_sensor_columns_failure_returns_rows_unchanged | A sensor correlation failure leaves the features unchanged |
 | test_segmentation_pairs | Images are paired with masks from one or more output folders; missing masks, filters and skipped files are handled |
 
+## test_sandbar_analyzer.py
+
+Tests `Sandbar_Analyzer.py`: image/mask pairing, internal edges inside the eroded mask, edge statistics and the overlay images, on a synthetic sandbar with one known internal edge.
+
+| Test | What it checks |
+| --- | --- |
+| test_settings_adapter | The Sandbar settings give the Canny thresholds and kernel |
+| test_generate_file_pairs | Images are paired with their masks; overlays and unpaired files are skipped |
+| test_load_errors | A missing image or mask is reported |
+| test_small_mask_is_resized_to_the_image | A smaller mask is resized to the image |
+| test_internal_edge_found_and_mask_boundary_excluded | Every operator finds the internal edge and ignores the mask boundary; statistics match |
+| test_no_erosion_keeps_the_mask_boundary | Without erosion the mask boundary counts as an edge |
+| test_flat_region_has_no_edges | A flat region has no edges |
+| test_empty_mask_gives_zero_stats | An empty mask gives zero statistics |
+| test_unknown_operator | An unknown edge operator is an error |
+| test_overlay_dims_outside_and_marks_edges_yellow | The overlay dims outside the mask and marks edges yellow |
+| test_fit_to_pads_and_crops | Edge maps are padded or cropped to the image size |
+| test_poc_composite | The composite draws the red boundary over clustered regions; it needs run() first |
+
 ## test_save_utils.py
 
 Tests `Save_Utils.py`: GRIME AI's standard folders, recipe folder overrides and the settings file. Runs in a temporary GRIME-AI folder.
@@ -614,6 +883,62 @@ Tests `ml_core/seasonal_only.py`: keeping only images from selected seasons, usi
 | test_filter_seasons_only_partitions | Images are split into kept and excluded for several seasons |
 | test_filter_season_only_single_season | The single-season version gives the same split |
 | test_unparseable_names_are_excluded | Names without a USGS date are excluded |
+
+## test_sensor_image_correlator.py
+
+Tests `SensorImageCorrelator.py`: matching USGS HIVIS image times to NWIS sensor readings, time zones, tolerance, match status, gaps and the CSV/XLSX report. Uses small sensor files written by the tests; no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_scan_images_parses_utc_and_skips_others | Image times are read from file names; other files and bad names are skipped |
+| test_scan_images_recursive | Subfolders are searched only when asked |
+| test_scan_images_missing_folder | A missing image folder gives no images |
+| test_sensor_times_converted_to_utc | Sensor times in UTC, CDT, CST, EDT and AKST convert to UTC |
+| test_unknown_time_zone_treated_as_utc_and_reported | An unknown time zone is treated as UTC and reported |
+| test_unparseable_sensor_rows_dropped_and_counted | Rows with bad times are dropped and counted |
+| test_sensor_rows_sorted_and_parameter_columns_found | Sensor rows are sorted by time and value columns are found |
+| test_sensor_file_without_datetime_column | A file without a datetime column is rejected |
+| test_raw_rdb_file_drops_format_row_and_names_parameters | A raw NWIS RDB file is read and its columns are named from its header |
+| test_reformatted_csv_takes_names_from_sibling_rdb | A CSV takes column names from an RDB file beside it |
+| test_water_data_api_csv_columns | The CSV GRIME AI writes from the USGS Water Data API is read |
+| test_parse_rdb_descriptions_skips_header_line | RDB parameter descriptions are read; the header line and a missing file give none |
+| test_detect_interval_is_median_spacing | The sampling interval is the median spacing |
+| test_detect_interval_ignores_repeated_times | Repeated times do not shrink the interval to zero |
+| test_detect_interval_needs_two_distinct_times | Fewer than two distinct times give no interval |
+| test_nearest_returns_signed_offset | The nearest time and its signed offset are found |
+| test_find_gaps_reports_missing_samples | Gaps longer than 1.5 intervals are reported with the number of missing samples |
+| test_correlate_report | Match status, offsets, summary counts, tolerance and gaps in the CSV and XLSX |
+| test_correlate_highlights_rows_by_status | Partial and unmatched rows are highlighted in the XLSX |
+| test_correlate_explicit_tolerance | A tolerance given by the user is used |
+| test_correlate_progress_errors_are_ignored | An error in the progress callback does not stop the report |
+| test_correlate_with_nothing_raises | No images and no sensor rows is an error |
+| test_correlate_with_sensor_header_only | A sensor file with no rows reports every image as No sensor data |
+| test_correlate_with_duplicate_images_in_subfolders | The same images in two subfolders are matched without error |
+| test_sensor_values_for_images_keeps_order | Sensor values come back in image order, with No timestamp for unnamed images |
+| test_sensor_values_for_images_partial_and_empty | Partial and empty readings are labeled |
+
+## test_sensor_roi_analysis.py
+
+Tests `SensorROIAnalysis.py`: ROI water area against NWIS sensor parameters, statistics with known answers, the narrative, sheet names and the Excel report.
+
+| Test | What it checks |
+| --- | --- |
+| test_stage_statistics_are_exact_for_a_linear_relationship | Area exactly linear in stage gives r = 1 and the right slope and sensitivity |
+| test_discharge_power_law_is_recovered_by_log_log_fit | Curved discharge gives Spearman 1 and the discharge notes |
+| test_pure_power_law_exponent | The power-law exponent is recovered |
+| test_insufficient_data | Too few or constant values give no statistics |
+| test_limb_and_half_correlations_need_ten_pairs | Rising/falling and low/high correlations need 10 pairs |
+| test_saturation_is_narrated | A much stronger low-range relationship is described as saturation |
+| test_hysteresis_is_narrated_for_discharge_only | Hysteresis is described for discharge only |
+| test_temperature_note | Temperature is described as seasonal, not hydraulic |
+| test_timestamps_from_capture_columns_then_sensor_time_then_order | Times come from capture date and time, then sensor time, then row order |
+| test_feature_columns_exclude_sensors_area_and_bookkeeping | Only measured ROI features are correlated |
+| test_sheet_title | Sheet names are legal Excel names of at most 31 characters |
+| test_sheet_titles_are_unique | Repeated sheet names are numbered |
+| test_write_report_workbook | The workbook has the assessment, one sheet per parameter with charts, and the ROI Features sheet |
+| test_discharge_matching_stage_is_noted | Discharge that adds nothing beyond stage is noted |
+| test_write_report_finds_area_column_and_writes_pngs | Another area column is found and the PNG figures are written |
+| test_write_report_errors | A missing area column or no sensor columns is an error |
 
 ## test_site_config_manager.py
 
@@ -711,6 +1036,23 @@ Tests `TimeStamp_Utils.py`: date and time extraction from image filenames, inclu
 | test_convert_to_iso_time_invalid_returns_message | An invalid time, or one of the wrong length or form, returns the error message |
 | test_source_has_no_invalid_escapes | The source compiles with no invalid escape warnings |
 
+## test_triage_calibrator.py
+
+Tests `dialogs/triage/TriageCalibrator.py`: triage thresholds chosen from labeled Good, Blurry, Exposure and Color Imbalance folders, checked on synthetic images that the chosen thresholds must separate.
+
+| Test | What it checks |
+| --- | --- |
+| test_result_defaults_and_dict | Default thresholds and the saved settings |
+| test_calibration_separates_the_labeled_folders | Calibrated thresholds separate every labeled folder, and triage gives the same answers |
+| test_missing_good_images | No Good images is reported |
+| test_missing_blurry_and_exposure_images | No Blurry or Exposure images is reported |
+| test_only_exposure_keeps_default_blur_threshold | With only Exposure images, the blur threshold keeps its default |
+| test_load_images_skips_other_and_unreadable_files | Other and unreadable files are skipped |
+| test_blur_search_picks_a_separating_threshold | The blur search finds a threshold between sharp and blurry |
+| test_brightness_search | The brightness search finds limits between good and badly exposed |
+| test_color_imbalance_search_handles_black_images | The color imbalance search handles all-black images |
+| test_report_ignores_callback_errors | A failing progress callback does not stop calibration |
+
 ## test_usgs_downloads.py
 
 Tests `usgs/usgs_service.py`: USGS image downloads with a faked network.
@@ -804,7 +1146,7 @@ Tests `usgs/usgs_service.py`: camera list, hidden cameras, image dates, image li
 
 ## test_vegetation_indices.py
 
-Tests `vegetation_indices.py`: greenness indices on solid-color images with known answers.
+Tests `vegetation_indices.py`: all 39 greenness indices on solid-color images with known answers, checked against their published formulas.
 
 | Test | What it checks |
 | --- | --- |
@@ -819,3 +1161,11 @@ Tests `vegetation_indices.py`: greenness indices on solid-color images with know
 | test_one_pixel_wide_images | One-pixel-wide images are handled |
 | test_zero_denominator_records_failure_value | A zero denominator records -999 |
 | test_ndvi_and_rgi_reference_values | NDVI and RGI match reference values |
+| test_reference_table_covers_every_index | Every index has a reference value |
+| test_every_index_matches_its_formula | All 39 indices match their published formulas |
+| test_every_index_is_independent_of_image_size | No index depends on image or ROI size |
+| test_vndvi_is_higher_for_greener_pixels | vNDVI is positive and higher for greener pixels |
+| test_inside_pixel_strip_gives_same_value_as_patch | The inside-pixel strip used for polygon ROIs gives the same values as the patch |
+| test_empty_image_records_failure_value | An empty image records -999 |
+| test_unknown_index_name_is_returned_unchanged | An unknown index name is left unchanged |
+| test_greenness_index_accessors | GreennessIndex stores and returns its name and value |

@@ -1,3 +1,12 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 3, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
 """phenocam/Phenocam_API.py and phenocam/PhenoCam.py: the PhenoCam API client (pages, all records, counts, Excel
 export) and the daily browse-page scraper with its time filter and image count.
 

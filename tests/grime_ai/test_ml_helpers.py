@@ -1,3 +1,12 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 3, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
 """ml_core/ml_helpers.py: the shared point-prompt protocol, category colors, mask-to-polygon conversion and
 COCO output."""
 import json

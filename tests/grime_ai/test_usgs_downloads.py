@@ -1,3 +1,12 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Oct 29, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
 """USGS image downloads: parallel downloads, cancellation, skipping existing files, failures, and use of the
 cached image list.
 No network: image requests are answered by a fake that returns a small file."""

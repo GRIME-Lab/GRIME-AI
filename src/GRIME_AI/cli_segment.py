@@ -222,16 +222,15 @@ def run_sam2(args, device, category, progressBar, image_list=None):
         print(f"[SAM2] Score: {score:.4f}")
 
         import cv2
-        prob_map = cv2.resize(np.asarray(logits, dtype=np.float32),
-                              (image_array.shape[1], image_array.shape[0]),
-                              interpolation=cv2.INTER_LINEAR)
-
-        # Ensure prob_map is a 2D array matching the image dimensions
-        if prob_map is None or np.asarray(prob_map).ndim == 0:
+        # Ensure prob_map is a 2D array matching the image dimensions. Checked BEFORE
+        # resizing: np.asarray(None, dtype=float32) is a 0-d NaN, which cv2.resize turns
+        # into a full-size map of NaN.
+        prob_map = None if logits is None else np.squeeze(np.asarray(logits, dtype=np.float32))
+        if prob_map is None or prob_map.ndim != 2:
             prob_map = np.full((image_array.shape[0], image_array.shape[1]), score, dtype=np.float32)
-        prob_map = np.asarray(prob_map)
-        if prob_map.ndim != 2:
-            prob_map = np.squeeze(prob_map)
+        else:
+            prob_map = cv2.resize(prob_map, (image_array.shape[1], image_array.shape[0]),
+                                  interpolation=cv2.INTER_LINEAR)
 
         engine.save_outputs(
             image_path=image_path,
