@@ -582,6 +582,22 @@ Tests `ml_core/lora_segmentation_losses.py`: Dice, Tversky, focal and Lovasz los
 | test_lovasz_completely_wrong_prediction_is_one | Lovasz loss is 1 for a completely wrong prediction |
 | test_lovasz_batch_without_foreground | A batch with no foreground gives a loss of 0 instead of an error |
 
+## test_lora_wrapper.py
+
+Tests `ml_core/lora_wrapper.py`: wrapping a model with LoRA adapters, the LoRA-only optimizer, the saved LoRA settings, and saving and reloading adapters. The model is a small block with query, key, value and classifier layers, so no download is needed.
+
+| Test | What it checks |
+| --- | --- |
+| test_defaults | Default rank, alpha, dropout and bias |
+| test_to_dict_rebuilds_the_same_lora_config | The saved LoRA settings rebuild the same LoraConfig |
+| test_apply_freezes_base_and_trains_adapters | Only the adapters and the classifier are trainable; the model still runs |
+| test_apply_uses_detected_device | Without a device, the detected device is used |
+| test_optimizer_covers_only_trainable_parameters | The AdamW optimizer holds only the trainable parameters, with the given learning rate and weight decay |
+| test_training_step_changes_only_adapters | Training steps change the adapters and leave the base weights alone |
+| test_calls_before_apply_raise | The optimizer and saving need a wrapped model first |
+| test_save_and_load_adapters_round_trip | Saved adapters reload onto a fresh model with the same outputs |
+| test_load_adapters_uses_detected_device | Reloading without a device uses the detected device |
+
 ## test_mask_visualizer.py
 
 Tests `dialogs/ML_image_processing/mask_visualizer.py`: decoding COCO polygons and RLE masks, mask centroids, and the overlay, border and corner-marker drawings, on masks whose centroid is known.
@@ -662,6 +678,58 @@ Tests `ml_core/ml_helpers.py`: the shared point-prompt protocol, category colors
 | test_mask_to_polygon_square_and_hole | A square with a hole gives an outer and an inner polygon |
 | test_mask_to_polygon_drops_small_and_empty | Small regions and empty masks give no polygons |
 | test_add_coco_entries_and_save | Image and annotation entries have the right IDs, area and box, and save to predictions.json |
+
+## test_ml_image_segmentation.py
+
+Tests `ml_core/ml_image_segmentation.py`: the segmentation settings, the missing-file check, the dispatcher for SAM2, SegFormer and YOLO over one or several folders, the season filter, cancel, the summary message, SAM2 category checks, SegFormer errors, and the ROI feature export pass. The inference engines are stand-ins and the stand-in sam2 package is used (sam2_stub.py).
+
+| Test | What it checks |
+| --- | --- |
+| test_settings_from_cfg | Settings are read from the given config; one folder is used when no list is given |
+| test_settings_from_saved_file | Settings are read from the saved site_config.json |
+| test_missing_input_folder_is_reported_and_stops | A missing image folder is reported and nothing is segmented |
+| test_unset_model_file_is_reported | An unset model file is reported and no progress wheel opens |
+| test_unknown_mode_opens_no_wheel | An unknown mode raises an error before the progress wheel opens |
+| test_segformer_one_folder | SegFormer loads once with test-time augmentation and segments the folder; the summary says the category was found in all images |
+| test_sam2_several_folders_get_their_own_output | Several folders each get their own output folder and the counts are added up |
+| test_yolo_per_folder | YOLO runs per folder and missing folders are skipped |
+| test_yolo_without_ultralytics | Without ultralytics the user is told and the wheel closes |
+| test_season_filter | Only images from the selected seasons are segmented |
+| test_summary_messages | No images, category never found, and cancelled runs each get the right message |
+| test_closing_the_wheel_stops_after_the_folder | Closing the progress wheel stops after the current folder and reports the cancel |
+| test_sam2_category_not_in_model | A category the SAM2 model was not trained on is reported with the model's category |
+| test_sam2_category_without_centroids | A category with no training centroids is reported |
+| test_sam2_category_check_skipped | The category check is skipped in test mode or with no category; otherwise the available IDs are listed |
+| test_segformer_engine_cannot_load | A SegFormer model that cannot load is reported as an unexpected error |
+| test_segformer_error_during_run | A SegFormer error during the run is reported and the wheel closes |
+| test_roi_features_after_segmentation | ROI features are exported once for all folders into the shared roi_features folder |
+| test_roi_features_messages | No saved masks, no segmented images, partial results, cancel and failures each give the right message |
+| test_sensor_file_choice | The sensor file comes from the settings, the data folder, a chooser when there are several, or a file dialog when there are none |
+| test_sensor_analysis_report | The sensor analysis report is written beside the images; failures are reported without stopping |
+
+## test_ml_model_training.py
+
+Tests `ml_core/ml_model_training.py`: the training settings, merging categories, the training dispatcher for SAM2, SegFormer (with and without LoRA) and YOLO, and how SegFormer failures are reported in the GUI and from the command line. SegFormer trains for real on the CPU with a very small model; the SAM2 and YOLO trainers are stand-ins.
+
+| Test | What it checks |
+| --- | --- |
+| test_reads_given_settings | Settings come from the given site config |
+| test_reads_saved_settings_file | Settings come from the saved site_config.json, with defaults for missing keys |
+| test_normalize_files | Nested folder and annotation lists are flattened |
+| test_build_unique_categories_merges_and_skips_conflicts | Categories are merged across files; conflicting IDs, names and bad entries are skipped |
+| test_build_unique_categories_unreadable_file | An unreadable annotation file stops SegFormer with a clear error |
+| test_target_category_checks | A missing training category, or one not in the annotation files, stops SegFormer with a clear error |
+| test_sam2_mode_hands_settings_to_trainer | SAM2 mode passes the site config to the SAM2 trainer and makes the output folder |
+| test_unknown_mode | An unknown training mode raises an error |
+| test_yolo_without_ultralytics_says_so | Without ultralytics the user is told and YOLO training does not start |
+| test_yolo_mode_runs_trainer | YOLO mode runs the YOLO trainer |
+| test_segformer_training | SegFormer trains and saves a ranked checkpoint with the categories |
+| test_segformer_training_with_lora | SegFormer with LoRA saves the LoRA settings and adapter weights in the checkpoint |
+| test_run_segformer_lora_defaults | Unset LoRA settings come from the defaults |
+| test_segformer_setup_errors_from_command_line | From the command line, setup errors stop with the message |
+| test_unexpected_segformer_error_from_command_line | From the command line, an unexpected error is wrapped with its cause |
+| test_segformer_error_in_gui_shows_message | In the GUI, SegFormer errors are shown in a message box |
+| test_output_folder_error_is_reported | A models folder that cannot be made is reported |
 
 ## test_model_card.py
 
@@ -976,6 +1044,46 @@ Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture
 | test_with_sensor_columns_failure_returns_rows_unchanged | A sensor correlation failure leaves the features unchanged |
 | test_segmentation_pairs | Images are paired with masks from one or more output folders; missing masks, filters and skipped files are handled |
 
+## test_sam2_trainer.py
+
+Tests `ml_core/sam2_trainer.py`: loss and metric helpers, settings, the full training pipeline (split manifest, seasonal hold-out, prompts, batched training from cached embeddings, validation, checkpoint ranking, re-validation of the best checkpoint, overlays, blob-filter statistics, graphs, report and model card), early stopping, cancel and errors. SAM 2 is replaced by the small stand-in in fake_sam2 (see sam2_stub.py), loaded through the same config file, base checkpoint and predictor calls, so the trainer runs for real on the CPU.
+
+| Test | What it checks |
+| --- | --- |
+| test_normalize_centroid | Centroids are scaled to 0 to 1; a one-pixel image is an error |
+| test_pooled_iou | Pooled IoU with and without sample weights; empty masks give 1 |
+| test_dice_and_iou_from_probabilities | Dice, IoU and the Dice loss match hand-worked values |
+| test_unwrap_mask | A mask is taken out of a list or tuple; one without a mask is an error |
+| test_threshold_optimal_metrics | The F1-optimal threshold, Dice and IoU match hand-worked values |
+| test_settings_from_caller | Settings come from the caller's copy, with batch size at least 1 and the overlay mode in lower case |
+| test_settings_defaults | Missing settings take their defaults; the old batchSize key is read |
+| test_settings_from_hydra_cfg_and_from_disk | Settings come from a Hydra config, or from site_config.json |
+| test_output_folder_failure | A models folder that cannot be made leaves no output folder |
+| test_overlay_policy | Overlays are written every epoch, every N epochs plus the last, or the last only |
+| test_build_unique_categories | Categories are merged; conflicts, bad entries and unreadable files are skipped |
+| test_dedupe_centroids_and_diagnostic_report | Nearby centroids are merged and the centroid report is written |
+| test_full_training_pipeline | A full run writes the split manifest, ranked checkpoints, overlays, metrics, report, model card and configuration; the image encoder is never trained; the foreground ratio is for the training category only |
+| test_two_learning_rates | Each learning rate trains in full and keeps its own checkpoint name and report |
+| test_two_categories | Each category trains in full and keeps its own checkpoint name |
+| test_ground_truth_prompts_and_per_image_encoding | Ground-truth prompts train and validate; images are encoded one at a time when batch encoding fails |
+| test_seasonal_holdout | Hold-out season images are left out and listed in the hold-out CSV |
+| test_legacy_knockout_season_key | The old knockout_season setting still holds out a season |
+| test_holdout_matching_nothing_warns | A hold-out season with no images gives a warning |
+| test_images_without_target_are_skipped | Images without the category are skipped and not retried |
+| test_no_training_category | No training category is an error |
+| test_unknown_training_category | A training category not in the annotations is an error |
+| test_image_removed_after_listing_stops_before_training | An image removed after listing stops training before the model loads |
+| test_no_training_images | No training images stops before the model loads |
+| test_early_stopping_still_writes_overlays | Early stopping ends training and overlays are still written |
+| test_cancel_during_training | Cancelling during training says so and saves nothing |
+| test_cancel_during_validation | Cancelling during validation says so |
+| test_divergence_stops_training | A NaN loss stops training |
+| test_checkpoints_keep_the_best_two | Only the best checkpoints by validation loss are kept and named by rank |
+| test_update_checkpoints_with_blob_filter | Blob-filter results are written into the saved checkpoints |
+| test_blob_filter_distribution | Blob centroids, covariance, kNN threshold and suggested mode are computed |
+| test_blob_filter_mode_suggestion | Few centroids suggest circular, two clusters kNN, one cluster Mahalanobis |
+| test_lr_reduction_is_reported | Learning rate reductions are recorded and reported |
+
 ## test_sandbar_analyzer.py
 
 Tests `Sandbar_Analyzer.py`: image/mask pairing, internal edges inside the eroded mask, edge statistics and the overlay images, on a synthetic sandbar with one known internal edge.
@@ -1038,6 +1146,43 @@ Tests `ml_core/seasonal_only.py`: keeping only images from selected seasons, usi
 | test_filter_seasons_only_partitions | Images are split into kept and excluded for several seasons |
 | test_filter_season_only_single_season | The single-season version gives the same split |
 | test_unparseable_names_are_excluded | Names without a USGS date are excluded |
+
+## test_segformer_trainer.py
+
+Tests `ml_core/segformer_trainer.py`: augmentation, loss selection, metrics, the overlay policy, checkpoint ranking, the checks before training, and full training runs on the CPU (checkpoints, metrics log, overlays, graphs and report, early stopping, cancel and failures). The model is a very small SegFormer with random weights, built in place of the download.
+
+| Test | What it checks |
+| --- | --- |
+| test_build_model_sets_two_classes | The chosen backbone is loaded and given two classes |
+| test_build_model_rejects_unknown_backbone | A backbone other than b0 to b5 is refused |
+| test_build_model_download_failure | A model that cannot be downloaded gives a clear error |
+| test_loss_names | Loss names, including the GUI wording, map to their parts; unknown names use CE + Dice |
+| test_compute_loss_sums_parts_and_uses_target_class_for_dice | The loss parts are added; Dice uses the target class |
+| test_iou_and_precision_recall | IoU, precision, recall and F1 match hand-worked values |
+| test_overlay_policy | Overlays are written every epoch, every N epochs plus the last, or the last only |
+| test_augmentation_off_returns_the_same_pixels | With augmentation off, the image and mask are unchanged |
+| test_flips_move_image_and_mask_together | Flips move the image and mask together |
+| test_rotation_keeps_mask_labels_whole | Rotation keeps mask labels whole and image values in range |
+| test_preflight_needs_gpu | Training without a GPU is refused |
+| test_preflight_turns_amp_off_and_makes_output_folder | Mixed precision is turned off where unsupported and the output folder is made |
+| test_preflight_errors | No output folder or no training category is refused |
+| test_preflight_output_folder_cannot_be_made | An output folder that cannot be made is reported |
+| test_checkpoints_keep_the_best_by_validation_loss | Only the best checkpoints by validation loss are kept, named by rank, with the threshold saved |
+| test_final_and_unranked_checkpoint_names | Final and unranked checkpoints are named by epoch and learning rate |
+| test_full_training_run | A full run writes checkpoints, the metrics log, overlays, graphs and report, and leaves deterministic mode as it was |
+| test_training_images_stay_normalized | Training images reach the model normalized, as in validation and inference |
+| test_lr_scheduler_and_overlays_every_epoch | The LR scheduler runs and overlays are written every epoch |
+| test_early_stopping | Early stopping ends training and overlays are still written |
+| test_cancel_before_first_epoch | Cancelling before the first epoch saves nothing |
+| test_cancel_during_validation | Cancelling during validation stops and overlays are still written |
+| test_non_finite_loss_stops_training | A NaN loss stops training with a clear error |
+| test_unexpected_error_is_reported_with_epoch | An unexpected error is reported with its epoch |
+| test_report_failure_keeps_checkpoints | If the report fails, the checkpoints are kept and the error says so |
+| test_too_few_images_for_validation | Too few images for a validation set is a clear error |
+| test_unknown_category | A category not in the annotations is a clear error |
+| test_model_without_target_class | A model with no target class is refused |
+| test_evaluate_with_perfect_predictions | Perfect predictions give accuracy, IoU, Dice and F1 of 1 |
+| test_evaluate_with_no_images | An empty validation set is a clear error |
 
 ## test_sensor_image_correlator.py
 
@@ -1408,3 +1553,30 @@ Tests `utils/Visualization.py`: SAM2 mask drawing helpers and mask-to-polygon co
 | test_show_mask | Masks are drawn with and without borders |
 | test_points_and_box | Positive and negative points and the box are drawn |
 | test_show_masks_saves_the_picture | The picture is saved and closed |
+
+## test_yolo_trainer.py
+
+Tests `ml_core/yolo_trainer.py`: COCO polygons to YOLO labels, the YOLO dataset layout, settings, training one or more learning rates in the background thread, results.csv, validation pixel statistics and overlays, the checkpoint, graphs and report, cancel and errors. Ultralytics is a stand-in; when the real package is installed, one test checks the layout with Ultralytics' own label-path rule.
+
+| Test | What it checks |
+| --- | --- |
+| test_polygon_to_yolo | Polygons are scaled to 0 to 1 and clamped; odd, short and empty polygons are handled |
+| test_label_files_from_coco | One label file per image; unknown categories and missing images are skipped; image size is read when missing |
+| test_dataset_layout_lets_ultralytics_find_every_label | Images sit under images/ and labels under labels/ so Ultralytics finds every label; images are hard links |
+| test_images_are_copied_when_a_link_is_not_possible | Images are copied when a hard link is not possible |
+| test_dataset_from_two_folders_keeps_first_of_same_name | Images with the same name in two folders are used once; a missing annotation file is skipped |
+| test_dataset_without_images | No images is a clear error and leaves no staging folder |
+| test_real_ultralytics_finds_the_labels | With ultralytics installed, its own rule finds every label |
+| test_settings | Settings are read and the validation split is kept between 10% and 40% |
+| test_training_two_learning_rates | Each learning rate trains on the dataset, gets its own checkpoint, overlays, graphs and report; the dataset folder is removed afterwards |
+| test_cancel_stops_remaining_learning_rates | Closing the wheel stops training, skips the remaining learning rates and removes the dataset folder |
+| test_worker_stop_request_reaches_ultralytics | A stop request reaches the Ultralytics trainer |
+| test_worker_marks_stop_at_epoch_end | The worker reports epochs and batches and stops at the end of the epoch |
+| test_training_error_is_reported | A training error is reported and no checkpoint is saved |
+| test_base_weights_missing | Missing base weights are a clear error and the dataset folder is removed |
+| test_base_weights_by_full_path | Base weights given by full path are used |
+| test_ultralytics_not_installed | Without ultralytics, training stops with an install message |
+| test_nothing_to_train | No folders or no categories stops with a message |
+| test_results_csv_with_box_columns | results.csv is read with box columns when mask columns are missing |
+| test_no_graphs_without_epochs | No epochs means no graphs |
+| test_categories_merge | Categories are merged; conflicts, bad entries and unreadable files are skipped |

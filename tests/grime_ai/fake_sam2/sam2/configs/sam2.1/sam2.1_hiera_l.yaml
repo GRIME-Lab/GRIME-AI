@@ -1,0 +1,8 @@
+# Stand-in SAM 2.1 config for the GRIME AI tests. The keys GRIME AI strips before building the model are kept here
+# so the tests check that they are removed.
+model:
+  _target_: sam2.modeling.sam2_base.SAM2Base
+  embed_dim: 8
+  no_obj_embed_spatial: true
+  use_signed_tpos_enc_to_obj_ptrs: true
+  device: cuda

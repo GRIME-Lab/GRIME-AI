@@ -1036,16 +1036,10 @@ class SegFormerTrainer:
                         self.cancelled = True
                         break
 
-                    # Apply augmentation to training data
-                    if self.cfg.use_augmentation:
-                        augmented_imgs = []
-                        augmented_masks = []
-                        for i in range(imgs.size(0)):
-                            aug_img, aug_mask = apply_augmentation(imgs[i], masks[i], self.cfg)
-                            augmented_imgs.append(aug_img)
-                            augmented_masks.append(aug_mask)
-                        imgs = torch.stack(augmented_imgs)
-                        masks = torch.stack(augmented_masks)
+                    # Augmentation is applied by MultiCocoTargetDataset (training split only),
+                    # before normalization. Augmenting again here would run on normalized
+                    # tensors, whose PIL round trip wraps negative values and drops the
+                    # normalization that validation and inference use.
 
                     imgs = imgs.to(self.cfg.device, non_blocking=True)
                     masks = masks.to(self.cfg.device, non_blocking=True)
@@ -1058,11 +1052,15 @@ class SegFormerTrainer:
 
                     @contextmanager
                     def allow_nondeterminism():
+                        # Restore the caller's setting afterwards rather than forcing
+                        # deterministic mode on for the rest of the session.
+                        was_on = torch.are_deterministic_algorithms_enabled()
+                        was_warn_only = torch.is_deterministic_algorithms_warn_only_enabled()
                         torch.use_deterministic_algorithms(False)
                         try:
                             yield
                         finally:
-                            torch.use_deterministic_algorithms(True, warn_only=True)
+                            torch.use_deterministic_algorithms(was_on, warn_only=was_warn_only)
 
                     with allow_nondeterminism():
                         with torch.amp.autocast(device_utils._type_of(self.cfg.device),
