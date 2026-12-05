@@ -1259,9 +1259,9 @@ def _get_editor_class():
 
         @staticmethod
         def _top_level_selection(tree):
-            root = tree.invisibleRootItem()
-            top = {root.child(i) for i in range(root.childCount())}
-            return [it for it in tree.selectedItems() if it in top]
+            # QTreeWidgetItem is not hashable, so top-level items are found by
+            # having no parent rather than by set membership.
+            return [it for it in tree.selectedItems() if it.parent() is None]
 
         def _names_in(self, tree):
             return [(it.data(0, Qt.UserRole) or it.text(0))

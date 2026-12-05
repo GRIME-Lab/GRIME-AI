@@ -34,7 +34,7 @@ from appcore.App_Utils import App_Utils
 from appcore.nitrateData import nitrateData
 from appcore.siteData import siteData
 from appcore.dialogs.api_keys import APIKeyManager
-from ..app_identity import DOWNLOADS_DIR
+from ..app_identity import DOWNLOADS_DIR, SCRATCHPAD_DIR
 
 SERVER = 'https://data.neonscience.org/api/v0/'  # default; overridden per-instance by APIKeyManager
 
@@ -380,6 +380,7 @@ class  NEON_API:
     def FetchData(self, SiteCode, strProduct, strStartDate, strEndDate, downloadsFilePath):
 
         nError = 0
+        self.last_error = ""
 
         print("=== FetchData called ===")
         print("Initial args:")
@@ -403,7 +404,9 @@ class  NEON_API:
             os.makedirs(self.dest)
 
         # JES OVERRIDE DOWNLOAD PATH DUE TO WINDOWS FILE PATH LENGTH LIMITATION.
-        scratchPath = os.path.normpath(JsonEditor().getValue("Scratchpad_folder"))
+        # Falls back to the standard Scratchpad folder when the setting has not been written yet
+        scratchPath = os.path.normpath(JsonEditor().getValue("Scratchpad_folder") or str(SCRATCHPAD_DIR))
+        os.makedirs(scratchPath, exist_ok=True)
         print("Scratchpad_folder override:", scratchPath)
 
         strProduct = 'DP1.' + strProduct.split('.')[1] + '.001'
@@ -470,6 +473,11 @@ class  NEON_API:
                 for filename in os.listdir(src):
                     shutil.move(os.path.join(src, filename), self.dest)
                 shutil.rmtree(os.path.join(scratchPath, foldername))
+            else:
+                # Nothing was stacked, so nothing reached the destination folder
+                self.last_error = f"NEON returned no stacked files for {strProduct} at {SiteCode}"
+                print(self.last_error)
+                nError = -1
 
             progressBar.setValue(100)
 
@@ -482,6 +490,7 @@ class  NEON_API:
         except Exception as e:
             print("Exception occurred in FetchData:", e)
             traceback.print_exc()
+            self.last_error = f"NEON download failed: {e}"
             nError = -1
 
         progressBar.close()
@@ -603,12 +612,6 @@ class  NEON_API:
         nitrateList = []
         fields = []
         rows = []
-
-        with open(filename, 'r') as data:
-            dict_Reader = csv.DictReader(data)
-            ordered_dict_from_csv = list(dict_Reader)[0]
-            dict_from_csv = dict(ordered_dict_from_csv)
-            keys = dict_from_csv.keys()
 
         # READ CSV FILE
         with open(filename, 'r') as csvfile:

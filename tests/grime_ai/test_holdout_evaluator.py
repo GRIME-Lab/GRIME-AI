@@ -7,14 +7,19 @@
 # Created: Dec 3, 2026
 # License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
 
-"""ml_core/holdout_evaluator.py: holdout-season image selection, prompts, metrics, overlays, CSV and PDF report.
+"""ml_core/holdout_evaluator.py: holdout-season image selection, prompts, metrics, overlays, CSV and PDF report, and
+the full run against a checkpoint.
 
-The SAM 2 model itself is not run; every step around it is tested. Images use real USGS names
+The full run uses a stand-in for sam2, hydra and omegaconf: a small predictor whose output is set by each test, so
+the checkpoint loading, model build, per-image loop, skips, cancel and progress bar are all exercised without SAM 2. Images use real USGS names
 (Missouri River at Hermann) so seasons come from the file names. Skipped when torch is not installed.
 """
 import csv
+import importlib.machinery
 import importlib.util
 import json
+import sys
+import types
 
 import cv2
 import numpy as np
@@ -154,3 +159,216 @@ def test_run_requires_sam2(tmp_path):
         pytest.skip("sam2 is installed")
     with pytest.raises(ImportError, match="sam2"):
         evaluator(tmp_path).run()
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Full run with a stand-in SAM 2
+# ----------------------------------------------------------------------------------------------------------------------
+class FakeModel:
+    def __init__(self, log):
+        self.log = log
+
+    def load_state_dict(self, state, strict=True):
+        self.log["loaded"] = (sorted(state), strict)
+
+    def to(self, device):
+        self.log["device"] = str(device)
+        return self
+
+    def eval(self):
+        self.log["eval"] = True
+
+
+class FakePredictor:
+    """Answers predict() with log["answer"](image): (masks, scores, low_res_logits) or an exception to raise."""
+
+    def __init__(self, log):
+        self.log = log
+        self.image = None
+
+    def set_image(self, image):
+        self.image = image
+        self.log["images"].append(image.shape)
+
+    def predict(self, point_coords, point_labels, multimask_output):
+        self.log["prompts"].append((point_coords.tolist(), point_labels.tolist(), multimask_output))
+        answer = self.log["answer"](self.image)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def predict_all(image):
+    """Every pixel predicted as water, at a quarter of the image size (low-res logits)."""
+    h, w = image.shape[:2]
+    return np.ones((1, h, w), bool), np.array([0.9]), np.full((1, h // 4, w // 4), 10.0, np.float32)
+
+
+class FakeProgress:
+    def __init__(self):
+        self.calls = []
+
+    def setWindowTitle(self, title):
+        self.calls.append(("title", title))
+
+    def setRange(self, lo, hi):
+        self.calls.append(("range", lo, hi))
+
+    def setValue(self, value):
+        self.calls.append(("value", value))
+
+    def values(self):
+        return [c[1] for c in self.calls if c[0] == "value"]
+
+
+@pytest.fixture
+def fake_sam2(tmp_path, monkeypatch):
+    log = {"images": [], "prompts": [], "answer": predict_all}
+    pkg = tmp_path / "fake_sam2" / "sam2"
+    (pkg / "configs" / "sam2.1").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+
+    class OmegaConf:
+        @staticmethod
+        def load(path):
+            log["cfg_file"] = path
+            return types.SimpleNamespace(model={"_target_": "sam2.SAM2Base", "image_size": 1024, "device": "cuda",
+                                                "no_obj_embed_spatial": True,
+                                                "use_signed_tpos_enc_to_obj_ptrs": True})
+
+        @staticmethod
+        def to_container(cfg, resolve=True):
+            return dict(cfg)
+
+        @staticmethod
+        def create(cfg):
+            log["cfg"] = cfg
+            return cfg
+
+    def instantiate(cfg, _recursive_=True):
+        return FakeModel(log)
+
+    sam2 = types.ModuleType("sam2")
+    sam2.__spec__ = importlib.machinery.ModuleSpec("sam2", None, origin=str(pkg / "__init__.py"))
+    predictor = types.ModuleType("sam2.sam2_image_predictor")
+    predictor.SAM2ImagePredictor = lambda model: FakePredictor(log)
+    omegaconf = types.ModuleType("omegaconf")
+    omegaconf.OmegaConf = OmegaConf
+    hydra = types.ModuleType("hydra")
+    hydra_utils = types.ModuleType("hydra.utils")
+    hydra_utils.instantiate = instantiate
+    hydra.utils = hydra_utils
+    for name, module in [("sam2", sam2), ("sam2.sam2_image_predictor", predictor), ("omegaconf", omegaconf),
+                         ("hydra", hydra), ("hydra.utils", hydra_utils)]:
+        monkeypatch.setitem(sys.modules, name, module)
+    log["pkg"] = pkg
+    return log
+
+
+@pytest.fixture
+def checkpoint(tmp_path):
+    path = tmp_path / "Hermann_sam2.torch"
+    torch.save({"site_name": "MO_Hermann", "categories": [{"id": 1, "name": "Water"}, {"id": 2, "name": "Soil"}],
+                "blob_filter_radius": 0.01, "model_state_dict": {"image_encoder.w": torch.zeros(2)}}, path)
+    return path
+
+
+def truth_masks(ev):
+    """Ground-truth water masks by file name, as the evaluator builds them."""
+    dataset = ev.dataset_util.load_images_and_annotations(ev.image_dirs, ev.annotation_paths, "Water")
+    index = ev.dataset_util.build_annotation_index(dataset)
+    return {p.name: m for p, m, _ in ev._collect_eval_pairs(dataset, index, 1)}
+
+
+def run_evaluator(tmp_path, usgs_dataset, checkpoint, seasons=("Winter", "Summer"), category="Water", **kw):
+    folder, ann_path = usgs_dataset
+    ev = HoldoutEvaluator(str(checkpoint), [str(folder)], [str(ann_path)], list(seasons), category,
+                          str(tmp_path / "out"), **kw)
+    return ev, ev.run()
+
+
+def test_run_end_to_end(tmp_path, usgs_dataset, checkpoint, fake_sam2):
+    bar = FakeProgress()
+    ev, agg = run_evaluator(tmp_path, usgs_dataset, checkpoint, progressBar=bar)
+    assert fake_sam2["cfg_file"] == str(fake_sam2["pkg"] / "configs" / "sam2.1" / "sam2.1_hiera_l.yaml")
+    assert fake_sam2["cfg"] == {"_target_": "sam2.SAM2Base", "image_size": 1024}
+    assert fake_sam2["loaded"] == (["image_encoder.w"], False) and fake_sam2["eval"]
+    assert fake_sam2["images"] == [(20, 20, 3), (20, 20, 3)]
+    assert all(labels == [1] and multi is False for _, labels, multi in fake_sam2["prompts"])
+
+    # Every pixel predicted: recall is perfect and precision is the water fraction of the image
+    mask = truth_masks(ev)[WINTER]
+    water = mask.sum() / mask.size
+    assert agg["n_images"] == 2 and agg["seasons"] == ["Winter", "Summer"]
+    assert agg["recall"] == 1.0 and agg["precision"] == pytest.approx(water, abs=1e-3)
+
+    out = ev.output_dir
+    with open(out / f"{ev.timestamp}_MO_Hermann_holdout_metrics.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert sorted(r["filename"] for r in rows[:2]) == sorted([WINTER, SUMMER]) and rows[2]["filename"] == "AGGREGATE"
+    assert {r["season"] for r in rows[:2]} == {"Winter", "Summer"}
+    assert len(list((out / "overlays").iterdir())) == 2
+    if importlib.util.find_spec("fpdf"):
+        assert (out / f"{ev.timestamp}_MO_Hermann_holdout_report.pdf").is_file()
+    assert bar.calls[0] == ("title", "Holdout Validation \u2014 MO_Hermann \u2014 Winter, Summer")
+    assert ("range", 0, 2) in bar.calls and bar.values() == [0, 0, 1, 2]
+
+
+def test_run_prediction_matches_truth(tmp_path, usgs_dataset, checkpoint, fake_sam2):
+    folder, _ = usgs_dataset
+    truth = {}
+
+    def exact(image):
+        mask = truth["mask"]
+        return mask[None].astype(bool), np.array([0.8]), np.where(mask > 0, 10.0, -10.0)[None].astype(np.float32)
+
+    ev = HoldoutEvaluator(str(checkpoint), [str(folder)], [str(usgs_dataset[1])], ["Winter"], "Water",
+                          str(tmp_path / "out"), save_overlays=False)
+    truth["mask"] = truth_masks(ev)[WINTER]
+    fake_sam2["answer"] = exact
+    agg = ev.run()
+    assert (agg["dice"], agg["iou"], agg["precision"], agg["recall"], agg["n_images"]) == (1.0, 1.0, 1.0, 1.0, 1)
+    assert not (ev.output_dir / "overlays").exists()
+
+
+def test_run_unknown_category(tmp_path, usgs_dataset, checkpoint, fake_sam2):
+    with pytest.raises(ValueError, match=r"'Sky' not found in checkpoint. Available: \['Water', 'Soil'\]"):
+        run_evaluator(tmp_path, usgs_dataset, checkpoint, category="Sky")
+
+
+def test_run_no_images_in_holdout_seasons(tmp_path, usgs_dataset, checkpoint, fake_sam2):
+    ev, agg = run_evaluator(tmp_path, usgs_dataset, checkpoint, seasons=["Spring"])
+    assert agg is None and fake_sam2["images"] == [] and list(ev.output_dir.iterdir()) == []
+
+
+def test_run_cancelled(tmp_path, usgs_dataset, checkpoint, fake_sam2):
+    folder, ann_path = usgs_dataset
+    ev = HoldoutEvaluator(str(checkpoint), [str(folder)], [str(ann_path)], ["Winter", "Summer"], "Water",
+                          str(tmp_path / "out"))
+    ev.progress_bar_closed = True
+    assert ev.run() is None and fake_sam2["images"] == [] and list(ev.output_dir.iterdir()) == []
+
+
+def test_run_skips_failed_images_and_finishes_progress(tmp_path, usgs_dataset, checkpoint, fake_sam2):
+    folder, _ = usgs_dataset
+    (folder / WINTER).write_bytes(b"not an image")
+    bar = FakeProgress()
+    ev, agg = run_evaluator(tmp_path, usgs_dataset, checkpoint, progressBar=bar)
+    assert agg["n_images"] == 1 and fake_sam2["images"] == [(20, 20, 3)]
+    assert bar.values()[-1] == 2
+
+
+@pytest.mark.parametrize("answer", [RuntimeError("CUDA out of memory"),
+                                    (np.zeros((0, 20, 20), bool), np.array([]), np.zeros((0, 5, 5)))])
+def test_run_with_no_usable_prediction_returns_none(tmp_path, usgs_dataset, checkpoint, fake_sam2, answer):
+    fake_sam2["answer"] = lambda image: answer
+    bar = FakeProgress()
+    ev, agg = run_evaluator(tmp_path, usgs_dataset, checkpoint, progressBar=bar)
+    assert agg is None and len(fake_sam2["prompts"]) == 2 and bar.values()[-1] == 2
+    assert not list(ev.output_dir.glob("*.csv"))
+
+
+def test_run_skips_image_without_centroid(tmp_path, usgs_dataset, checkpoint, fake_sam2, monkeypatch):
+    monkeypatch.setattr(HoldoutEvaluator, "_build_centroid_prompt", lambda self, mask: (None, None))
+    ev, agg = run_evaluator(tmp_path, usgs_dataset, checkpoint)
+    assert agg is None and fake_sam2["prompts"] == []

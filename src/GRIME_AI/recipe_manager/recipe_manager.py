@@ -721,6 +721,9 @@ class RecipeManagerDialog(QDialog):
             return
         if text and text != self._current.name and text in self.store.names():
             return  # ignore collisions silently; validated on save
+        # Renaming the active recipe keeps it active under its new name.
+        if self.store.active_name == self._current.name:
+            self.store.active_name = text
         self._current.name = text
         self._mark_dirty()
         self._touch_current()
@@ -941,10 +944,7 @@ class RecipeManagerDialog(QDialog):
         when the draft actually has content."""
         d = self._current
         has_content = bool(d and (d.name.strip() or d.root
-                                  or d.image_input or d.data_input or d.composites
-                                  or d.videos or d.gifs or d.models
-                                  or d.usgs or d.neon
-                                  or d.ml_images or d.ml_test_images))
+                                  or any(getattr(d, attr) for attr, _ in PATH_FIELDS)))
         if not has_content:
             return True
         return QMessageBox.question(

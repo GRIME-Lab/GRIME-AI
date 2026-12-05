@@ -8,8 +8,8 @@
 # License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
 
 """utils/site_config_manager.py: the site config editor's core and command line: split checks, file round trips,
-training-folder discovery, label consistency, training categories and the CLI flags. The GUI editor is left for
-the GUI tests.
+training-folder discovery, label consistency, training categories and the CLI flags. The editor window is tested in
+test_site_config_editor.py.
 
 Datasets are small generated folders, each with an instances_default.json and the images it lists. Category
 names come from the sevmveblack PhenoCam annotations.
