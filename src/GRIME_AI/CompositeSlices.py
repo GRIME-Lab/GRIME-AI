@@ -38,12 +38,12 @@ class CompositeSlices:
         """
         Crops the region defined by slice_rect from the given image.
         """
-        return image.crop((
-            self.slice_rect.left(),
-            self.slice_rect.top(),
-            self.slice_rect.right(),
-            self.slice_rect.bottom()
-        ))
+        # PIL's crop box is (left, top, right, bottom) with right and bottom EXCLUDED, while QRect's
+        # right() and bottom() are the last column and row INSIDE the rectangle (left + width - 1).
+        # Using right()/bottom() cut one column and row off every slice, leaving a black line between
+        # slices in the composite.
+        r = self.slice_rect
+        return image.crop((r.left(), r.top(), r.left() + r.width(), r.top() + r.height()))
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
@@ -106,8 +106,9 @@ class CompositeSlices:
             with Image.open(image_file.fullPathAndFilename) as image:
                 cropped_image = self.crop_side(image)
 
-            # Paste the slice into the composite
-            paste_x = (i % filesPerImage[current_image_index]) * cropped_image.width
+            # Paste the slice into the composite. Position within THIS composite: i % filesPerImage put the
+            # slices of the last, shorter composite in the wrong places.
+            paste_x = slice_count * cropped_image.width
             composite_image.paste(cropped_image, (paste_x, 0))
             slice_count += 1
 

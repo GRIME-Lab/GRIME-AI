@@ -74,3 +74,110 @@ def test_choose_cutoff_falls_back_with_too_few_images(textured_image):
     cutoff, cutoff_ring, _ = fu.choose_blur_cutoff(powers)
     assert cutoff == fu.DEFAULT_BLUR_CUTOFF
     assert cutoff_ring is None
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Blur calibration from ring powers
+# ----------------------------------------------------------------------------------------------------------------------
+NUM_RINGS = 8
+
+
+def ring_powers(n, high_fraction, spread=0.0, seed=0):
+    """Rows of ring power: the top half of the rings hold `high_fraction` of the total (plus noise)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for _ in range(n):
+        f = np.clip(high_fraction + rng.normal(0, spread), 0.01, 0.99)
+        row = np.r_[np.full(NUM_RINGS // 2, (1 - f) / (NUM_RINGS // 2)), np.full(NUM_RINGS // 2, f / (NUM_RINGS // 2))]
+        rows.append(row)
+    return np.array(rows)
+
+
+def test_blur_scores_at():
+    p = np.array([[1.0, 1.0, 2.0], [0.0, 0.0, 0.0]])
+    np.testing.assert_allclose(fu.blur_scores_at(p, 1), [0.75, 0.0])
+    np.testing.assert_allclose(fu.blur_scores_at(p, 2), [0.5, 0.0])
+
+
+def test_choose_cutoff_finds_the_boundary_that_separates_blurry_images():
+    sharp = ring_powers(40, 0.6, spread=0.01)
+    blurry = ring_powers(4, 0.1, spread=0.01, seed=1)
+    cutoff, ring, separations = fu.choose_blur_cutoff(np.vstack([sharp, blurry]))
+    assert ring is not None and separations.shape == (NUM_RINGS,) and np.isnan(separations[0])
+    assert cutoff == ring / NUM_RINGS * fu.NYQUIST
+    assert ring == int(np.nanargmax(separations))
+
+
+def test_choose_cutoff_with_no_spread_falls_back():
+    cutoff, ring, separations = fu.choose_blur_cutoff(ring_powers(40, 0.5))
+    assert (cutoff, ring) == (fu.DEFAULT_BLUR_CUTOFF, None) and np.isnan(separations).all()
+
+
+def test_choose_cutoff_needs_a_2d_array():
+    assert fu.choose_blur_cutoff(np.ones(50)) == (fu.DEFAULT_BLUR_CUTOFF, None, None)
+
+
+def test_calibrate_blur_bounds_separated_sets():
+    good, blurry = ring_powers(20, 0.6, 0.02), ring_powers(20, 0.1, 0.02, seed=1)
+    cal = fu.calibrate_blur_bounds(good, blurry, k=3.0)
+    assert cal["num_bins"] == NUM_RINGS and 1 <= cal["cutoff_ring"] < NUM_RINGS
+    assert cal["cutoff"] == cal["cutoff_ring"] / NUM_RINGS * fu.NYQUIST
+    assert cal["good_median"] > cal["good_bound"] > cal["blurry_bound"] > cal["blurry_median"]
+    assert cal["overlap"] is False
+
+
+def test_calibrate_blur_bounds_overlap():
+    cal = fu.calibrate_blur_bounds(ring_powers(20, 0.5, 0.1), ring_powers(20, 0.45, 0.1, seed=1))
+    assert cal["overlap"] is True
+
+
+def test_calibrate_blur_bounds_without_spread_uses_the_gap():
+    cal = fu.calibrate_blur_bounds(ring_powers(5, 0.6), ring_powers(5, 0.2))
+    assert cal["good_bound"] == cal["good_median"] and cal["blurry_bound"] == cal["blurry_median"]
+
+
+@pytest.mark.parametrize("good, blurry", [
+    (ring_powers(5, 0.2), ring_powers(5, 0.6)),          # "blurry" images are the sharper ones
+    (np.ones((0, NUM_RINGS)), ring_powers(5, 0.2)),
+    (ring_powers(5, 0.6), np.ones((5, NUM_RINGS + 1))),
+    (np.ones(NUM_RINGS), ring_powers(5, 0.2)),
+])
+def test_calibrate_blur_bounds_cannot_separate(good, blurry):
+    assert fu.calibrate_blur_bounds(good, blurry) is None
+
+
+CAL = {"overlap": False, "good_median": 0.6, "blurry_median": 0.1, "good_bound": 0.5, "blurry_bound": 0.2}
+
+
+def test_calibrated_threshold_with_overlap_uses_the_medians_midpoint():
+    thr, text = fu.calibrated_blur_threshold([0.4] * 50, {**CAL, "overlap": True})
+    assert thr == pytest.approx(0.35) and "overlap" in text
+
+
+def test_calibrated_threshold_with_few_images_uses_the_bounds_midpoint():
+    thr, text = fu.calibrated_blur_threshold([0.4] * 3, CAL)
+    assert thr == pytest.approx(0.35) and "too few images" in text
+
+
+@pytest.mark.parametrize("center, expected", [(0.9, 0.5), (0.1, 0.2), (0.45, None)])
+def test_calibrated_threshold_keeps_the_folder_threshold_within_the_bounds(center, expected):
+    scores = center + np.r_[np.linspace(-0.01, 0.01, fu.MIN_IMAGES_FOR_AUTO_CUTOFF)]
+    thr, text = fu.calibrated_blur_threshold(scores, CAL)
+    _, folder_thr = fu.flag_blurry(scores)
+    assert thr == pytest.approx(expected if expected is not None else folder_thr)
+    assert "within calibrated bounds" in text
+
+
+def test_calibrated_threshold_with_identical_scores_uses_the_bounds_midpoint():
+    thr, _ = fu.calibrated_blur_threshold([0.4] * fu.MIN_IMAGES_FOR_AUTO_CUTOFF, CAL)
+    assert thr == pytest.approx(0.35)
+
+
+def test_flag_blurry_without_spread_flags_nothing():
+    flags, threshold = fu.flag_blurry([0.5, 0.5, 0.5])
+    assert not flags.any() and threshold is None
+
+
+def test_radial_profile_of_tiny_image_has_empty_rings():
+    profile = fu.fft_radial_profile(np.random.default_rng(0).random((4, 4)), num_bins=64)
+    assert profile.shape == (64,) and (profile == 0).any()
