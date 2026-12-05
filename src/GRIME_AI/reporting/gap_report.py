@@ -165,14 +165,23 @@ def analyze(source, tz_name: Optional[str] = None,
 
     # Snap each capture to its nearest cadence slot (absorbs clock jitter).
     by_day: dict = defaultdict(set)
+    capture_days = set()         # dates as captured, before any midnight roll-over
     for ts in parsed:
+        capture_days.add(ts.date())
         mod = ts.hour * 60 + ts.minute + (1 if ts.second >= 30 else 0)
-        by_day[ts.date()].add(round(mod / cadence) * cadence)
+        slot = round(mod / cadence) * cadence
+        day = ts.date()
+        if slot >= 24 * 60:          # e.g. 23:59:50 snaps to the next day's 00:00 capture
+            slot -= 24 * 60
+            day += timedelta(days=1)
+        by_day[day].add(slot)
 
     w0, w1 = _daily_window(by_day, cadence)
     slots = list(range(w0, w1 + 1, cadence))
 
-    first, last = min(by_day), max(by_day)
+    # The report ends on the last capture date: a final 23:59:50 capture rolled to the next day's
+    # 00:00 would otherwise add a day that is all missing except that one slot.
+    first, last = min(by_day), max(capture_days)
     all_days = [first + timedelta(days=i)
                 for i in range((last - first).days + 1)]
 

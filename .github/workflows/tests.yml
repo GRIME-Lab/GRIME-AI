@@ -35,7 +35,7 @@ jobs:
           python -m pip install --upgrade pip
           # CPU-only PyTorch: the tests need no GPU, and the CPU wheels are far smaller.
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install numpy opencv-python-headless scikit-image scipy PyWavelets pillow tqdm PyQt5 pandas requests openpyxl scikit-learn matplotlib seaborn piexif exifreader pycocotools fpdf2 bs4 html5lib neonutilities pytz pytest pytest-cov
+          pip install numpy opencv-python-headless scikit-image scipy PyWavelets pillow tqdm PyQt5 pandas requests openpyxl scikit-learn matplotlib seaborn imageio piexif exifreader pycocotools fpdf2 bs4 html5lib neonutilities pytz pytest pytest-cov
 
       - name: Run tests
         run: python -m pytest -v tests --junitxml=test-results.xml --cov=GRIME_AI --cov-report=term-missing --cov-report=html

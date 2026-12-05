@@ -2,6 +2,22 @@
 
 Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`. Tests that use the `user_root` fixture run in a temporary GRIME-AI folder, never the real one.
 
+## test_api_key_manager.py
+
+Tests `dialogs/api_keys/api_key_manager.py`: NEON and USGS key storage, defaults, saving, clearing and command-line overrides, in a temporary GRIME-AI settings folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_defaults | No keys and the default endpoints; nothing written until a save |
+| test_save_and_reload | Saved keys and endpoints read back, trimmed |
+| test_save_leaves_unspecified_values_unchanged | Saving one value leaves the others |
+| test_blank_values_read_as_unset | Blank values read as not set |
+| test_clear | Clearing removes the chosen keys and keeps the endpoints |
+| test_cli_overrides_are_not_saved | Command-line keys apply to the session only |
+| test_cli_raw_value_wins_over_file | A key given directly wins over a key file |
+| test_cli_missing_key_file | A missing key file is reported and ignored |
+| test_settings_folder_fallback | Keys are stored in the GRIME-AI Settings folder |
+
 ## test_api_key_verifier.py
 
 Tests `dialogs/api_keys/api_key_verifier.py`: NEON token and USGS key checks, request headers, result lines and rate-limit notes. HTTP requests are replaced by recorded responses; no network access.
@@ -246,6 +262,19 @@ Tests `dialogs/color_segmentation/color_seg_roi_coco_export.py`: Color Segmentat
 | test_other_coco_files | Other COCO files: longest polygon kept, flat polygons and boxes read, RLE skipped |
 | test_load_errors | A file with no images or no usable ROIs is an error |
 
+## test_composite_slices.py
+
+Tests `CompositeSlices.py`: one strip per image placed side by side, split into several files when the composite would exceed the JPEG width limit. Images are synthetic, each a single known gray level.
+
+| Test | What it checks |
+| --- | --- |
+| test_crop_takes_exactly_the_rectangle | Each strip is exactly the chosen rectangle |
+| test_composite_places_one_full_strip_per_image | Strips are placed side by side in image order with no gaps |
+| test_widths_split_at_the_jpeg_limit | Wide composites split under the JPEG limit with every strip accounted for |
+| test_narrow_composite_is_one_image | A narrow composite is one image |
+| test_equal_split_option | The equal-split option divides the width evenly |
+| test_split_composite_keeps_every_strip_in_order | Split composites keep every strip, in order, including the shorter last file |
+
 ## test_convergence_analysis.py
 
 Tests `ml_core/convergence_analysis.py`: trend fitting, noise, meaningful-improvement projection and early-stopping bookkeeping, on loss curves built from known formulas.
@@ -336,7 +365,7 @@ Tests `exifData.py` (EXIFData): reading EXIF date and time from small generated 
 
 ## test_fft_utils.py
 
-Tests `utils/fft_utils.py`: FFT utilities used for blur triage and texture features.
+Tests `utils/fft_utils.py`: FFT utilities used for blur triage and texture features, and blur calibration from Good and Blurry images.
 
 | Test | What it checks |
 | --- | --- |
@@ -350,10 +379,24 @@ Tests `utils/fft_utils.py`: FFT utilities used for blur triage and texture featu
 | test_ring_power_scores_match_direct_score | Scoring from ring powers equals the direct score at that frequency |
 | test_flag_blurry_flags_outliers | Blurry outliers in a set are flagged |
 | test_choose_cutoff_falls_back_with_too_few_images | The cutoff falls back to the default when there are too few images |
+| test_blur_scores_at | Blur scores from ring powers at a given cutoff; an image with no power scores 0 |
+| test_choose_cutoff_finds_the_boundary_that_separates_blurry_images | The automatic cutoff is the ring boundary that best separates blurry images |
+| test_choose_cutoff_with_no_spread_falls_back | Identical images fall back to the default cutoff |
+| test_choose_cutoff_needs_a_2d_array | Wrongly shaped input falls back to the default cutoff |
+| test_calibrate_blur_bounds_separated_sets | Labeled Good and Blurry sets give ordered bounds and a cutoff |
+| test_calibrate_blur_bounds_overlap | Overlapping sets are reported as overlapping |
+| test_calibrate_blur_bounds_without_spread_uses_the_gap | With no spread, the bounds are the medians |
+| test_calibrate_blur_bounds_cannot_separate | Inseparable, empty or mismatched sets give no calibration |
+| test_calibrated_threshold_with_overlap_uses_the_medians_midpoint | Overlap uses the midpoint of the two medians |
+| test_calibrated_threshold_with_few_images_uses_the_bounds_midpoint | Too few images uses the midpoint of the bounds |
+| test_calibrated_threshold_keeps_the_folder_threshold_within_the_bounds | The folder's own threshold is kept within the calibrated bounds |
+| test_calibrated_threshold_with_identical_scores_uses_the_bounds_midpoint | Identical folder scores use the midpoint of the bounds |
+| test_flag_blurry_without_spread_flags_nothing | Identical scores flag nothing |
+| test_radial_profile_of_tiny_image_has_empty_rings | A tiny image gives empty rings as 0 |
 
 ## test_gap_report.py
 
-Tests `reporting/gap_report.py`: timestamp parsing, capture cadence and missing-image detection for downloads.
+Tests `reporting/gap_report.py`: timestamp parsing, capture cadence, missing-image detection, time zones, and the HTML, CSV and PDF reports.
 
 | Test | What it checks |
 | --- | --- |
@@ -364,10 +407,24 @@ Tests `reporting/gap_report.py`: timestamp parsing, capture cadence and missing-
 | test_analyze_reports_missing_day | A missing day is reported |
 | test_analyze_absorbs_clock_jitter | Captures a few seconds off schedule still land in their slots |
 | test_analyze_rejects_folder_without_timestamps | A folder with no timestamped files is rejected |
+| test_continuous_capture_uses_the_whole_day | Round-the-clock captures use the whole day |
+| test_capture_seconds_before_midnight_counts_as_the_next_days_midnight | A capture stamped seconds before midnight fills the next day's 00:00 |
+| test_utc_captures_are_shown_in_the_site_time_zone | UTC captures are shown in the site's time zone |
+| test_given_cadence_overrides_the_inferred_one | A given cadence replaces the inferred one |
+| test_cadence_falls_back_to_15_minutes_for_one_image | One image falls back to a 15-minute cadence |
+| test_folder_listing_only_counts_images | Only image files in a folder are counted |
+| test_missing_source | A missing folder is an error |
+| test_reports_folder | Reports go beside an Images folder, otherwise inside the folder |
+| test_generate_gap_report_writes_html_csv_and_pdf | The HTML, CSV and PDF reports are written with the right numbers |
+| test_report_marks_whole_missing_days | Fully missing days are counted and marked |
+| test_html_escapes_the_source_name | The folder name is escaped in the HTML |
+| test_pdf_report_pages_the_gap_table | Long gap tables continue on further PDF pages |
+| test_pdf_failure_does_not_stop_the_report | A PDF failure still leaves the HTML and CSV |
+| test_command_line | The command line writes the report; no arguments shows the usage |
 
 ## test_green_image_generator.py
 
-Tests `GreenImageGenerator.py` against `vegetation_indices.py`: greenness edge-case test images and their expected values.
+Tests `GreenImageGenerator.py` against `vegetation_indices.py`: solid, splotch, mask and greenness edge-case test images and their expected values.
 
 | Test | What it checks |
 | --- | --- |
@@ -376,6 +433,13 @@ Tests `GreenImageGenerator.py` against `vegetation_indices.py`: greenness edge-c
 | test_expected_values_match_get_greenness | The spreadsheet's expected GCC, NDVI and RGI equal what GRIME AI computes |
 | test_reference_color_detects_red_blue_swap | Reading the reference color in BGR order changes NDVI and RGI |
 | test_expected_indices | Each case's indices equal the expected values |
+| test_helpers | HSV to RGB and file-name timestamps |
+| test_make_dirs | The output folders are created |
+| test_flat_solids | Flat solid images and their spreadsheet values |
+| test_textured_solids_report_measured_color | Textured solids report their measured color and spread |
+| test_splotch_images | Splotch images on flat and textured backgrounds, with green splotches |
+| test_mask_images | White and black masks in PNG, JPG and TIF |
+| test_generate_all | Every image set is generated |
 
 ## test_holdout_evaluator.py
 
@@ -393,6 +457,21 @@ Tests `ml_core/holdout_evaluator.py`: holdout-season image selection, prompts, m
 | test_save_csv | The CSV has one row per image plus an AGGREGATE row |
 | test_save_report_pdf | The PDF report is written |
 | test_run_requires_sam2 | Running without sam2 installed raises ImportError |
+
+## test_http_client.py
+
+Tests `http_client.py`: every request has a timeout, retries are bounded, and failures raise or report False. Requests are answered by a stand-in; no network access.
+
+| Test | What it checks |
+| --- | --- |
+| test_every_request_gets_the_default_timeout | Requests without a timeout get the default |
+| test_a_given_timeout_is_kept | A given timeout is used |
+| test_session_retries_are_bounded | Retries are limited and only for server errors on GET and HEAD |
+| test_get | GET passes its options and timeout |
+| test_get_bytes_and_text | Image and page downloads return their content |
+| test_http_errors_raise | HTTP errors raise |
+| test_is_reachable | Reachable for answers below 500 |
+| test_is_reachable_never_raises | A connection error gives False instead of raising |
 
 ## test_image_organizer.py
 
@@ -1169,3 +1248,34 @@ Tests `vegetation_indices.py`: all 39 greenness indices on solid-color images wi
 | test_empty_image_records_failure_value | An empty image records -999 |
 | test_unknown_index_name_is_returned_unchanged | An unknown index name is left unchanged |
 | test_greenness_index_accessors | GreennessIndex stores and returns its name and value |
+
+## test_video.py
+
+Tests `Video.py`: video and GIF creation from an image folder, frame count, image order, centering of smaller images, and the messages shown for problems. Runs in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_canvas_is_the_largest_width_and_height | The canvas is the largest width and height |
+| test_center_on_canvas | Smaller frames are centered with the border color |
+| test_gif_time_estimate | The GIF time estimate |
+| test_create_video | The video has every image, in order, with smaller images centered |
+| test_video_problems_are_reported | A missing or empty folder is reported |
+| test_unreadable_image_is_reported | An unreadable image is reported |
+| test_gif_writer_worker | GIF frames are written, centered, with progress |
+| test_gif_writer_error_is_reported | A GIF write error is reported |
+| test_finalize_estimator_ticks | The finishing progress ticks |
+| test_create_gif | The GIF is created from every image |
+| test_gif_problems_are_reported | A missing or empty folder is reported |
+
+## test_visualization.py
+
+Tests `utils/Visualization.py`: SAM2 mask drawing helpers and mask-to-polygon conversion, on masks with known outlines and holes.
+
+| Test | What it checks |
+| --- | --- |
+| test_polygon_of_a_square | A square mask gives its outline |
+| test_holes_are_kept_with_reversed_point_order | Holes are kept as their own polygons |
+| test_small_or_empty_regions_are_dropped | Small and empty regions are dropped |
+| test_show_mask | Masks are drawn with and without borders |
+| test_points_and_box | Positive and negative points and the box are drawn |
+| test_show_masks_saves_the_picture | The picture is saved and closed |
