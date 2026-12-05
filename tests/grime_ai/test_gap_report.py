@@ -174,11 +174,11 @@ def test_report_marks_whole_missing_days(tmp_path):
 
 
 def test_html_escapes_the_source_name(tmp_path):
-    folder = tmp_path / "a<b>"
-    folder.mkdir()
-    (folder / "site_2026_05_01_120000.jpg").write_bytes(b"")
-    html_path, _ = gr.write_report(gr.analyze(folder), tmp_path / "out")
-    assert "a&lt;b&gt;" in open(html_path, encoding="utf-8").read()
+    source = tmp_path / "Smith & Jones.txt"          # '&' is legal in Windows file names; '<' and '>' are not
+    source.write_text("site_2026_05_01_120000.jpg")
+    html_path, _ = gr.write_report(gr.analyze(source), tmp_path / "out")
+    text = open(html_path, encoding="utf-8").read()
+    assert "Smith &amp; Jones.txt" in text and "Smith & Jones" not in text
 
 
 def test_pdf_report_pages_the_gap_table(tmp_path):
