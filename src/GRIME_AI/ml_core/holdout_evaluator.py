@@ -136,6 +136,8 @@ class HoldoutEvaluator:
             self.progressBar.setWindowTitle(
                 f"Holdout Validation — {site_name} — {', '.join(self.eval_seasons)}"
             )
+            self.progressBar.setRange(0, len(eval_pairs))
+            self.progressBar.setValue(0)
 
         # Run evaluation
         results = []
@@ -145,6 +147,10 @@ class HoldoutEvaluator:
                 if self.progress_bar_closed:
                     print("[HoldoutEvaluator] Cancelled by user.")
                     return None
+
+                # Images finished so far, skipped ones included, so the bar reaches the end
+                if self.progressBar:
+                    self.progressBar.setValue(idx)
 
                 try:
                     img_np = np.array(Image.open(img_path).convert("RGB"))
@@ -195,8 +201,8 @@ class HoldoutEvaluator:
                 if self.save_overlays:
                     self._save_overlay(img_np, pred_bin, true_t, img_path.name, idx)
 
-                if self.progressBar:
-                    self.progressBar.setValue(self.progressBar.getValue() + 1)
+        if self.progressBar:
+            self.progressBar.setValue(len(eval_pairs))
 
         if not results:
             print("[HoldoutEvaluator] No results produced.")

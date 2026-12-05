@@ -8,7 +8,7 @@
 # License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
 
 """recipe_manager/recipe_manager.py: recipes (study-site folder sets), re-rooting, the recipe store and the
-models folder lookup. The Recipe Manager dialog is left for the GUI tests.
+models folder lookup. The Recipe Manager dialog is tested in test_recipe_manager_dialog.py.
 
 Every test runs against a temporary GRIME-AI folder (the user_root fixture), never the real one.
 """

@@ -443,7 +443,7 @@ Tests `GreenImageGenerator.py` against `vegetation_indices.py`: solid, splotch, 
 
 ## test_holdout_evaluator.py
 
-Tests `ml_core/holdout_evaluator.py`: holdout-season image selection, prompts, metrics, overlays, CSV and PDF report. The SAM 2 model itself is not run. Skipped when torch is not installed.
+Tests `ml_core/holdout_evaluator.py`: holdout-season image selection, prompts, metrics, overlays, CSV and PDF report, and the full run against a checkpoint. The full run uses a stand-in for sam2, hydra and omegaconf whose predictions are set by each test. Skipped when torch is not installed.
 
 | Test | What it checks |
 | --- | --- |
@@ -457,6 +457,14 @@ Tests `ml_core/holdout_evaluator.py`: holdout-season image selection, prompts, m
 | test_save_csv | The CSV has one row per image plus an AGGREGATE row |
 | test_save_report_pdf | The PDF report is written |
 | test_run_requires_sam2 | Running without sam2 installed raises ImportError |
+| test_run_end_to_end | A checkpoint is loaded, the model is built from the SAM 2.1 config, each holdout image is predicted from its centroid prompt, and the metrics, CSV, overlays, PDF and progress bar are produced |
+| test_run_prediction_matches_truth | A prediction equal to the annotation gives Dice, IoU, precision and recall of 1; no overlays when turned off |
+| test_run_unknown_category | A category not in the checkpoint raises an error listing the available ones |
+| test_run_no_images_in_holdout_seasons | No annotated images in the holdout seasons gives no result and no files |
+| test_run_cancelled | Closing the progress bar stops the run with no result and no files |
+| test_run_skips_failed_images_and_finishes_progress | An unreadable image is skipped and the progress bar still reaches the end |
+| test_run_with_no_usable_prediction_returns_none | Failed or empty predictions give no result and no CSV, and the progress bar reaches the end |
+| test_run_skips_image_without_centroid | An image without a centroid prompt is skipped |
 
 ## test_http_client.py
 
@@ -742,7 +750,7 @@ Tests `ml_core/model_training_visualization.py`: training graphs, rule-based tra
 
 ## test_neon_api.py
 
-Tests `neon/NEON_API.py`: field site metadata (page link, download, CSV check and parsing), NEON API requests and errors, available months, product abstract, the PhenoCam site table and the latest PhenoCam image. Uses real saved server responses; no network access. Runs in a temporary GRIME-AI folder.
+Tests `neon/NEON_API.py`: field site metadata (page link, download, CSV check and parsing), NEON API requests and errors, available months, product abstract, the PhenoCam site table, the latest PhenoCam image, product data downloads (FetchData) and the nitrate CSV. Uses real saved server responses and stand-ins for neonutilities; no network access. Runs in a temporary GRIME-AI folder.
 
 | Test | What it checks |
 | --- | --- |
@@ -767,6 +775,19 @@ Tests `neon/NEON_API.py`: field site metadata (page link, download, CSV check an
 | test_scrape_phenocam_table_real | The PhenoCam site table gives location, elevation, description and link per camera |
 | test_scrape_phenocam_table_without_table | A page without the table raises an error |
 | test_download_latest_image | The latest PhenoCam image for a NEON site downloads as a pixmap; a missing image gives 404 |
+| test_download_latest_image_server_error_and_no_connection | A server error gives its status and no image; no connection gives -1 |
+| test_is_valid_csv_strips_bom_and_handles_unsniffable_text | A byte order mark is ignored, a one-column file passes and blank lines fail |
+| test_key_manager_failure_keeps_defaults | Unreadable API key settings leave no token and the default server |
+| test_field_site_table_url_uses_last_of_several_links | With several metadata links the last one is used |
+| test_read_field_site_table_bad_csv | A downloaded file that is not a CSV gives error code -2 and no sites |
+| test_scrape_phenocam_table_skips_short_and_bad_rows | Rows with missing columns or non-numeric coordinates are skipped; a camera without a link has none |
+| test_fetch_data | Product zips are downloaded to the Scratchpad, stacked, moved to the product folder and the Scratchpad is cleared; the progress bar runs to 100 and closes |
+| test_fetch_data_sends_token | The NEON token is passed to the download |
+| test_fetch_data_without_scratchpad_setting | Without a Scratchpad setting the GRIME-AI Scratchpad folder is used |
+| test_fetch_data_download_failure | A failed download gives -1 with the reason and closes the progress bar |
+| test_fetch_data_nothing_stacked | No stacked files gives -1 with the reason |
+| test_parse_nitrate_csv | Nitrate rows are read with blank values as 0.0 |
+| test_parse_nitrate_csv_header_only | A nitrate file with no data rows gives an empty list |
 
 ## test_phenocam.py
 
@@ -819,7 +840,7 @@ Tests `ProcessImage.py`: edge and feature detection (Canny, Sobel, Laplacian of 
 
 ## test_recipe_manager.py
 
-Tests `recipe_manager/recipe_manager.py`: recipes (study-site folder sets), re-rooting, the recipe store and the models folder lookup. Runs in a temporary GRIME-AI folder. The Recipe Manager dialog is left for the GUI tests.
+Tests `recipe_manager/recipe_manager.py`: recipes (study-site folder sets), re-rooting, the recipe store and the models folder lookup. Runs in a temporary GRIME-AI folder. The Recipe Manager dialog is tested in test_recipe_manager_dialog.py.
 
 | Test | What it checks |
 | --- | --- |
@@ -842,6 +863,61 @@ Tests `recipe_manager/recipe_manager.py`: recipes (study-site folder sets), re-r
 | test_store_unique_name | Duplicate names get (2), (3) and so on |
 | test_models_root_from_active_recipe | The models folder comes from the active recipe |
 | test_models_root_falls_back_to_default | With no active recipe or an empty models field, the default models folder is used |
+
+## test_recipe_manager_dialog.py
+
+Tests the Recipe Manager dialog in `recipe_manager/recipe_manager.py`: New/Add, Duplicate, Delete (one or all), Set Active, Use No Recipe, renaming, root changes, Reset, Browse, Save and the close prompt. Runs offscreen with set answers for message boxes and folder pickers, in a temporary GRIME-AI folder.
+
+| Test | What it checks |
+| --- | --- |
+| test_first_time_user_sees_empty_page | With no recipes the guidance page shows and list actions are off |
+| test_opens_on_active_recipe_with_star | The active recipe is starred, selected and shown with its folders and dates |
+| test_no_active_recipe_selects_first_and_says_so | With none active the first recipe is selected and the label says the normal folders are used |
+| test_selecting_nothing_shows_guidance | Clearing the selection shows the select-a-recipe guidance |
+| test_theme_flag | Group titles use the light or dark tint |
+| test_theme_detected_from_main_window | Dark mode is read from the main window when no flag is given |
+| test_button_styles | Outlined and solid button styles use the given color |
+| test_first_recipe_added_becomes_active | The first recipe added fills its folders from the root, is saved with dates and becomes active |
+| test_second_recipe_does_not_change_active | Adding another recipe keeps the active one |
+| test_add_rejects_blank_or_duplicate_name | A blank or existing name is refused with a message |
+| test_add_does_nothing_without_draft | Add without a new recipe does nothing |
+| test_draft_typing_does_not_touch_dates_or_list | Typing a new recipe's name changes neither dates nor list |
+| test_blank_draft_is_dropped_without_asking | An empty new recipe is dropped without a prompt |
+| test_draft_with_any_folder_asks_before_discarding | A new recipe with any folder set asks before it is discarded |
+| test_discarding_draft_for_another_new | New asks before replacing a filled new recipe |
+| test_draft_blocks_list_actions | Duplicate, Set Active, Use No Recipe and Delete do nothing while a new recipe is open |
+| test_rename_updates_list_and_modified | Renaming updates the list and the modified date |
+| test_rename_to_existing_name_is_ignored | Renaming to another recipe's name is ignored |
+| test_renaming_active_recipe_keeps_it_active | A renamed active recipe stays active after saving |
+| test_field_edit_updates_recipe | Editing a folder updates the recipe, trimmed |
+| test_image_input_follows_test_images | Image input follows Test images while it matches |
+| test_image_input_set_apart_stays | An image input set apart is kept |
+| test_image_input_does_not_follow_when_autofill_off | Image input does not follow with auto-fill off |
+| test_new_root_rebases_subfolders | A new root moves folders under the old root and leaves others |
+| test_root_change_with_autofill_off_only_rebases | With auto-fill off a new root only moves existing folders |
+| test_same_root_changes_nothing | Committing the same root changes nothing |
+| test_reset_restores_defaults | Reset puts every folder back to its root default |
+| test_browse_root_and_field | Browse sets the root or a folder; a cancelled pick changes nothing |
+| test_duplicate | Duplicate copies the folders under a unique name with new dates |
+| test_set_active_and_double_click | Set Active and double-click make a recipe active and signal it |
+| test_set_active_needs_a_name | A recipe without a name cannot be made active |
+| test_use_no_recipe | Use No Recipe keeps the recipes, makes none active and signals once |
+| test_delete_inactive_recipe | Deleting an inactive recipe asks first and leaves the active one |
+| test_delete_answer_no_keeps_recipe | Answering No keeps the recipe |
+| test_delete_active_with_one_left_activates_it | Deleting the active recipe with one left makes that one active |
+| test_delete_active_with_several_left_asks | With several left the user picks the new active recipe or none; cancel picks the first |
+| test_delete_last_active_recipe_deactivates | Deleting the only recipe signals that none is active |
+| test_ctrl_alt_delete_removes_all | Ctrl+Alt+Delete asks, then removes every recipe |
+| test_save_writes_file | Save writes the recipes file and clears the unsaved mark |
+| test_save_validates | A blank or repeated name stops the save |
+| test_close_without_changes_asks_nothing | Closing with no changes asks nothing |
+| test_close_and_save | Closing with Save writes the file |
+| test_close_cancel_keeps_dialog_open | Cancel keeps the dialog open |
+| test_close_save_with_invalid_recipes_stays_open | A failed save keeps the dialog open |
+| test_close_discard_restores_saved_active | Discard restores and signals the saved active recipe |
+| test_close_discard_after_activating_from_none | Discard after activating from none signals none active |
+| test_open_manager_inside_app | Opening inside GRIME AI uses the Settings recipes file, the theme and the activation callback |
+| test_main_parses_dark_flag | The command line passes the dark flag |
 
 ## test_roi_analyzer.py
 
@@ -1019,9 +1095,62 @@ Tests `SensorROIAnalysis.py`: ROI water area against NWIS sensor parameters, sta
 | test_write_report_finds_area_column_and_writes_pngs | Another area column is found and the PNG figures are written |
 | test_write_report_errors | A missing area column or no sensor columns is an error |
 
+## test_site_config_editor.py
+
+Tests the Site Config Editor window in `utils/site_config_manager.py`: loading parameters, grayed-out settings, the root folder scan, moving folders, canonical-dataset colors, the training label, Save and Save As checks, and opening the editor. Runs offscreen with set answers for message boxes and file pickers. Datasets are small generated folders.
+
+| Test | What it checks |
+| --- | --- |
+| test_editor_class_built_once | The editor class is built once |
+| test_opens_empty_without_a_config | With no config the editor opens empty with every parameter |
+| test_opens_settings_config_by_default | The Settings folder site_config.json opens by default |
+| test_load_fills_widgets | Every kind of parameter is shown from the file; unknown choices fall back to the first |
+| test_missing_keys_show_app_defaults | Missing parameters show the app's defaults |
+| test_missing_keys_without_app_defaults | Without app defaults missing parameters show minimums or blanks |
+| test_unreadable_config | An unreadable config gives an error and loads nothing |
+| test_open_button | Open loads the chosen file; cancel changes nothing |
+| test_dependent_settings_gray_out | Overlay interval, LR scheduler and LoRA settings gray out when they do not apply |
+| test_widget_ranges_follow_training_tab | Spin box limits and decimals match the Training tab |
+| test_scan_lists_valid_folders_and_reports_incomplete | Scanning lists valid folders and reports incomplete ones |
+| test_tree_rows_show_count_and_labels | Each folder shows its image count and labels |
+| test_scan_without_root | Scanning without a root asks for one |
+| test_scan_missing_folder | A missing root gives an error and restores the cursor |
+| test_scan_with_no_datasets | A root without datasets says so |
+| test_rescan_keeps_selection | Rescanning keeps the selected folders |
+| test_changing_root_asks_to_clear_selection | Changing the root asks whether to clear the selected folders |
+| test_root_commit_skips_same_root | The same or a blank root does not rescan |
+| test_browse_root | Browse scans the chosen root; cancel changes nothing |
+| test_move_keeps_selected_order_and_sorts_available | Selected keeps the user's order; Available stays sorted |
+| test_only_dataset_rows_move | Count and label rows do not move |
+| test_transfer_buttons | Add, Add All, Remove, Remove All, double-click and Rescan move the folders |
+| test_canonical_colors | The canonical folder is starred; subset and conflicting folders and labels are colored, with the status line |
+| test_unreadable_canonical_folder | An unreadable canonical annotation file is shown in red |
+| test_parse_child_label | Label rows are read as name and ID; other rows are not |
+| test_status_tooltip_unknown | An unknown status has no tooltip |
+| test_label_list_and_coverage | Training labels list every category with coverage in the status line |
+| test_label_kept_and_lost_when_selection_changes | The chosen label is kept while present and noted when gone |
+| test_conflicting_ids_listed | Conflicting category IDs are listed |
+| test_missing_from_many_folders_is_shortened | Long lists of folders are shortened in the status line |
+| test_load_restores_folder_lists_and_label | The root, folder lists and training label are restored from the config |
+| test_save_writes_parameters_and_datasets | Save writes the parameters, folder lists, training label and Path section, keeps other keys and the line endings |
+| test_save_blank_text_fields_keep_old_values | Blank learning rate and minimum LR keep the saved values |
+| test_save_rejects_bad_numbers | Text in a number field stops the save |
+| test_save_rejects_bad_split | A split over 100% stops the save |
+| test_save_warns_with_nothing_selected | No selected folders asks before saving |
+| test_save_warns_without_label | No training label asks before saving |
+| test_save_warns_on_missing_annotation_files | Selected folders without an annotation file are listed before saving |
+| test_missing_annotation_list_is_shortened | A long list of missing annotation files is shortened |
+| test_save_write_failure | A failed write gives an error |
+| test_save_without_file_goes_to_save_as | Save with no file goes to Save As, which adds .json |
+| test_save_as_from_loaded_file | Save As writes a copy under the new name |
+| test_save_failure_shows_no_saved_message | A refused save shows no Saved message |
+| test_gui_flag_opens_editor | --gui opens the editor on the given config |
+| test_no_arguments_opens_editor | Running with no arguments opens the editor |
+| test_float_list_helpers | Learning rate lists are read and shown |
+
 ## test_site_config_manager.py
 
-Tests `utils/site_config_manager.py`: the site config editor's core and command line. Datasets are small generated folders. The GUI editor is left for the GUI tests.
+Tests `utils/site_config_manager.py`: the site config editor's core and command line. Datasets are small generated folders. The editor window is tested in test_site_config_editor.py.
 
 | Test | What it checks |
 | --- | --- |
