@@ -46,6 +46,30 @@ Tests `App_Utils.py`: image helpers, file lists, GRIME AI folder setup, URL chec
 | test_check_url_validity | A reachable URL gives 0; repeated HTTP or connection errors give -1 after 3 tries |
 | test_get_range_of_dates | Every month from start to end is listed |
 
+## test_cli_segment.py
+
+Tests `cli_segment.py`: arguments, input checks, category checks and the SAM2 and SegFormer loops. The models are replaced by small stand-ins with known output, so no checkpoints are needed.
+
+| Test | What it checks |
+| --- | --- |
+| test_parse_args | Command-line options and their defaults are read |
+| test_parse_args_rejects_unknown_mode | An unknown model type is rejected |
+| test_collect_single_image | A single image is found |
+| test_collect_folder_sorted_and_filtered | A folder gives its images in order and skips other files |
+| test_collect_errors | Both or neither of --image and --folder, or a missing image or folder, stops with a message |
+| test_collect_empty_folder | A folder with no images stops with a message |
+| test_validate_inputs | A missing model stops with a message; the output folder is created |
+| test_validate_sam2_category_errors | A category not in the checkpoint, with no centroid data, or not a number stops with a message |
+| test_validate_sam2_category_lists_available_ids | The message names the trained category and the IDs available |
+| test_validate_sam2_category_ok | A trained category passes |
+| test_run_segformer_outputs | SegFormer writes the mask, probability map, overlay and copy at the image's size |
+| test_run_segformer_skips_mask_copy_and_prob | --no-mask, --no-copy and no probability maps are honored |
+| test_run_sam2_saves_each_image | SAM2 saves every image with its score and probability map at the image's size |
+| test_run_sam2_skips_images_without_a_mask | An image with no mask is skipped with a warning |
+| test_run_sam2_without_logits_uses_score | With no probability map from the model, the score is used instead of NaN |
+| test_run_sam2_model_load_failure | A model that fails to load stops with a message |
+| test_main_runs_segformer | The full command runs and reports what it did |
+
 ## test_clustering.py
 
 Tests `Clustering.py`: shared HSV color clustering of masked pixels, checked against ROI_Analyzer.
@@ -202,6 +226,25 @@ Tests `dialogs/color_segmentation/color_seg_feature_export.py`: per-image masks,
 | test_extract_texture_and_save_file_option | The texture workbook and Fourier plot file are written |
 | test_extract_texture_and_save_closes_its_figure | Each plot is closed after it is saved |
 | test_extract_texture_and_save_embed_leaves_no_temp_file | An embedded plot leaves no temporary file behind |
+
+## test_color_seg_roi_coco_export.py
+
+Tests `dialogs/color_segmentation/color_seg_roi_coco_export.py`: Color Segmentation ROIs to COCO 1.0 and back, with categories, polygons, boxes, areas, one copy of every ROI per image, and reading ROIs from ROI_Masks and other COCO files.
+
+| Test | What it checks |
+| --- | --- |
+| test_rectangle_becomes_four_corners | A rectangle ROI becomes its four corners |
+| test_polygon_and_freeform_use_their_vertices | Polygon and freeform ROIs keep their points |
+| test_polygon_without_points_falls_back_to_the_rectangle | A polygon with too few points uses its rectangle |
+| test_bbox_and_area | Boxes and true polygon areas, in either winding |
+| test_as_path | Image entries can be paths or image objects |
+| test_export_replicates_every_roi_on_every_image | Every ROI is written for every image; same-named ROIs share a category; missing images get size 0 |
+| test_export_default_filename | The default file name is ROI_Masks_ with a timestamp |
+| test_unnamed_roi_is_called_roi | An unnamed ROI is called roi |
+| test_export_errors | No ROIs or no images is an error |
+| test_round_trip | Exported ROIs read back with their names, shapes, points and boxes |
+| test_other_coco_files | Other COCO files: longest polygon kept, flat polygons and boxes read, RLE skipped |
+| test_load_errors | A file with no images or no usable ROIs is an error |
 
 ## test_convergence_analysis.py
 
@@ -452,6 +495,27 @@ Tests `ml_core/lora_segmentation_losses.py`: Dice, Tversky, focal and Lovasz los
 | test_lovasz_completely_wrong_prediction_is_one | Lovasz loss is 1 for a completely wrong prediction |
 | test_lovasz_batch_without_foreground | A batch with no foreground gives a loss of 0 instead of an error |
 
+## test_mask_visualizer.py
+
+Tests `dialogs/ML_image_processing/mask_visualizer.py`: decoding COCO polygons and RLE masks, mask centroids, and the overlay, border and corner-marker drawings, on masks whose centroid is known.
+
+| Test | What it checks |
+| --- | --- |
+| test_default_colors_are_stable_per_category | Each category always gets the same color |
+| test_polygons_from_seg | Single and multiple polygons are read the same way |
+| test_decode_polygon_and_cache | Polygons decode to masks, cached on the annotation |
+| test_decode_without_cache | With caching off, the annotation is left unchanged |
+| test_decode_compressed_and_uncompressed_rle | Compressed and uncompressed RLE decode correctly |
+| test_decode_bad_input | Missing or malformed segmentations give no mask or an empty one |
+| test_polygon_centroid | A square's centroid is its center, in either winding |
+| test_centroid_of_two_polygons_is_area_weighted | Several polygons give an area-weighted centroid |
+| test_centroid_of_degenerate_polygon_uses_its_points | A zero-area polygon uses the mean of its points |
+| test_rle_centroid | RLE centroids; an empty mask gives none |
+| test_overlay_all_masks_fills_each_annotation | All masks are filled in their category color; the image is unchanged |
+| test_overlay_single_mask | A single polygon or RLE mask is filled |
+| test_draw_mask_border | Polygon and RLE borders are drawn, in place or on a copy |
+| test_draw_centroid_and_corner_markers | Centroid labels stay inside the image; corner markers are drawn |
+
 ## test_mesonets.py
 
 Tests `geomaps/ISUSM.py`, `KSMESONET.py`, `SDMESONET.py`, `AZMET.py` and `NEMESONET.py`: station lists, observations, time zones, missing values, request chunking, parameter checks and camera images for the five weather networks. Uses real saved server responses; no network access.
@@ -648,6 +712,32 @@ Tests `phenocam/Phenocam_API.py` and `phenocam/PhenoCam.py`: the PhenoCam API cl
 | test_close_chrome_driver_without_driver | Closing the browser driver when none was started does nothing and raises no error |
 | test_daily_list | The daily image list adds, returns and clears visible and IR images |
 
+## test_process_image.py
+
+Tests `ProcessImage.py`: edge and feature detection (Canny, Sobel, Laplacian of Gaussian, SIFT, ORB) on synthetic images with known edges, and the conversion of results to images for display.
+
+| Test | What it checks |
+| --- | --- |
+| test_canny_finds_the_step_edge_only | Canny finds the one edge in a step image |
+| test_canny_swaps_reversed_thresholds | Reversed Canny thresholds give the same result |
+| test_canny_uses_the_edge_dialog_kernel | Canny uses the Edge Detection dialog's kernel size; invalid sizes fall back to 3 |
+| test_process_canny_pixmap_and_overlay_leave_input_unchanged | Canny display and contour overlay leave the source image unchanged |
+| test_threshold_range | The threshold range is ±33% of the threshold |
+| test_sobel_on_a_ramp | Sobel of a ramp gives the known gradient |
+| test_sobel_invalid_kernel_falls_back_to_3 | An invalid Sobel kernel size falls back to 3 |
+| test_process_sobel | Sobel X, Y and magnitude display at the image's size |
+| test_process_sobel_unknown_method_is_empty | An unknown Sobel method gives an empty image |
+| test_gradient_magnitude | Gradient magnitude is computed |
+| test_to_u8_keeps_both_edge_polarities | Negative and positive gradients both display, clipped at 255 |
+| test_pixmaps_copy_the_buffer | Displayed images keep their colors after the source array changes; empty arrays give empty images |
+| test_log_marks_the_step_edge | Laplacian of Gaussian marks the step edge and nothing else |
+| test_log_flat_image_has_no_edges_and_pad_keeps_size | A flat image has no edges; padding keeps the image size |
+| test_laplacian_response_and_pixmap | Laplacian works on gray and color images, with and without Gaussian smoothing |
+| test_keypoints_are_drawn_on_a_copy | SIFT and ORB keypoints are drawn on a copy of the image |
+| test_keypoints_on_gray_input | SIFT and ORB accept a gray image |
+| test_process_sift_and_orb | SIFT and ORB display at the image's size |
+| test_image_alignment_recovers_a_shift | Alignment to a reference image undoes a 10-pixel shift |
+
 ## test_recipe_manager.py
 
 Tests `recipe_manager/recipe_manager.py`: recipes (study-site folder sets), re-rooting, the recipe store and the models folder lookup. Runs in a temporary GRIME-AI folder. The Recipe Manager dialog is left for the GUI tests.
@@ -730,6 +820,25 @@ Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture
 | test_export_datasets_adds_sensor_columns | Sensor readings are added as columns, using the tolerance setting |
 | test_with_sensor_columns_failure_returns_rows_unchanged | A sensor correlation failure leaves the features unchanged |
 | test_segmentation_pairs | Images are paired with masks from one or more output folders; missing masks, filters and skipped files are handled |
+
+## test_sandbar_analyzer.py
+
+Tests `Sandbar_Analyzer.py`: image/mask pairing, internal edges inside the eroded mask, edge statistics and the overlay images, on a synthetic sandbar with one known internal edge.
+
+| Test | What it checks |
+| --- | --- |
+| test_settings_adapter | The Sandbar settings give the Canny thresholds and kernel |
+| test_generate_file_pairs | Images are paired with their masks; overlays and unpaired files are skipped |
+| test_load_errors | A missing image or mask is reported |
+| test_small_mask_is_resized_to_the_image | A smaller mask is resized to the image |
+| test_internal_edge_found_and_mask_boundary_excluded | Every operator finds the internal edge and ignores the mask boundary; statistics match |
+| test_no_erosion_keeps_the_mask_boundary | Without erosion the mask boundary counts as an edge |
+| test_flat_region_has_no_edges | A flat region has no edges |
+| test_empty_mask_gives_zero_stats | An empty mask gives zero statistics |
+| test_unknown_operator | An unknown edge operator is an error |
+| test_overlay_dims_outside_and_marks_edges_yellow | The overlay dims outside the mask and marks edges yellow |
+| test_fit_to_pads_and_crops | Edge maps are padded or cropped to the image size |
+| test_poc_composite | The composite draws the red boundary over clustered regions; it needs run() first |
 
 ## test_save_utils.py
 
@@ -926,6 +1035,23 @@ Tests `TimeStamp_Utils.py`: date and time extraction from image filenames, inclu
 | test_convert_to_iso_time | HHMMSS, HH_MM_SS and HH-MM-SS convert to HH:MM:SS |
 | test_convert_to_iso_time_invalid_returns_message | An invalid time, or one of the wrong length or form, returns the error message |
 | test_source_has_no_invalid_escapes | The source compiles with no invalid escape warnings |
+
+## test_triage_calibrator.py
+
+Tests `dialogs/triage/TriageCalibrator.py`: triage thresholds chosen from labeled Good, Blurry, Exposure and Color Imbalance folders, checked on synthetic images that the chosen thresholds must separate.
+
+| Test | What it checks |
+| --- | --- |
+| test_result_defaults_and_dict | Default thresholds and the saved settings |
+| test_calibration_separates_the_labeled_folders | Calibrated thresholds separate every labeled folder, and triage gives the same answers |
+| test_missing_good_images | No Good images is reported |
+| test_missing_blurry_and_exposure_images | No Blurry or Exposure images is reported |
+| test_only_exposure_keeps_default_blur_threshold | With only Exposure images, the blur threshold keeps its default |
+| test_load_images_skips_other_and_unreadable_files | Other and unreadable files are skipped |
+| test_blur_search_picks_a_separating_threshold | The blur search finds a threshold between sharp and blurry |
+| test_brightness_search | The brightness search finds limits between good and badly exposed |
+| test_color_imbalance_search_handles_black_images | The color imbalance search handles all-black images |
+| test_report_ignores_callback_errors | A failing progress callback does not stop calibration |
 
 ## test_usgs_downloads.py
 

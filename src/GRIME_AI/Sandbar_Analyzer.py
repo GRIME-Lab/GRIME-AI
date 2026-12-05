@@ -34,6 +34,9 @@ class _SandbarEdgeSettings:
     def getCannyThresholdHigh(self):
         return self._high
 
+    def getCannyKernel(self):
+        return self.canny_kernel
+
 
 class Sandbar_Analyzer:
     """

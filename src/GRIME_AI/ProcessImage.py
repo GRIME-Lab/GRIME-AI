@@ -47,6 +47,9 @@ def _to_u8(arr):
     if arr is None:
         return None
 
+    if arr.size == 0:
+        return np.zeros(arr.shape, np.uint8)     # cv2.convertScaleAbs does not handle empty arrays
+
     if arr.dtype == np.uint8:
         return np.ascontiguousarray(arr)
 
@@ -104,7 +107,12 @@ class ProcessImage:
         """
         highThreshold = edgeMethodSettings.getCannyThresholdHigh()
         lowThreshold  = edgeMethodSettings.getCannyThresholdLow()
-        kernelSize = getattr(edgeMethodSettings, "canny_kernel", 3)
+        # edgeMethodsClass (the Edge Detection dialog) stores the aperture as cannyKernel behind
+        # getCannyKernel(); reading only a `canny_kernel` attribute ignored the dialog's setting.
+        if hasattr(edgeMethodSettings, "getCannyKernel"):
+            kernelSize = edgeMethodSettings.getCannyKernel()
+        else:
+            kernelSize = getattr(edgeMethodSettings, "canny_kernel", 3)
         if kernelSize not in (3, 5, 7):
             kernelSize = 3
         if lowThreshold > highThreshold:
