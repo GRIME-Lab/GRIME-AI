@@ -10,7 +10,8 @@
 """Stand-in for sam2.sam2_image_predictor.SAM2ImagePredictor, used only by the GRIME AI tests.
 
 Keeps the attributes GRIME AI reads (_features, _orig_hw, _is_image_set, _is_batch, _transforms) and encodes images
-under no_grad, as the real predictor does, so the image encoder never receives gradients.
+under no_grad, as the real predictor does, so the image encoder never receives gradients. predict() returns what the
+real one returns: masks at the image's size, scores, and low-resolution logits.
 """
 import numpy as np
 import torch
@@ -66,3 +67,26 @@ class SAM2ImagePredictor:
         self._is_image_set = True
         self._is_batch = True
         self.encoded += len(images)
+
+    @torch.no_grad()
+    def predict(self, point_coords=None, point_labels=None, box=None, mask_input=None, multimask_output=True,
+                return_logits=False, normalize_coords=True):
+        if not self._is_image_set:
+            raise RuntimeError("An image must be set with .set_image(...) before mask prediction.")
+        h, w = self._orig_hw[-1]
+        device = next(self.model.parameters()).device
+        if point_coords is None:
+            coords = torch.zeros(1, 1, 2, device=device)
+            labels = torch.full((1, 1), -1, dtype=torch.int64, device=device)
+        else:
+            coords = self._transforms.transform_coords(torch.as_tensor(point_coords, dtype=torch.float32),
+                                                       normalize=normalize_coords, orig_hw=(h, w))[None].to(device)
+            labels = torch.as_tensor(point_labels, dtype=torch.int64, device=device)[None]
+        sparse, dense = self.model.sam_prompt_encoder(points=(coords, labels), boxes=None, masks=None)
+        low, score, _, _ = self.model.sam_mask_decoder(
+            image_embeddings=self._features["image_embed"][-1:], image_pe=self.model.sam_prompt_encoder.get_dense_pe(),
+            sparse_prompt_embeddings=sparse, dense_prompt_embeddings=dense, multimask_output=multimask_output,
+            repeat_image=False, high_res_features=[f[-1:] for f in self._features["high_res_feats"]])
+        full = F.interpolate(low, size=(h, w), mode="bilinear", align_corners=False)
+        masks = full if return_logits else full > 0
+        return masks[0].cpu().numpy(), score[0].cpu().numpy(), low[0].cpu().numpy()

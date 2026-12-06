@@ -211,10 +211,12 @@ class YOLOInferenceEngine:
                 )
                 binary = (seg_resized > 0.5).astype(np.uint8)
 
-                # Update combined mask and confidence/class maps
-                update = (binary == 1) & (seg_resized > conf_map)
+                # Where detections overlap, the pixel goes to the higher score
+                # (mask value x detection confidence), the value conf_map holds.
+                score = seg_resized * float(conf)
+                update = (binary == 1) & (score > conf_map)
                 combined_mask = np.maximum(combined_mask, binary)
-                conf_map[update] = seg_resized[update] * float(conf)
+                conf_map[update] = score[update]
                 class_mask[update] = cls_idx
 
         return combined_mask, conf_map, class_mask, results
@@ -222,12 +224,15 @@ class YOLOInferenceEngine:
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
     def run_yolo_inference(self, copy_original_image: bool, save_masks: bool,
-                           selected_label_categories: list, progressBar) -> "YOLOInferenceEngine":
+                           selected_label_categories: list, progressBar, cancel_check=None) -> dict:
         """
-        Main inference loop. Mirrors SAM2InferenceEngine.run_sam2_inference and
-        SegFormerInferenceEngine.run_segformer_inference in signature and return value.
+        Main inference loop for one folder. Returns the same counts as the SAM2 and
+        SegFormer engines so ML_Segmentation_Dispatcher can add them up across
+        folders and show one summary. The progress wheel belongs to the dispatcher
+        and is left open for the next folder.
 
-        Returns self so ML_Segmentation_Dispatcher receives the engine instance.
+        cancel_check: optional callable; segmentation stops before the next image
+                      when it returns True (the user closed the progress wheel).
         """
         coco_data = init_coco_structure(selected_label_categories)
 
@@ -272,6 +277,10 @@ class YOLOInferenceEngine:
 
         for img_index, image_file in enumerate(images_list):
             # Progress + cancellation check (mirrors SAM2 pattern)
+            if cancel_check is not None and cancel_check():
+                print("[YOLOInferenceEngine] Inference stopped — progress bar closed.")
+                cancelled = True
+                break
             if progressBar is not None:
                 if not progressBar.isVisible():
                     print("[YOLOInferenceEngine] Inference stopped — progress bar closed.")
@@ -354,46 +363,21 @@ class YOLOInferenceEngine:
             if img_index % 10 == 0:
                 device_utils.empty_cache(self.device)
 
-        if progressBar is not None and progressBar.isVisible():
-            progressBar.close()
-
         device_utils.empty_cache(self.device)
 
         save_coco_json(coco_data, self.predictions_output_path)
 
-        # Summary dialog (mirrors SAM2 pattern)
-        total = images_found + images_not_found
-        if cancelled:
-            QMessageBox.warning(
-                None, "Inference Cancelled",
-                f"Inference was cancelled by user.\n\n"
-                f"Results for '{target_name}':\n"
-                f"- Images processed: {total}\n"
-                f"- Detections found: {images_found}\n"
-                f"- No detection: {images_not_found}"
-            )
-        elif images_found == 0:
-            QMessageBox.warning(
-                None, "No Segmentations Found",
-                f"No detections were produced for any of the {total} images processed.\n\n"
-                f"Check that the model was trained on the selected categories and that "
-                f"the confidence threshold ({self.confidence_threshold}) is appropriate."
-            )
-        elif images_not_found == 0:
-            QMessageBox.information(
-                None, "Inference Complete",
-                f"Detections found in all {images_found} images."
-            )
-        else:
-            QMessageBox.information(
-                None, "Inference Complete",
-                f"Segmentation results for '{target_name}':\n\n"
-                f"- Detections found: {images_found} images\n"
-                f"- No detection: {images_not_found} images\n"
-                f"- Total processed: {total} images"
-            )
-
-        return self
+        # The dispatcher adds these up across folders and shows one summary.
+        return {
+            "predictor": self,
+            "cancelled": cancelled,
+            "target_category_name": target_name,
+            "total_images_in_folder": len(images_list),
+            "images_processed": images_found + images_not_found,
+            "images_found": images_found,
+            "images_not_found": images_not_found,
+            "output_dir": self.predictions_output_path,
+        }
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
