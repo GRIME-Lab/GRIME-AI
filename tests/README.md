@@ -691,7 +691,7 @@ Tests `ml_core/ml_image_segmentation.py`: the segmentation settings, the missing
 | test_unset_model_file_is_reported | An unset model file is reported and no progress wheel opens |
 | test_unknown_mode_opens_no_wheel | An unknown mode raises an error before the progress wheel opens |
 | test_segformer_one_folder | SegFormer loads once with test-time augmentation and segments the folder; the summary says the category was found in all images |
-| test_sam2_several_folders_get_their_own_output | Several folders each get their own output folder and the counts are added up |
+| test_sam2_several_folders_get_their_own_output | Several folders each get their own output folder and the counts are added up; SAM2 is given a cancel check |
 | test_yolo_per_folder | YOLO runs per folder and missing folders are skipped |
 | test_yolo_without_ultralytics | Without ultralytics the user is told and the wheel closes |
 | test_season_filter | Only images from the selected seasons are segmented |
@@ -706,6 +706,7 @@ Tests `ml_core/ml_image_segmentation.py`: the segmentation settings, the missing
 | test_roi_features_messages | No saved masks, no segmented images, partial results, cancel and failures each give the right message |
 | test_sensor_file_choice | The sensor file comes from the settings, the data folder, a chooser when there are several, or a file dialog when there are none |
 | test_sensor_analysis_report | The sensor analysis report is written beside the images; failures are reported without stopping |
+| test_real_yolo_engine_segments_every_folder | With the real YOLO engine, every folder is segmented, one summary is shown, and ROI features are read from the engine's " (yolo)" output folders |
 
 ## test_ml_model_training.py
 
@@ -1043,6 +1044,41 @@ Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture
 | test_export_datasets_adds_sensor_columns | Sensor readings are added as columns, using the tolerance setting |
 | test_with_sensor_columns_failure_returns_rows_unchanged | A sensor correlation failure leaves the features unchanged |
 | test_segmentation_pairs | Images are paired with masks from one or more output folders; missing masks, filters and skipped files are handled |
+
+## test_sam2_inference_engine.py
+
+Tests `ml_core/sam2_inference_engine.py`: loading a trained SAM2 checkpoint (weights, centroids, prompt protocol, blob filter settings from the checkpoint, site_config.json or defaults), centroid prompts, segmenting a folder (image types, order, season filter, blob filter modes, cancel), the saved overlay, mask, probability map, panel and COCO file, the category checks, and test mode. SAM 2 is the stand-in in fake_sam2 (sam2_stub.py).
+
+| Test | What it checks |
+| --- | --- |
+| test_engine_output_folder | The output folder name ends in " (sam2)" |
+| test_load_reads_weights_and_settings | Weights, categories, centroids and the prompt protocol are loaded from the checkpoint |
+| test_legacy_checkpoint_uses_every_positive | An older checkpoint without a prompt protocol uses every positive centroid |
+| test_blob_filter_settings_from_checkpoint | Blob filter mode, radius and statistics come from the checkpoint |
+| test_unusable_covariance_falls_back | A covariance that cannot be inverted falls back to the circular filter |
+| test_blob_radius_fallbacks | The blob radius comes from the checkpoint, then site_config.json, then the default |
+| test_blob_mode_fallbacks | The blob mode comes from the checkpoint, then site_config.json, then the default; a checkpoint without a mode does not turn the filter off |
+| test_load_refuses_wrong_checkpoints | Checkpoints without weights, without categories, or from another model type are refused with a clear message |
+| test_load_unreadable_checkpoint | A file that is not a checkpoint is refused |
+| test_predict_with_centroids | Centroid prompts are passed to the predictor and a mask comes back |
+| test_predict_without_prompts | An image with no prompts gives no mask |
+| test_empty_prediction | An empty prediction gives an empty mask |
+| test_folder_with_the_stand_in_model | A folder is segmented end to end with the stand-in model |
+| test_saved_outputs_and_image_order | Overlay, mask, probability map, panel and predictions.json are saved; .jpg, .jpeg and .png are read in sorted order |
+| test_season_filter_and_cancel | Only images in the selected seasons are segmented; the cancel check stops the run |
+| test_progress_wheel_cancel_and_values | The progress wheel advances per image and closing it cancels |
+| test_blob_filter_modes | Circular, none, Mahalanobis and k-nearest-neighbor filters keep the right blobs and fall back when statistics are missing |
+| test_every_blob_filtered_out | When every blob is filtered out the image counts as not found |
+| test_small_mask_is_resized_and_bad_images_counted | A small mask is resized to the image; unreadable images are counted |
+| test_no_prediction_is_counted | An image with no prediction is counted as not found |
+| test_run_checks_the_category | A category not in the model, or without centroids, is reported |
+| test_run_without_target_name_lists_ids | Without a category name the available category IDs are listed |
+| test_whole_run | run_sam2_inference segments the folder and returns the counts |
+| test_test_mode_writes_composites | Test mode writes the side-by-side composites |
+| test_overlay_label_and_border | The overlay has the label and colors only the kept blobs |
+| test_flat_probability_map_and_failed_panel | A flat probability map is saved and a failed panel does not stop the run |
+| test_outputs_without_probability_map | Outputs are saved when there is no probability map |
+| test_matplotlib_helpers | The heatmap and panel helpers write their images |
 
 ## test_sam2_trainer.py
 
@@ -1553,6 +1589,30 @@ Tests `utils/Visualization.py`: SAM2 mask drawing helpers and mask-to-polygon co
 | test_show_mask | Masks are drawn with and without borders |
 | test_points_and_box | Positive and negative points and the box are drawn |
 | test_show_masks_saves_the_picture | The picture is saved and closed |
+
+## test_yolo_inference_engine.py
+
+Tests `ml_core/yolo_inference_engine.py`: loading a trained YOLO checkpoint and its best.pt, turning detections into one mask with confidence and class maps, segmenting a folder (selected categories, per-class masks, cancel, the counts returned to the dispatcher), and the saved overlay, mask, heatmaps, panel, components and COCO file. Ultralytics is a stand-in whose detections are set by each test.
+
+| Test | What it checks |
+| --- | --- |
+| test_load | The checkpoint, best.pt, categories and output folder are loaded |
+| test_best_pt_from_checkpoint_path | best.pt is found from the path stored in the checkpoint |
+| test_categories_rebuilt_from_class_names | Categories are rebuilt from the class names when the list is empty |
+| test_load_errors | A missing checkpoint or missing best.pt is reported |
+| test_not_a_grime_checkpoint | A checkpoint not made by GRIME AI is refused |
+| test_ultralytics_not_installed | Without ultralytics the install command is given |
+| test_overlapping_detections_go_to_the_higher_score | Where detections overlap, the class with the higher score wins |
+| test_image_without_detections | An image with no detections gives an empty mask |
+| test_missing_image | A missing image is reported |
+| test_folder_outputs_and_counts | Every output is saved, images are read in sorted order, the counts are returned and the progress wheel stays open |
+| test_only_selected_category_is_kept | Only the selected category is kept in the mask |
+| test_category_index_without_mapping | Without a category mapping the category order is used |
+| test_unknown_category_keeps_all_classes | An unknown category keeps every class |
+| test_no_detection_writes_a_panel_only | An image with no detection gets a panel only and counts as not found |
+| test_bad_images_and_failed_inference_are_counted | Unreadable images and failed inference are counted as not found |
+| test_cancel | The cancel check or a closed progress wheel stops the run |
+| test_heatmap_of_a_flat_map | A flat confidence map is saved as a heatmap |
 
 ## test_yolo_trainer.py
 

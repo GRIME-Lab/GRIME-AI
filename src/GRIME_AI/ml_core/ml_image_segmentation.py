@@ -259,7 +259,8 @@ class MLImageSegmentation:
                     copy_original_image, save_masks, selected_label_categories, progressBar,
                     save_probability_maps=save_probability_maps,
                     save_diagnostic_panels=save_diagnostic_panels,
-                    image_filter=image_filter
+                    image_filter=image_filter,
+                    cancel_check=lambda: self.progress_bar_closed,
                 )
 
             elif mode.lower() == "segformer":
@@ -303,7 +304,8 @@ class MLImageSegmentation:
                     output_dir=output_dir,
                 )
                 result = engine.run_yolo_inference(
-                    copy_original_image, save_masks, selected_label_categories, progressBar
+                    copy_original_image, save_masks, selected_label_categories, progressBar,
+                    cancel_check=lambda: self.progress_bar_closed,
                 )
 
             elif mode.lower() == "maskrcnn":
@@ -312,6 +314,11 @@ class MLImageSegmentation:
 
             else:
                 raise ValueError(f"Unknown mode: {mode}")
+
+            # Engines that write to their own folder report it; the ROI feature
+            # pass reads the masks from there.
+            if isinstance(result, dict) and result.get("output_dir"):
+                segmented_folders[-1] = (input_dir, result["output_dir"], image_filter)
 
             # Accumulate stats from this folder
             if isinstance(result, dict):

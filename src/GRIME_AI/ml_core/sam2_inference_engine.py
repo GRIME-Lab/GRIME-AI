@@ -137,6 +137,13 @@ class SAM2InferenceEngine:
         print(f"Mean IoU: {checkpoint.get('miou', 'N/A')}")
         print(f"Categories: {len(checkpoint.get('categories', []))} classes")
 
+        # A checkpoint from another model type loads no SAM2 weights at all under
+        # strict=False and would segment with an untrained decoder; stop instead.
+        base_model = checkpoint.get("base_model")
+        if base_model not in (None, "sam2"):
+            raise ValueError(f"{os.path.basename(str(self.TRAINED_CHECKPOINT))} is a {base_model} "
+                             f"checkpoint, not a SAM2 checkpoint.")
+
         # 6. Load model weights
         if "model_state_dict" in checkpoint:
             predictor.model.load_state_dict(checkpoint["model_state_dict"], strict=False)
@@ -273,6 +280,10 @@ class SAM2InferenceEngine:
         _VALID = ("mahalanobis", "circular", "knn", "none")
 
         def _norm(v):
+            # A missing setting is None, whose text "none" would otherwise read as
+            # the 'none' mode and turn the blob filter off.
+            if v is None:
+                return None
             s = str(v).strip().lower()
             return s if s in _VALID else None
 
@@ -604,13 +615,15 @@ class SAM2InferenceEngine:
                                 copy_original_image, save_masks,
                                 selected_label_categories, progressBar,
                                 save_probability_maps=True, save_diagnostic_panels=False,
-                                image_filter=None):
+                                image_filter=None, cancel_check=None):
         """
         Run inference using an already-loaded predictor on a specific folder.
         Avoids reloading the model for each folder in multi-folder segmentation.
 
         image_filter: optional set of filenames to include. When provided only
                       those filenames are segmented; all others are skipped.
+        cancel_check: optional callable; segmentation stops before the next image
+                      when it returns True (the user closed the progress wheel).
         """
         self.segmentation_images_path = input_dir
         self.predictions_output_path = output_dir
@@ -618,7 +631,7 @@ class SAM2InferenceEngine:
             predictor, copy_original_image, save_masks,
             selected_label_categories, progressBar,
             save_probability_maps, save_diagnostic_panels,
-            image_filter=image_filter
+            image_filter=image_filter, cancel_check=cancel_check
         )
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -626,14 +639,16 @@ class SAM2InferenceEngine:
     def _run_normal_inference(self, predictor, copy_original_image, save_masks,
                               selected_label_categories, progressBar,
                               save_probability_maps=True, save_diagnostic_panels=False,
-                              image_filter=None):
+                              image_filter=None, cancel_check=None):
         """Normal inference mode - processes single category."""
         coco_data = init_coco_structure(selected_label_categories)
 
         os.makedirs(self.predictions_output_path, exist_ok=True)
-        VALID_EXTS = ('.jpg', '.jpeg')
-        images_list = [f for f in os.listdir(self.segmentation_images_path)
-                       if f.lower().endswith(VALID_EXTS)]
+        # Same image types as the SegFormer and YOLO engines; sorted so image IDs
+        # in the COCO file are the same on every run and operating system.
+        VALID_EXTS = ('.jpg', '.jpeg', '.png')
+        images_list = sorted(f for f in os.listdir(self.segmentation_images_path)
+                             if f.lower().endswith(VALID_EXTS))
         if image_filter is not None:
             images_list = [f for f in images_list if f in image_filter]
             print(f"[SAM2InferenceEngine] Season filter applied: {len(images_list)} images")
@@ -670,6 +685,10 @@ class SAM2InferenceEngine:
                 progressBar.setValue(img_index)
 
             # Check for cancellation
+            if cancel_check is not None and cancel_check():
+                print("Inference cancelled by user")
+                cancelled = True
+                break
             if progressBar is not None:
                 if hasattr(progressBar, 'wasCanceled') and progressBar.wasCanceled():
                     print("Inference cancelled by user")
@@ -842,8 +861,8 @@ class SAM2InferenceEngine:
         coco_data = init_coco_structure(self.TEST_CATEGORIES)
 
         os.makedirs(self.predictions_output_path, exist_ok=True)
-        VALID_EXTS = ('.jpg', '.jpeg')
-        images_list = [f for f in os.listdir(self.segmentation_images_path) if f.lower().endswith(VALID_EXTS)]
+        VALID_EXTS = ('.jpg', '.jpeg', '.png')
+        images_list = sorted(f for f in os.listdir(self.segmentation_images_path) if f.lower().endswith(VALID_EXTS))
         if progressBar is not None:
             progressBar.setRange(0, len(images_list) + 1)
 

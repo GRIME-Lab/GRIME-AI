@@ -56,6 +56,9 @@ class Wheel:
     def setValue(self, v):
         self.values.append(v)
 
+    def setRange(self, lo, hi):
+        self.range = (lo, hi)
+
 
 class Engines:
     """Stand-ins for the three inference engines; results per folder come from `answers`."""
@@ -118,8 +121,9 @@ class Engines:
                 engines.calls.append(("yolo-init", yolo_model_path, input_dir, output_dir))
                 self.input_dir, self.output_dir = input_dir, output_dir
 
-            def run_yolo_inference(self, copy, save, cats, wheel):
-                return engines.result(self.input_dir, self.output_dir)
+            def run_yolo_inference(self, copy, save, cats, wheel, cancel_check=None):
+                assert cancel_check() is False
+                return engines.result(self.input_dir, self.output_dir + " (yolo)")
         return YOLO
 
 
@@ -239,6 +243,7 @@ def test_sam2_several_folders_get_their_own_output(seg, env, tmp_path):
     assert [(r[1], r[2]) for r in runs] == [(inputs[0], os.path.join(m.predictions_output_path, "2023")),
                                             (inputs[1], os.path.join(m.predictions_output_path, "2024"))]
     assert runs[0][3]["save_probability_maps"] is True and runs[0][3]["image_filter"] is None
+    assert runs[0][3]["cancel_check"]() is False
     assert env.shown[0][1] == "Inference Complete" and "found in: 3 images" in env.shown[0][2]
     assert "not found in: 1 images" in env.shown[0][2] and "Total processed: 4" in env.shown[0][2]
 
@@ -450,3 +455,58 @@ def test_sensor_analysis_report(seg, env, tmp_path, monkeypatch):
         raise ValueError("no stage column")
     monkeypatch.setattr(sra.SensorROIAnalysis, "write_report", broken)
     assert m._write_sensor_analysis({"sensor_columns": ["stage"], "dataframe": "df"}, str(tmp_path), "p") is None
+
+
+def test_real_yolo_engine_segments_every_folder(seg, env, roi, tmp_path, monkeypatch):
+    """With the real YOLO engine, every folder is segmented, one summary is shown, and ROI features are read
+    from the engine's own output folder."""
+    import importlib.util
+    import sys
+    import cv2
+    import numpy as np
+    import torch
+    import GRIME_AI.ml_core.yolo_inference_engine as yi
+
+    class Masks:
+        def __init__(self, data):
+            self.data = data
+
+        def __len__(self):
+            return len(self.data)
+
+    class Model:
+        """Stand-in Ultralytics model: one water detection across rows 2 to 7 of every image."""
+        def __init__(self, path):
+            pass
+
+        def __call__(self, image_path, **kw):
+            mask = torch.zeros(1, 20, 30)
+            mask[0, 2:8] = 1.0
+            return [types.SimpleNamespace(masks=Masks(mask), boxes=types.SimpleNamespace(
+                conf=torch.tensor([0.9]), cls=torch.tensor([0.0])))]
+    monkeypatch.setitem(sys.modules, "ultralytics", types.SimpleNamespace(YOLO=Model))
+    monkeypatch.setitem(sys.modules, "ultralytics.nn", types.ModuleType("ultralytics.nn"))
+    monkeypatch.setitem(sys.modules, "ultralytics.nn.tasks", types.ModuleType("ultralytics.nn.tasks"))
+    real_find = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: object() if name == "ultralytics"
+                        else real_find(name, *a))
+    monkeypatch.setattr(seg, "YOLOInferenceEngine", yi.YOLOInferenceEngine)
+
+    inputs = folders(tmp_path, "east", "west")
+    for folder in inputs:
+        for name in ("a.jpg", "b.jpg"):
+            cv2.imwrite(os.path.join(folder, name), np.full((20, 30, 3), 90, np.uint8))
+    m = make(seg, tmp_path, inputs=inputs, export_roi_features=True)
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    torch.save({"categories": CATS, "cat_id_to_yolo": {1: 0}}, weights / "yolo.torch")
+    (weights / "best.pt").write_bytes(b"w")
+    m.YOLO_MODEL = str(weights / "yolo.torch")
+    dispatch(m, "yolo")
+    summaries = [s for s in env.shown if s[1] != "ROI Feature Export"]
+    assert summaries == [("information", "Inference Complete", "Category 'Water' was found in all 4 images.")]
+    for folder in ("east", "west"):
+        out = os.path.join(m.predictions_output_path, folder) + " (yolo)"
+        assert sorted(f for f in os.listdir(out) if f.endswith("_mask.png")) == ["a_mask.png", "b_mask.png"]
+    assert [s[1][0] for s in roi["searched"]] == [os.path.join(m.predictions_output_path, f) + " (yolo)"
+                                                  for f in ("east", "west")]
