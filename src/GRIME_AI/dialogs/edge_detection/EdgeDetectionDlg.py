@@ -130,9 +130,8 @@ class EdgeDetectionDlg(QDialog):
         self.returnEdgeData.canny_threshold_high = high
         self.returnEdgeData.canny_threshold_low = low
 
-        # NOTE: add `canny_kernel` to edgeMethodsClass in constants.py -- it does not
-        # currently exist, which is why the Canny kernel spinbox was inert.
-        self.returnEdgeData.canny_kernel = self._coerceOdd(self.spinBoxCannyKernel)
+        # edgeMethodsClass keeps the Canny aperture in cannyKernel (read through getCannyKernel()).
+        self.returnEdgeData.cannyKernel = self._coerceOdd(self.spinBoxCannyKernel)
         self.returnEdgeData.sobelKernel = self._coerceOdd(self.spinBoxSobelKernel)
 
     # -----------------------------------------------------------------------------------------------------------------

@@ -45,11 +45,12 @@ class ColorSegmentationDlg(QDialog):
     refresh_rois_signal        = pyqtSignal(roiParameters)
     roiShapeChanged_signal     = pyqtSignal(int)   # 0=RECTANGLE, 1=POLYGON, 2=FREEFORM
 
-    returnROIParameters = roiParameters()
-
     # ------------------------------------------------------------------------------------------------------------------
     def __init__(self, parent=None):
         super(ColorSegmentationDlg, self).__init__(parent)
+        # Per dialog, not shared by every ColorSegmentationDlg (a class attribute carried one dialog's
+        # values into the next).
+        self.returnROIParameters = roiParameters()
         self.setModal(False)
         self.setWindowModality(QtCore.Qt.NonModal)
         self.setWindowFlags(Qt.WindowStaysOnTopHint)

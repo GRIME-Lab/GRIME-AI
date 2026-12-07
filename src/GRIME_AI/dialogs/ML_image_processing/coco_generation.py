@@ -41,20 +41,30 @@ class COCOGeneration(QDialog):
         self.pushButton_maskBrowse.setStyleSheet(BUTTON_CSS_STEEL_BLUE)
 
         self.checkBox_singleMask.toggled.connect(self.updateMaskFieldState)
+        self.checkBox_singleMask.toggled.connect(self.updateCOCOButtonState)
         self.pushButton_generateCOCO.clicked.connect(self.generateCOCOAnnotations)
         self.pushButton_generateCOCO.setStyleSheet(BUTTON_CSS_STEEL_BLUE)
 
         self.updateMaskFieldState(self.checkBox_singleMask.isChecked())
         self.updateCOCOButtonState()
 
-        self.buttonBox_close.rejected.connect(self.reject)
+        self.buttonBox_close.rejected.connect(self._close)
+
+    def _close(self):
+        """Close: closes the window this page sits in (the ML dialog, when shown as a tab), or this dialog."""
+        window = self.window()
+        if window is self:
+            self.reject()
+        else:
+            window.close()
 
     # ..........................................................................
     def updateCOCOButtonState(self):
-        """Enable the Generate COCO button only if both folder and mask file are provided."""
+        """Enable the Generate COCO button when a folder is given, and a mask file too when a single mask is used."""
         coco_folder = self.lineEdit_cocoFolder.text().strip()
         mask_file = self.lineEdit_maskFile.text().strip()
-        self.pushButton_generateCOCO.setEnabled(bool(coco_folder and mask_file))
+        single_mask = self.checkBox_singleMask.isChecked()
+        self.pushButton_generateCOCO.setEnabled(bool(coco_folder and (mask_file or not single_mask)))
 
     def updateMaskFieldState(self, single_mask: bool):
         """Enable/disable mask file field depending on singleMask checkbox."""
@@ -62,8 +72,8 @@ class COCOGeneration(QDialog):
         self.pushButton_maskBrowse.setEnabled(single_mask)
 
     def selectCocoFolder(self):
-        """Open QFileDialog to select COCO output folder."""
-        folder = QFileDialog.getExistingDirectory(self, "Select COCO Output Folder")
+        """Open QFileDialog to select the images folder (instances_default.json is written there)."""
+        folder = QFileDialog.getExistingDirectory(self, "Select Images Folder")
         if folder:
             self.lineEdit_cocoFolder.setText(folder)
 
@@ -88,18 +98,23 @@ class COCOGeneration(QDialog):
         single_mask = self.checkBox_singleMask.isChecked()
 
         if not coco_folder:
-            QMessageBox.warning(self, "Missing Folder", "You must select a COCO output folder.")
+            QMessageBox.warning(self, "Missing Folder", "You must select an images folder.")
             return
         if single_mask and not mask_file:
-            QMessageBox.warning(self, "Missing Mask File", "You must select a mask file when singleMask is checked.")
+            QMessageBox.warning(self, "Missing Mask File",
+                                "You must select a mask file when Use Single Mask File is checked.")
             return
 
         try:
-            generator = CocoGenerator()
-            if single_mask:
-                generator.generate_from_single_mask(mask_file, coco_folder)
-            else:
-                generator.generate_from_folder(coco_folder)
-            QMessageBox.information(self, "COCO Generation", "COCO annotations generated successfully.")
+            generator = CocoGenerator(coco_folder, shared_mask=mask_file if single_mask else None)
+            out = generator.output_path
+            before = out.stat().st_mtime_ns if out.exists() else None
+            generator.generate_annotations()
+            if not out.exists() or out.stat().st_mtime_ns == before:
+                found = "images (.jpg)" if single_mask else "image and mask pairs (name.jpg with name_mask.jpg)"
+                QMessageBox.warning(self, "COCO Generation", f"No {found} found in the folder. "
+                                                             "No COCO file was written.")
+                return
+            QMessageBox.information(self, "COCO Generation", f"COCO annotations written to:\n{out}")
         except Exception as e:
             QMessageBox.critical(self, "COCO Generation Error", f"Failed to generate COCO annotations:\n{e}")

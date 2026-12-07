@@ -127,6 +127,25 @@ Tests `Clustering.py`: shared HSV color clustering of masked pixels, checked aga
 | test_matches_roi_analyzer | Shares and colors equal ROI_Analyzer's for each method |
 | test_cluster_result_slots | ClusterResult accepts no extra attributes |
 
+## test_coco_generation.py
+
+Tests `dialogs/ML_image_processing/coco_generation.py`: the COCO 1.0 Generator tab. When Generate is enabled, the Browse buttons, writing instances_default.json from image and mask pairs or from one shared mask, the warning when nothing was found, errors, and Close.
+
+| Test | What it checks |
+| --- | --- |
+| test_generate_enabled_with_folder_alone | Generate is enabled with only a folder when Use Single Mask File is unchecked |
+| test_single_mask_needs_a_mask_file | With Use Single Mask File checked, Generate also needs a mask file; toggling the checkbox updates the button |
+| test_mask_field_follows_checkbox | The mask file field and its Browse button follow the checkbox |
+| test_browse_buttons | Browse fills the folder and mask fields; a cancelled Browse changes nothing |
+| test_missing_inputs_warn | A missing folder or mask file is warned about |
+| test_image_and_mask_pairs | name.jpg with name_mask.jpg pairs are written to instances_default.json; the message names the file |
+| test_one_shared_mask | One shared mask is applied to every image in the folder |
+| test_nothing_found_warns | No pairs found gives a warning and no file (an older file is left as it was) |
+| test_shared_mask_without_images_warns | A shared mask with no images gives a warning |
+| test_failure_is_reported | A mask that cannot be read is reported |
+| test_close_standalone_rejects | Close closes the dialog when it stands alone |
+| test_close_in_a_tab_closes_the_window | Close closes the ML dialog when the generator is shown as a tab |
+
 ## test_coco_generator.py
 
 Tests `coco_generator.py` (CocoGenerator): COCO annotation generation from image and mask pairs.
@@ -290,6 +309,43 @@ Tests `dialogs/color_segmentation/color_seg_roi_coco_export.py`: Color Segmentat
 | test_other_coco_files | Other COCO files: longest polygon kept, flat polygons and boxes read, RLE skipped |
 | test_load_errors | A file with no images or no usable ROIs is an error |
 
+## test_color_segmentation_dlg.py
+
+Tests `dialogs/color_segmentation/ColorSegmentationDlg.py`: the Color Segmentation dialog. Add ROI, the ROI shape buttons, Build Feature File enabled only with a region selected, the texture options, the signals of the other buttons, the developer-only test button, each dialog keeping its own ROI parameters, and the control states saved on close and restored next time. Theme changes are not followed.
+
+| Test | What it checks |
+| --- | --- |
+| test_add_roi_sends_name_clusters_and_shape | Add ROI sends the name, cluster count and shape |
+| test_each_dialog_has_its_own_roi_parameters | Each dialog keeps its own ROI parameters; one dialog's values do not carry into another |
+| test_shape_buttons | Each shape button sends its shape once |
+| test_build_needs_a_region | Build Feature File needs Whole Image or ROI checked; the tooltip says so |
+| test_texture_options | The texture options and whether texture is used |
+| test_buttons_send_their_signals | Delete all, Build, Export, Import, the greenness boxes and Close send their signals |
+| test_cluster_change_refreshes_rois | Changing the cluster count refreshes the ROIs; the cluster box can be disabled |
+| test_test_button_hidden_for_other_users | The test button is hidden for other users |
+| test_test_button_for_developers | The test button works for the developers |
+| test_settings_saved_on_close_and_restored | Clusters, shape, texture and index choices are saved on close and restored next time |
+| test_bad_saved_values_are_skipped | A saved value that cannot be used is skipped |
+| test_settings_unavailable | Without the settings file the dialog opens with its defaults |
+| test_save_skips_a_failing_entry | A setting that cannot be saved does not stop the others |
+
+## test_composite_slice_dlg.py
+
+Tests `dialogs/composite_slice/CompositeSliceDlg.py`: the Composite Slice dialog. Loading an image, the slider and width box moving the slice, the controls following the slice when the dialog is resized, the extracted-slice popup, Generate and Cancel.
+
+| Test | What it checks |
+| --- | --- |
+| test_initial_values_from_the_form | The slice starts from the slider and width values in the form |
+| test_load_image | Loading an image shows it and sets the slider and width ranges |
+| test_missing_image_is_ignored | An image that cannot be read is ignored |
+| test_slider_and_width_move_the_slice | The slider and width box move and size the slice; the position field follows |
+| test_controls_follow_the_slice_after_a_resize | After a resize the image keeps its shape and the slider, width and position follow the slice |
+| test_resize_before_an_image_keeps_the_form_ranges | Resizing before an image is loaded keeps the form's ranges |
+| test_extracted_slice_popup | The extracted slice is shown at full size; no image or an empty slice shows nothing |
+| test_generate_and_cancel | Generate and Cancel send their signals; Cancel closes the dialog |
+| test_edge_helpers | The center and edge hit checks |
+| test_slice_stays_on_the_same_image_columns_after_a_resize | Resizing the dialog keeps the slice on the same image columns |
+
 ## test_composite_slices.py
 
 Tests `CompositeSlices.py`: one strip per image placed side by side, split into several files when the composite would exceed the JPEG width limit. Images are synthetic, each a single known gray level.
@@ -377,6 +433,23 @@ Tests `ml_core/device_utils.py`: device choice (CUDA, MPS, CPU), per-device help
 | test_platform_info | Platform information has every key, in display order |
 | test_platform_info_mps | Platform information reports MPS and the Apple GPU |
 
+## test_edge_detection_dlg.py
+
+Tests `dialogs/edge_detection/EdgeDetectionDlg.py`: the Edge Detection dialog. The settings sent on open, each edge and feature method, kernel sizes kept to 3, 5 or 7, the Canny kernel reaching the edge detector, the low threshold kept below the high one, changes sent only for the active method family, and the sent settings being copies. The main window is a stand-in.
+
+| Test | What it checks |
+| --- | --- |
+| test_settings_sent_on_open | Opening sends Canny with thresholds 150/50 and kernels 3; ORB defaults to 500 features |
+| test_canny_kernel_reaches_the_edge_detector | The Canny kernel size reaches the edge detector |
+| test_edge_methods | Each edge method is sent and switches feature detection off |
+| test_feature_methods | SIFT and ORB are sent and switch edge detection off |
+| test_kernel_sizes_kept_legal | Kernel sizes are kept to 3, 5 or 7 |
+| test_low_threshold_kept_below_high | The low threshold is kept below the high one |
+| test_changes_sent_only_for_the_active_family | Edge settings are sent only while an edge method is selected, ORB settings only while a feature method is |
+| test_sent_settings_are_copies | Changing the sent settings does not change the dialog's |
+| test_each_dialog_has_its_own_settings | Each dialog keeps its own settings |
+| test_cancel_closes | Cancel closes the dialog |
+
 ## test_exif_data.py
 
 Tests `exifData.py` (EXIFData): reading EXIF date and time from small generated JPEG and PNG files.
@@ -390,6 +463,20 @@ Tests `exifData.py` (EXIFData): reading EXIF date and time from small generated 
 | test_get_original_datetime_missing_raises | get_original_datetime raises KeyError when the date is missing |
 | test_extract_exif_data_collects_tags | extractEXIFData collects the filename, header and tags |
 | test_pil_get_exif_decodes_tag_names | PIL_get_exif turns numeric tag IDs into names |
+
+## test_export_coco_masks_dlg.py
+
+Tests `dialogs/extract_coco_masks/ExportCOCOMasksDlg.py`: the Extract COCO Masks dialog. Listing every folder that holds an instances_default.json, Browse, OK going ahead only when such a folder was found, and Cancel.
+
+| Test | What it checks |
+| --- | --- |
+| test_lists_folders_with_annotations | Every folder under the chosen one with an instances_default.json is listed |
+| test_browse | Browse fills the folder; an empty folder is reported; a cancelled Browse changes nothing |
+| test_ok_goes_ahead_with_found_folders | OK goes ahead when annotation folders were found |
+| test_ok_without_a_folder | OK without a folder is reported and cancels |
+| test_ok_with_no_annotation_folders_found | OK with no instances_default.json found is reported and cancels |
+| test_ok_with_a_folder_that_does_not_exist | OK with a folder that does not exist is reported and cancels |
+| test_cancel | Cancel sends cancel and closes the dialog |
 
 ## test_feature_extraction_options_dlg.py
 
@@ -436,6 +523,25 @@ Tests `utils/fft_utils.py`: FFT utilities used for blur triage and texture featu
 | test_calibrated_threshold_with_identical_scores_uses_the_bounds_midpoint | Identical folder scores use the midpoint of the bounds |
 | test_flag_blurry_without_spread_flags_nothing | Identical scores flag nothing |
 | test_radial_profile_of_tiny_image_has_empty_rings | A tiny image gives empty rings as 0 |
+
+## test_file_utilities_dlg.py
+
+Tests `dialogs/file_utilities/FileUtilitiesDlg.py`: the File Utilities dialog. The image folder restored from and saved to the settings, a committed folder change sent to the main window, Browse, Fetch Image List, the video, GIF, composite slice and triage buttons, closing, and the image date range helper. The main window and video maker are stand-ins.
+
+| Test | What it checks |
+| --- | --- |
+| test_folder_restored_from_settings | The saved image folder is shown on open |
+| test_no_saved_folder | With no saved folder the field is empty |
+| test_typing_saves_and_commit_is_sent | Typing saves the folder; finishing the edit sends it to the main window |
+| test_browse | Browse sets, saves and sends the folder; a cancelled Browse changes nothing |
+| test_fetch_with_a_folder | Fetch Image List sends the folder and the recursive choice |
+| test_fetch_without_a_folder_asks_for_one | Fetch with no folder asks for one, then fetches it |
+| test_fetch_cancelled_fetches_nothing | Fetch with no folder and a cancelled Browse fetches nothing |
+| test_video_and_gif | Create Video and Create GIF use the image folder |
+| test_slice_and_triage_signals | Composite slice and triage send their signals; the placeholder buttons do nothing |
+| test_closing_saves_and_commits | Closing (OK or Cancel) saves the folder and sends it to the main window |
+| test_parent_without_commit_handler | A parent without the commit handler is fine |
+| test_local_file_dates | The first and last image dates come from the file names |
 
 ## test_gap_report.py
 
@@ -523,6 +629,23 @@ Tests `http_client.py`: every request has a timeout, retries are bounded, and fa
 | test_http_errors_raise | HTTP errors raise |
 | test_is_reachable | Reachable for answers below 500 |
 | test_is_reachable_never_raises | A connection error gives False instead of raising |
+
+## test_image_navigation_dlg.py
+
+Tests `dialogs/image_navigation/ImageNavigationDlg.py`: the Image Navigation dialog. Filling the filmstrip without changing the image the main window shows, the image index set by the main window, the user's choice in the spin box or filmstrip sent once, Reset, and the selected-thumbnail border.
+
+| Test | What it checks |
+| --- | --- |
+| test_nothing_sent_before_images | Nothing is sent before images are listed |
+| test_filling_the_filmstrip | The filmstrip is filled and thumbnails load in batches; missing or unreadable files stay blank; nothing is sent |
+| test_opening_at_the_current_image | Opening at the main window's image shows it in the spin box and filmstrip without sending it back |
+| test_user_picks_in_the_filmstrip | Picking a thumbnail sends its index and updates the spin box |
+| test_user_changes_the_spin_box | A spin box change is sent once |
+| test_spin_box_entry_moves_the_filmstrip | Entering an index moves the filmstrip; an index out of range is ignored |
+| test_reset | Reset sends image 1 and selects the first thumbnail |
+| test_new_list_replaces_the_old | A new list replaces the old one and its thumbnails |
+| test_selected_border | The selected thumbnail gets a border |
+| test_cancel_closes | Cancel closes the dialog |
 
 ## test_image_organizer.py
 
@@ -665,6 +788,18 @@ Tests `ml_core/lora_wrapper.py`: wrapping a model with LoRA adapters, the LoRA-o
 | test_calls_before_apply_raise | The optimizer and saving need a wrapped model first |
 | test_save_and_load_adapters_round_trip | Saved adapters reload onto a fresh model with the same outputs |
 | test_load_adapters_uses_detected_device | Reloading without a device uses the detected device |
+
+## test_mask_editor_dlg.py
+
+Tests `dialogs/mask_editor/MaskEditorDlg.py`: the Mask Editor dialog. Each drawing-color button sends its own color, the add, generate, reset, fill polygon and close signals, and the auto-save and fill settings.
+
+| Test | What it checks |
+| --- | --- |
+| test_each_color_button_sends_its_color | Each color button sends its own color, which a brush paints solid |
+| test_colors_are_all_different | The six colors are all different |
+| test_buttons_send_their_signals | Add, Generate, Reset, Fill Polygon and Close send their signals |
+| test_closing_sends_close | Closing the dialog sends close |
+| test_settings | The auto-save and fill settings are read back |
 
 ## test_mask_viewer.py
 
@@ -972,6 +1107,57 @@ Tests `neon/NEON_API.py`: field site metadata (page link, download, CSV check an
 | test_parse_nitrate_csv | Nitrate rows are read with blank values as 0.0 |
 | test_parse_nitrate_csv_header_only | A nitrate file with no data rows gives an empty list |
 
+## test_openstreetmap_viewer.py
+
+Tests `geomaps/openstreetmap_viewer.py`: the OpenStreetMap map widget. The generated map page and the local server that returns it, shutting down, operations queued until the map is ready, the JavaScript each map call sends, the station pins of each mesonet network, the events from the page, the remembered layer choices, the watershed tiles and click lookups, and links opened in the browser. The web view is a stand-in (Qt WebEngine is not needed); the local server is real; the USGS service gives set answers.
+
+| Test | What it checks |
+| --- | --- |
+| test_page_written_and_loaded | The map page is written with Leaflet, the icons and the settings, then loaded |
+| test_server_returns_the_page | The local server returns the map page, or 404 when it is gone |
+| test_server_returns_files | The local server returns resource files |
+| test_server_watershed_routes | Watershed tile and lookup requests go to the watershed code |
+| test_cancelled_requests_are_not_errors | Requests the map cancels are not reported; other errors are |
+| test_cleanup | Closing stops the server and removes the page; a second cleanup does nothing |
+| test_cleanup_releases_the_port | Shutting down releases the server's port |
+| test_cleanup_survives_a_locked_page_file | A page file that cannot be removed does not stop shutdown |
+| test_operations_wait_for_the_map | Map calls wait until the map is ready, then run in order |
+| test_failed_load_and_timeout | A failed load or a timeout reports the map as not ready |
+| test_console_messages_printed | Page console messages are printed with their level |
+| test_set_center | Centering, with a pin whose popup text has quotes, backslashes and line breaks |
+| test_add_pin | Pins: popup text escaped, colors such as usgs-green found, groups and clusters |
+| test_add_geojson_with_line_breaks | GeoJSON with line breaks, quotes and backslashes reaches the page intact |
+| test_marker_layer_calls | Marker layers, colors, box select, bounds events, clearing a group and redrawing watersheds |
+| test_svg_icon_markers | SVG icon pins: size, anchor, group and cluster |
+| test_no_stations_no_pins | No stations, no pins |
+| test_sd_mesonet_pins | SD Mesonet pins: popup text escaped, station link, empty values left out |
+| test_ne_mesonet_pins | NE Mesonet pins with the corn icon or the red pin |
+| test_azmet_pins | AZMet pins; a station without an elevation shows none |
+| test_kansas_pins | Kansas Mesonet pins with the data period and metadata link |
+| test_stations_with_gaps_in_the_table | Stations with no name or link in the table get the default name and no link |
+| test_isu_soil_moisture_pins | ISU Soil Moisture pins |
+| test_events_from_the_page | Pin clicks, map bounds and box selections reach Python |
+| test_layer_choices_saved_and_restored | Layer panel choices are saved and restored |
+| test_bad_layer_file_ignored | An unusable layer choices file is ignored |
+| test_layer_choice_not_saved | A layer choice that cannot be saved is reported and still applied |
+| test_real_settings_path | Layer choices are kept in the user's settings folder |
+| test_icon_files | Pin icon files are found; retina, shadow and other files are skipped |
+| test_icon_folder_missing | A missing icon folder gives the default pin instead of a crash |
+| test_icon_javascript | Icon definitions, with and without the shadow; missing icon files are skipped |
+| test_shapefile_path | Shapefile paths |
+| test_watershed_levels_by_zoom | Watershed levels drawn at each zoom |
+| test_watershed_fetch | Watershed images are fetched from USGS; non-image replies are reported |
+| test_watershed_tile | A rejected custom line style falls back to the USGS style, once |
+| test_watershed_tile_styled_ok | A tile in the custom line style |
+| test_watershed_tile_unavailable | Bad requests, no image and no network give a blank tile, logged once |
+| test_pick | Watershed attributes are found ignoring case and punctuation |
+| test_watershed_lookup | A click lookup lists the watersheds, finest first |
+| test_watershed_lookup_problems | Bad requests, no network and USGS errors give a message |
+| test_watershed_settings_in_the_page | The watershed settings reach the page |
+| test_clicked_links_open_in_the_browser | Clicked links open in the browser |
+| test_other_navigation_stays_in_the_map | Other navigation stays in the map |
+| test_value_check | Missing, empty and NaN values are left out of popups |
+
 ## test_phenocam.py
 
 Tests `phenocam/Phenocam_API.py` and `phenocam/PhenoCam.py`: the PhenoCam API client (pages, all records, counts, Excel export) and the daily browse-page scraper with its time filter and image count. Uses real saved server responses; no network access.
@@ -1181,6 +1367,28 @@ Tests `dialogs/ML_image_processing/roi_analyzer_tab.py`: the ROI Analyzer tab. T
 | test_sensor_file_set_by_hand | A set sensor file is used, or one is picked when it is missing |
 | test_sensor_file_found_beside_images | One file beside the images is used; with several the user picks one |
 | test_sensor_folder_chosen_when_none_beside_images | With no data folder the user picks one; a folder without CSV files is reported |
+
+## test_roi_editor_label.py
+
+Tests `dialogs/triage/RoiEditorLabel.py`: the image label with one editable region. Drawing, moving and resizing the region, the cursor for each spot, Esc cancelling a drag, the region in image fractions also when the image is letterboxed, setting and clearing the region, and painting.
+
+| Test | What it checks |
+| --- | --- |
+| test_draw_a_region | Dragging draws a region, reported in image fractions |
+| test_draw_backwards | Dragging up and left draws the same region |
+| test_a_click_keeps_the_old_region | A click keeps the old region and reports nothing |
+| test_a_click_on_an_empty_image_draws_nothing | A click on an image with no region draws nothing |
+| test_move_inside_the_image | Dragging inside moves the region, kept inside the image |
+| test_resize_from_each_handle | Each edge and corner resizes the region |
+| test_resize_never_below_the_minimum | A region is never resized below the minimum size |
+| test_cursor_shows_the_action | The cursor shows the action under the mouse |
+| test_escape_cancels_a_drag | Esc cancels a move and nothing is reported |
+| test_escape_cancels_a_new_region | Esc cancels a region being drawn |
+| test_escape_without_a_drag_is_passed_on | Esc with no drag closes the dialog as usual |
+| test_ignored_presses | Right button and no image are ignored |
+| test_letterboxed_image | A letterboxed image: presses outside it are ignored, drags are clamped, the region stays on resize |
+| test_set_and_clear | Setting and clearing the region |
+| test_painting | The region and its handles are painted; no handles while dragging |
 
 ## test_roi_feature_extraction.py
 
@@ -1944,6 +2152,29 @@ Tests `utils/Visualization.py`: SAM2 mask drawing helpers and mask-to-polygon co
 | test_show_mask | Masks are drawn with and without borders |
 | test_points_and_box | Positive and negative points and the box are drawn |
 | test_show_masks_saves_the_picture | The picture is saved and closed |
+
+## test_window_utils.py
+
+Tests `utils/window_utils.py`: placing the main window inside the usable screen area. Centering, shrinking a window that is too big, pinning one that cannot shrink, keeping the position, the guessed top panel, the screen lookup, the placement guard, Reset Window Layout, and deleted windows. The screen is a stand-in with a set size and work area.
+
+| Test | What it checks |
+| --- | --- |
+| test_rect_text | Rectangles are logged as WxH+X+Y |
+| test_small_window_centered | A small window's frame, title bar included, is centered in the work area |
+| test_large_window_shrunk_to_fit | A window too big for the work area is shrunk to fit inside the margins |
+| test_window_that_cannot_shrink_pinned_top_left | A window that cannot shrink is pinned to the top left and logged |
+| test_position_kept_when_not_centering | The position is kept when not centering, pulled back inside when needed |
+| test_no_work_area_assumes_a_top_panel | With no published work area a top panel is assumed |
+| test_no_window | No window is logged and ignored |
+| test_deleted_window_is_ignored | A deleted window is ignored |
+| test_screen_lookup | The window's screen is found, with fallbacks |
+| test_minimum_size_hint_unavailable | A window without a minimum size hint is still placed |
+| test_guard_places_now_and_on_screen_changes | The guard places the window now and again when the screen changes |
+| test_guard_without_a_screen | The guard without a screen places the window once |
+| test_guard_signals_unavailable | Screen signals that cannot be connected are logged |
+| test_reset_window_layout | Reset Window Layout un-maximizes, sizes to 85% of the work area and centers |
+| test_reset_caps_the_size | Reset caps the size at 1600 x 1000 |
+| test_reset_when_maximized_state_is_unknown | Reset works when the maximized state cannot be read |
 
 ## test_yolo_inference_engine.py
 

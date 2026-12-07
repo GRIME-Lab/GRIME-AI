@@ -25,8 +25,8 @@ Three separate defects in that one line:
      panel/dock/menu bar. Centering against it puts the top of the window
      under the panel whenever the window is tall.
   2. frame.rect() is the CLIENT rectangle -- it excludes the window manager's
-     title bar. move() positions the client area, so the title bar lands
-     roughly 25-40 px ABOVE the computed y. That is the part that disappears.
+     title bar and borders, so the window was centered by the wrong size.
+     (move() on a window positions its FRAME, title bar included.)
   3. If the window is taller than the screen, the centered y is NEGATIVE and
      the entire top of the window goes off-screen.
 
@@ -48,6 +48,7 @@ All decisions are logged to the console so a bug report is readable without
 asking the user to run diagnostic commands.
 """
 
+from PyQt5 import sip
 from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QApplication
 
@@ -70,6 +71,15 @@ DEFAULT_MARGIN = 8
 def _r(rect):
     """Format a QRect the way X11 tools do: WxH+X+Y."""
     return "%dx%d+%d+%d" % (rect.width(), rect.height(), rect.left(), rect.top())
+
+
+def _alive(win):
+    """False once the Qt window behind `win` has been deleted (a queued call or a screen-change signal can
+    arrive after that)."""
+    try:
+        return not sip.isdeleted(win)
+    except TypeError:       # not a Qt object
+        return True
 
 
 def _screen_for(win):
@@ -152,6 +162,9 @@ def fix_window_placement(win, margin=DEFAULT_MARGIN, center=True):
     if win is None:
         log.warning("fix_window_placement() called with win=None; ignoring.")
         return
+    if not _alive(win):
+        log.info("fix_window_placement(): the window has been deleted; ignoring.")
+        return
 
     scr, full, avail = _work_area(win)
 
@@ -160,7 +173,6 @@ def fix_window_placement(win, margin=DEFAULT_MARGIN, center=True):
 
     deco_w = frame.width() - geo.width()      # left + right border
     deco_h = frame.height() - geo.height()    # title bar + borders
-    dx = geo.left() - frame.left()            # left border thickness
     dy = geo.top() - frame.top()              # title bar height
 
     log.info("before: client=%s  frame=%s  decorations=(%d x %d)  titlebar=%d px",
@@ -263,13 +275,14 @@ def fix_window_placement(win, margin=DEFAULT_MARGIN, center=True):
              frame.left(), frame.top(), new_fx, new_fy,
              min_fx, max_fx, min_fy, max_fy)
 
-    # move() positions the CLIENT area, so add the border/title-bar offsets
-    # to make the FRAME land where we intend. This is the correction the
-    # original code was missing.
-    win.move(new_fx + dx, new_fy + dy)
+    # move() on a top-level window positions its FRAME (title bar included), so
+    # the frame target is passed as is. Adding the border/title-bar offsets
+    # pushed the window that far right and down, past the bottom margin when it
+    # fills the work area.
+    win.move(new_fx, new_fy)
 
     # Report the settled result once the WM has processed the request.
-    QTimer.singleShot(0, lambda: log.info(
+    QTimer.singleShot(0, lambda: _alive(win) and log.info(
         "after:  client=%s  frame=%s",
         _r(win.geometry()), _r(win.frameGeometry())))
 
@@ -319,6 +332,9 @@ def reset_window_layout(win, margin=DEFAULT_MARGIN):
     inside the usable work area.
     """
     log.info("Reset Window Layout requested by user.")
+    if win is None or not _alive(win):
+        log.warning("reset_window_layout(): no window; ignoring.")
+        return
 
     try:
         if win.isMaximized() or win.isFullScreen():

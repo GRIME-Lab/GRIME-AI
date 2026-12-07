@@ -64,6 +64,7 @@ class ImageNavigationDlg(QDialog):
         self._pendingThumbnails = []   # list of (QListWidgetItem, filePath)
         self._batchSize = 5            # load 5 thumbnails at a time
         self._batchDelay = 50          # ms between batches
+        self.imageCount = 0
 
         # ── SpinBox setup ─────────────────────────────────────────
         sb = self.spinBoxImageIndex
@@ -159,9 +160,16 @@ class ImageNavigationDlg(QDialog):
 
     # ───────────────────────────────────────────────────────────────
     def setImageIndex(self, idx):
+        """The main window shows image idx: show it here too (spin box and filmstrip) without signalling back."""
         self.spinBoxImageIndex.blockSignals(True)
         self.spinBoxImageIndex.setValue(idx)
         self.spinBoxImageIndex.blockSignals(False)
+        self.lastEmittedValue = idx
+        lw = self.listWidgetFilmstrip
+        if 0 <= idx - 1 < lw.count():
+            lw.blockSignals(True)
+            lw.setCurrentRow(idx - 1)
+            lw.blockSignals(False)
 
     # ───────────────────────────────────────────────────────────────
     def setImageCount(self, count):
@@ -171,10 +179,7 @@ class ImageNavigationDlg(QDialog):
 
     # ───────────────────────────────────────────────────────────────
     def reset(self):
-        self.spinBoxImageIndex.blockSignals(True)
-        self.spinBoxImageIndex.setValue(1)
-        self.spinBoxImageIndex.blockSignals(False)
-        self.lastEmittedValue = 1
+        self.setImageIndex(1)
         self.imageIndexSignal.emit(1)
 
     # ───────────────────────────────────────────────────────────────
@@ -215,9 +220,12 @@ class ImageNavigationDlg(QDialog):
         # start loading in micro‐batches
         QTimer.singleShot(self._batchDelay, self._loadNextBatch)
 
-        # select & scroll to the first immediately
+        # select & scroll to the first immediately. Filling the filmstrip does not change the image the main
+        # window shows: it calls setImageIndex() or reset() next.
         if lw.count():
+            lw.blockSignals(True)
             lw.setCurrentRow(0)
+            lw.blockSignals(False)
 
         # adjust fixed heights so the filmstrip stays the correct size
         icon_h = iconSize.height()
@@ -261,5 +269,7 @@ class ImageNavigationDlg(QDialog):
     @pyqtSlot(int)
     def onFilmstripSelectionChanged(self, row):
         if row >= 0:
-            self.setImageIndex(row + 1)
+            self.spinBoxImageIndex.blockSignals(True)
+            self.spinBoxImageIndex.setValue(row + 1)
+            self.spinBoxImageIndex.blockSignals(False)
             self.onImageIndexChanged(row + 1)

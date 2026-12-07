@@ -14,6 +14,16 @@ from PyQt5.QtWebChannel import QWebChannel
 from appcore import PROJECT_ROOT
 
 
+def _is_value(v):
+    """True for a value worth showing in a popup (not missing, empty or NaN)."""
+    return v not in ("", None) and str(v) != "nan"
+
+
+def _text(v, default=""):
+    """A station table value as text; default when it is missing or NaN (a table column with gaps holds NaN)."""
+    return str(v) if _is_value(v) else default
+
+
 class _ExternalLinkPage(QWebEnginePage):
     """Opens clicked hyperlinks in the system browser instead of the map view."""
     def acceptNavigationRequest(self, url, nav_type, is_main_frame):
@@ -237,6 +247,7 @@ class OpenStreetMapWidget(QWidget):
 
         if self._server is not None:
             self._server.shutdown()
+            self._server.server_close()     # release the port now, not when the server object is collected
             self._server = None
 
         map_html_path = self._map_html_path
@@ -259,6 +270,9 @@ class OpenStreetMapWidget(QWidget):
 
     def discover_icon_files(self, images_dir):
         icon_files = {}
+        if not os.path.isdir(images_dir):
+            print(f"[OSM] Marker icon folder not found: {images_dir}; using Leaflet's default pin.")
+            return icon_files
         for fname in os.listdir(images_dir):
             if not fname.lower().endswith(".png"):
                 continue
@@ -337,7 +351,7 @@ class OpenStreetMapWidget(QWidget):
     # --------------------------------------------------------------------------------------------------------------
     def set_center(self, lat, lng, zoom=12, add_marker=False, label="", color="red"):
         def _impl(lat, lng, zoom, add_marker, label, color):
-            safe_label = label.replace("'", "\\'")
+            safe_label = json.dumps(label or "")     # a JavaScript string: quotes, backslashes and line breaks escaped
             color_key = color.replace("-", "_")  # normalize for JS variable names
             js = f"""
                 (function() {{
@@ -347,11 +361,11 @@ class OpenStreetMapWidget(QWidget):
                         var iconVar = window['{color_key}Icon'];
                         if (iconVar) {{
                             L.marker([{lat}, {lng}], {{icon: iconVar}})
-                                .addTo(window.map).bindPopup('{safe_label}');
+                                .addTo(window.map).bindPopup({safe_label});
                         }} else {{
                             console.warn('Icon for color {color} not defined; using default.');
                             L.marker([{lat}, {lng}])
-                                .addTo(window.map).bindPopup('{safe_label}');
+                                .addTo(window.map).bindPopup({safe_label});
                         }}
                     }}
                 }})();
@@ -363,6 +377,7 @@ class OpenStreetMapWidget(QWidget):
         """Drop a blue pin per SD Mesonet station; popup shows full station info."""
         if df is None or df.empty:
             return
+        import html
         from urllib.parse import urljoin
         base = "https://climate.sdstate.edu/information/stations/"
         for _, r in df.iterrows():
@@ -370,12 +385,13 @@ class OpenStreetMapWidget(QWidget):
             if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
                 continue
 
-            station = r.get("station") or "SD Mesonet"
-            url = r.get("station_url") or ""
+            station = html.escape(_text(r.get("station"), "SD Mesonet"), quote=False)
+            url = _text(r.get("station_url"))
             if url:
-                station_html = f'<a href="{urljoin(base, url)}" title="Open SD Mesonet page">{station}</a>'
+                station_html = (f'<a href="{html.escape(urljoin(base, url))}" title="Open SD Mesonet page">'
+                                f'{station}</a>')
             else:
-                station_html = str(station)
+                station_html = station
 
             fields = [
                 ("Station", station_html),
@@ -390,7 +406,7 @@ class OpenStreetMapWidget(QWidget):
                 ("Camera", "Active" if r.get("active") else "Inactive"),
             ]
             label = "<br>".join(
-                f"<b>{k}:</b> {v}" for k, v in fields
+                f"<b>{k}:</b> {v if k == 'Station' else html.escape(str(v), quote=False)}" for k, v in fields
                 if v not in ("", None) and str(v) != "nan"
             )
             self.add_pin(lat, lon, color="blue", label=label, group=group, cluster="SD MESONET")
@@ -407,10 +423,10 @@ class OpenStreetMapWidget(QWidget):
             if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
                 continue
 
-            station = html.escape(str(r.get("station") or "NE Mesonet"), quote=False)
-            url = r.get("station_url") or ""
+            station = html.escape(_text(r.get("station"), "NE Mesonet"), quote=False)
+            url = _text(r.get("station_url"))
             if url:
-                station_html = f'<a href="{url}" title="Open NE Mesonet page">{station}</a>'
+                station_html = f'<a href="{html.escape(url)}" title="Open NE Mesonet page">{station}</a>'
             else:
                 station_html = station
 
@@ -458,8 +474,8 @@ class OpenStreetMapWidget(QWidget):
             lat, lon = r.get("lat"), r.get("lon")
             if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
                 continue
-            station = html.escape(str(r.get("station") or "AZMet"), quote=False)
-            url = r.get("station_url") or ""
+            station = html.escape(_text(r.get("station"), "AZMet"), quote=False)
+            url = _text(r.get("station_url"))
             station_html = (f'<a href="{html.escape(url)}" title="Open AZMet station page">{station}</a>'
                             if url else station)
             fields = [
@@ -469,7 +485,8 @@ class OpenStreetMapWidget(QWidget):
                 ("County", r.get("county")),
                 ("Lat", lat),
                 ("Lon", lon),
-                ("Elevation", f"{r.get('elev_m')} m ({r.get('elev_ft')} ft)"),
+                ("Elevation", f"{r.get('elev_m')} m ({r.get('elev_ft')} ft)"
+                              if _is_value(r.get('elev_m')) and _is_value(r.get('elev_ft')) else ""),
                 ("Status", r.get("status")),
                 ("Data since", r.get("start_date")),
             ]
@@ -502,10 +519,10 @@ class OpenStreetMapWidget(QWidget):
             ]
             label = "<br>".join(f"<b>{k}:</b> {html.escape(str(v), quote=False)}"
                                 for k, v in fields if v not in ("", None) and str(v) != "nan")
-            url = r.get("station_url") or ""
+            url = _text(r.get("station_url"))
             if url:   # the Kansas site has no per-station address; the station is chosen on that page
                 label += (f'<br><a href="{html.escape(url)}" title="Open Kansas Mesonet station metadata">'
-                          f'Station metadata</a> (choose {html.escape(str(r.get("station")), quote=False)} there)')
+                          f'Station metadata</a> (choose {html.escape(_text(r.get("station")), quote=False)} there)')
             markers.append([float(lat), float(lon), label])
         self._add_svg_icon_markers("sunflowerIcon", icon_svg, markers, size=(30, 30), anchor="center", group=group)
 
@@ -519,8 +536,8 @@ class OpenStreetMapWidget(QWidget):
             lat, lon = r.get("lat"), r.get("lon")
             if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
                 continue
-            station = html.escape(str(r.get("station") or "ISU Soil Moisture"), quote=False)
-            url = r.get("station_url") or ""
+            station = html.escape(_text(r.get("station"), "ISU Soil Moisture"), quote=False)
+            url = _text(r.get("station_url"))
             station_html = (f'<a href="{html.escape(url)}" title="Open IEM station page">{station}</a>'
                             if url else station)
             fields = [
@@ -584,12 +601,12 @@ class OpenStreetMapWidget(QWidget):
 
     def add_geojson(self, geojson_str):
         def _impl(geojson_str):
-            safe_geojson = geojson_str.replace("\\", "\\\\").replace("'", "\\'")
+            safe_geojson = json.dumps(geojson_str)   # a JavaScript string: line breaks and quotes escaped too
             js = f"""
                 (function() {{
                     if (!window.map) {{ console.error('Map not ready yet'); return; }}
                     try {{
-                        var data = JSON.parse('{safe_geojson}');
+                        var data = JSON.parse({safe_geojson});
                         L.geoJSON(data).addTo(window.map);
                         console.log('GeoJSON layer added.');
                     }} catch (e) {{
@@ -607,7 +624,8 @@ class OpenStreetMapWidget(QWidget):
                  group's pins cluster only with each other. Ungrouped pins without a cluster are never clustered.
         """
         def _impl(lat, lng, color, label, group, cluster):
-            label = (label or f"{color.capitalize()} Pin: {lat}, {lng}").replace("'", "\\'")
+            label = json.dumps(label or f"{color.capitalize()} Pin: {lat}, {lng}")   # a JavaScript string
+            color = color.replace("-", "_")     # icons are defined as e.g. window.dark_greenIcon (see set_center)
             cluster = cluster or group
             js = f"""
                 (function() {{
@@ -618,10 +636,10 @@ class OpenStreetMapWidget(QWidget):
                     }}
                     var target = {f"window.gaCluster({json.dumps(group)}, {json.dumps(cluster)}, iconVar)"
                                   if cluster else "window.map"};
-                    if (!window.gaFirstTime({json.dumps((group or '') + '|' + (cluster or 'map'))}, {lat}, {lng}, '{label}')) return;
+                    if (!window.gaFirstTime({json.dumps((group or '') + '|' + (cluster or 'map'))}, {lat}, {lng}, {label})) return;
                     var opts = iconVar ? {{icon: iconVar}} : {{}};
                     var mk = L.marker([{lat}, {lng}], opts);
-                    mk.addTo(target).bindPopup('{label}');
+                    mk.addTo(target).bindPopup({label});
                     window.gaTrack({json.dumps((group or '') + '|' + (cluster or 'map'))}, mk, target);
                 }})();
             """
