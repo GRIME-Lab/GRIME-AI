@@ -230,15 +230,16 @@ def test_plugins(make_dialog, monkeypatch, capsys):
 # ----------------------------------------------------------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------------------------------------------------------
-def test_load_config_from_json(make_dialog, tmp_path, capsys):
+def test_load_config_from_json(make_dialog, tmp_path, capsys, monkeypatch):
     dlg = make_dialog()
     assert dlg.load_config_from_json(str(tmp_path / "none.json")) == {}
     (tmp_path / "bad.json").write_text("{bad")
     assert dlg.load_config_from_json(str(tmp_path / "bad.json")) == {}
     (tmp_path / "ok.json").write_text('{"a": 1}')
     assert dlg.load_config_from_json(str(tmp_path / "ok.json")) == {"a": 1}
-    (tmp_path / "bin.json").write_bytes(b"\xff\xfe\x00")
-    assert dlg.load_config_from_json(str(tmp_path / "bin.json")) == {}
+    # A read error other than bad JSON (the same on every platform).
+    monkeypatch.setattr(md, "open", lambda *a, **k: (_ for _ in ()).throw(PermissionError("locked")), raising=False)
+    assert dlg.load_config_from_json(str(tmp_path / "ok.json")) == {}
     assert "Unexpected error loading config" in capsys.readouterr().out
 
 
