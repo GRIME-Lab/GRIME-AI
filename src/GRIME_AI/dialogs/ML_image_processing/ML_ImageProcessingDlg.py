@@ -424,37 +424,6 @@ class ML_ImageProcessingDlg(QDialog):
     # ******************************************************************************************************************
     # *   CREATE COCO FILE      *      CREATE COCO FILE      *      CREATE COCO FILE      *      CREATE COCO FILE      *
     # ******************************************************************************************************************
-    def updateCOCOButtonState(self):
-        """Enable the Generate COCO button only if a folder is provided in the COCO tab."""
-        folder_entered = bool(self.lineEdit_cocoFolder.text().strip())
-        self.pushButton_generateCOCO.setEnabled(folder_entered)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def updateMaskFieldState(self, checked):
-        """Enable/disable the mask file field and its Browse button based on the Single Mask checkbox state."""
-        self.lineEdit_maskFile.setEnabled(checked)
-        self.pushButton_maskBrowse.setEnabled(checked)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def selectCocoFolder(self):
-        """Open a folder chooser for the COCO generation folder."""
-        folder = QFileDialog.getExistingDirectory(
-            self, "Select COCO generation folder", "", options=QFileDialog.ShowDirsOnly)
-        if folder:
-            self.lineEdit_cocoFolder.setText(folder)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def selectMaskFile(self):
-        """Open a file chooser to select a mask file."""
-        mask_file, _ = QFileDialog.getOpenFileName(self, "Select mask file")
-        if mask_file:
-            self.lineEdit_maskFile.setText(mask_file)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
     def find_coco_products(self, root_folder):
         """
         Recursively search for all occurrences of 'COCO Products' folders under the given root.
@@ -547,79 +516,6 @@ class ML_ImageProcessingDlg(QDialog):
         except Exception as e:
             print(f"Failed to save config: {e}")
 
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def update_training_categories(self, site_config: dict) -> dict:
-        """
-        Populate load_model.TRAINING_CATEGORIES with selected training labels.
-        Assumes site_config["load_model"] already exists.
-        """
-        site_config["load_model"]["TRAINING_CATEGORIES"] = self.get_selected_training_labels()
-        return site_config
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def update_segmentation_categories(self, site_config: dict) -> dict:
-        """
-        Populate load_model.SEGMENTATION_CATEGORIES with selected segmentation labels.
-        Assumes site_config["load_model"] already exists.
-        """
-        site_config["load_model"]["SEGMENTATION_CATEGORIES"] = self.get_selected_segmentation_labels()
-        return site_config
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def get_selected_training_labels(self):
-        """
-        Fetch the selected training label from comboBox_train_label_selection
-        and return it as a list of dictionaries.
-
-        Each dictionary contains:
-        - "label_id": the parsed ID from the comboBox text
-        - "label_name": the parsed label name
-
-        Returns
-        -------
-        list[dict]
-            A list with one dictionary if selection is valid, else an empty list.
-        """
-        selected_text = self.comboBox_train_label_selection.currentText().strip()
-
-        if "-" not in selected_text:
-            return []  # malformed or empty selection
-
-        label_id, label_name = map(str.strip, selected_text.split("-", 1))
-
-        return [{
-            "label_id": label_id,
-            "label_name": label_name
-        }]
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def get_selected_segmentation_labels(self):
-        """
-        Return all selected items from listWidget_labels as a list of dictionaries.
-
-        Each dictionary contains:
-        - "label_id": 1-based ordinal position of the item in the listbox
-        - "label_name": text of the item
-
-        Returns
-        -------
-        list[dict]
-            List of dictionaries with selected segmentation labels and their IDs.
-        """
-        selected_items = []
-        for index in range(self.listWidget_labels.count()):
-            item = self.listWidget_labels.item(index)
-            if item.isSelected():
-                selected_items.append({
-                    "label_id": index + 1,
-                    "label_name": item.text()
-                })
-        return selected_items
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
