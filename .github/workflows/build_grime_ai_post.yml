@@ -44,9 +44,61 @@ jobs:
         run: conda install -y -n base conda-build anaconda-client
 
       - name: Build and upload
+        id: upload
         env:
           ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
+          LABEL: ${{ inputs.label }}
+          UPLOAD_ATTEMPTS: 5
+          UPLOAD_RETRY_SECONDS: 60
         run: |
-          conda config --set anaconda_upload yes
-          conda build -c conda-forge --label ${{ inputs.label }} \
-            --user grimelab --token $ANACONDA_API_TOKEN recipe/grime-ai-post
+          conda config --set anaconda_upload no
+          BUILD_ARGS="-c conda-forge recipe/grime-ai-post"
+          conda build $BUILD_ARGS
+          # one file per build variant (e.g. each Python version)
+          conda build $BUILD_ARGS --output | grep -E '\.(tar\.bz2|conda)$' > pkg_files.txt
+          cat pkg_files.txt
+
+          # conda build only logs a failed upload, so upload here, where a failure stops the job
+          while IFS= read -r PKG_FILE; do
+            for attempt in $(seq 1 "$UPLOAD_ATTEMPTS"); do
+              if anaconda -t "$ANACONDA_API_TOKEN" upload --user grimelab --label "$LABEL" --skip-existing "$PKG_FILE"; then
+                break
+              fi
+              if [ "$attempt" -eq "$UPLOAD_ATTEMPTS" ]; then
+                echo "::error::Upload of $PKG_FILE failed after $UPLOAD_ATTEMPTS attempts"
+                exit 1
+              fi
+              echo "Upload attempt $attempt failed; retrying in $UPLOAD_RETRY_SECONDS s"
+              sleep "$UPLOAD_RETRY_SECONDS"
+            done
+          done < pkg_files.txt
+
+      - name: Verify packages are on the label
+        env:
+          LABEL: ${{ inputs.label }}
+          VERIFY_ATTEMPTS: 10
+          VERIFY_RETRY_SECONDS: 30
+        run: |
+          cat > verify.py <<'PYEOF'
+          import sys, json, os
+          label = os.environ["LABEL"]
+          wanted = [os.path.basename(line.strip().replace("\\", "/"))
+                    for line in open("pkg_files.txt") if line.strip()]
+          files = json.load(sys.stdin)
+          on_label = {os.path.basename(f.get("basename", "")) for f in files
+                      if label in f.get("labels", [])}
+          missing = [w for w in wanted if w not in on_label]
+          for m in missing:
+              print("Not on label yet:", m)
+          sys.exit(1 if missing or not wanted else 0)
+          PYEOF
+
+          for attempt in $(seq 1 "$VERIFY_ATTEMPTS"); do
+            if curl -sf "https://api.anaconda.org/package/grimelab/grime-ai-post/files" | python verify.py; then
+              echo "All grime-ai-post files are on the $LABEL label"
+              exit 0
+            fi
+            sleep "$VERIFY_RETRY_SECONDS"
+          done
+          echo "::error::grime-ai-post files are not on the $LABEL label of anaconda.org/grimelab"
+          exit 1
