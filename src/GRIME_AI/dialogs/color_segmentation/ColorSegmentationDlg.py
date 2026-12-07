@@ -45,11 +45,12 @@ class ColorSegmentationDlg(QDialog):
     refresh_rois_signal        = pyqtSignal(roiParameters)
     roiShapeChanged_signal     = pyqtSignal(int)   # 0=RECTANGLE, 1=POLYGON, 2=FREEFORM
 
-    returnROIParameters = roiParameters()
-
     # ------------------------------------------------------------------------------------------------------------------
     def __init__(self, parent=None):
         super(ColorSegmentationDlg, self).__init__(parent)
+        # Per dialog, not shared by every ColorSegmentationDlg (a class attribute carried one dialog's
+        # values into the next).
+        self.returnROIParameters = roiParameters()
         self.setModal(False)
         self.setWindowModality(QtCore.Qt.NonModal)
         self.setWindowFlags(Qt.WindowStaysOnTopHint)
@@ -212,6 +213,11 @@ class ColorSegmentationDlg(QDialog):
         "ColorSeg_NDVI":               ("checkBox_NDVI", "bool"),
         "ColorSeg_Intensity":          ("checkBox_Intensity", "bool"),
         "ColorSeg_ShannonEntropy":     ("checkBox_ShannonEntropy", "bool"),
+        "ColorSeg_HSV":                ("checkBoxColor_HSV", "bool"),
+        "ColorSeg_DisplayROIs":        ("checkBoxDisplayROIs", "bool"),
+        "ColorSeg_CalcColors":         ("checkBoxCalcColors", "bool"),
+        "ColorSeg_Region_WholeImage":  ("checkBoxScalarRegion_WholeImage", "bool"),
+        "ColorSeg_Region_ROI":         ("checkBoxScalarRegion_ROI", "bool"),
     }
 
     def _load_settings(self):

@@ -212,13 +212,10 @@ class App_QLabel(QLabel):
                 new_width = int(new_half * 2)  # full width
                 new_width = max(self._minSliceWidth, new_width)
 
-                left_edge = self.sliceCenter - new_width // 2
-                right_edge = self.sliceCenter + new_width // 2
-
-                if left_edge < x_off:
-                    new_width -= int(2 * (x_off - left_edge))
-                if right_edge > x_off + draw_w:
-                    new_width -= int(2 * (right_edge - (x_off + draw_w)))
+                # Keep both edges on the image: the widest the slice can be around its center.
+                # (Trimming once per edge from the requested width over-trimmed when both edges were out.)
+                widest = int(2 * min(self.sliceCenter - x_off, x_off + draw_w - self.sliceCenter))
+                new_width = min(new_width, widest)
 
                 self.sliceWidth = max(self._minSliceWidth, new_width)
                 # Persist width ratio only if you want resize persistence
@@ -432,14 +429,14 @@ class App_QLabel(QLabel):
                     qp.drawLine(lp, cp)
                 lp = cp
 
-                if self.enableFill:
-                    # Fill polygon
-                    polyPath = QPainterPath()
-                    polyPath.addPolygon(QPolygonF(myPoints))
+            if self.enableFill:
+                # Fill the whole polygon once its points are drawn
+                polyPath = QPainterPath()
+                polyPath.addPolygon(QPolygonF(myPolygon))
 
-                    # Draw polygon
-                    qp.drawPolygon(QPolygonF(myPoints))
-                    qp.fillPath(polyPath, brush)
+                # Draw polygon
+                qp.drawPolygon(QPolygonF(myPolygon))
+                qp.fillPath(polyPath, brush)
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
@@ -464,8 +461,10 @@ class App_QLabel(QLabel):
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
     def incrementPolygon(self):
-        self.polygonList.append(self.points)
-        self.points.clear()
+        # Keep the finished polygon and start a new one. (Appending self.points and then clearing it
+        # emptied the polygon just kept.)
+        self.polygonList.append(QPolygon(self.points))
+        self.points = QPolygon()
         self.polygonListCount = len(self.polygonList)
 
     # ------------------------------------------------------------------------

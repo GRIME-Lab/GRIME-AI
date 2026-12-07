@@ -92,13 +92,16 @@ class ExportCOCOMasksDlg(QDialog):
         #msgBox = App_QMessageBox('COCO Error', 'No files or no supported files types in folder.')
         #msgBox.displayMsgBox()
 
-        if self.annotationImagesFolder:
+        if self.annotationImagesFolder and self.listWidget_Folders.count() > 0:
             self.COCO_signal_ok.emit()
             super().accept()
         else:
-            if not os.path.exists(self.annotationImagesFolder):
+            if not self.annotationImagesFolder or not os.path.isdir(self.annotationImagesFolder):
                 msgBox = App_QMessageBox('Images Folder', 'Mask extraction aborted! No images folder specified or no images found.')
-                msgBox.displayMsgBox()
+            else:
+                msgBox = App_QMessageBox('Images Folder', 'Mask extraction aborted! No folder with an '
+                                                          'instances_default.json file was found.')
+            msgBox.displayMsgBox()
 
             self.COCO_signal_cancel.emit()
             super().reject()
@@ -130,18 +133,3 @@ class ExportCOCOMasksDlg(QDialog):
             folders.append(self.listWidget_Folders.item(i).text())
 
         return folders
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def pushButtonBrowseSaveImagesOutputFolderClicked(self):
-        folder = QFileDialog.getExistingDirectory(
-            self, "Select output folder", "", options=QFileDialog.ShowDirsOnly)
-
-        if os.path.exists(folder):
-            self.EditSaveImagesOutputFolder(folder)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def setImageFolderPath(self, image_folder):
-        self.lineEditImageFolder.setText(image_folder)
-

@@ -134,10 +134,10 @@ class FileUtilitiesDlg(QDialog):
 
 
     def pushButtonFetchImageListClicked(self):
-        if len(self.lineEdit_images_folder.text()) > 0:
-            self.fetchImageList_Signal.emit(self.lineEdit_images_folder.text(), self.checkBox_FetchRecursive.isChecked())
-        else:
+        if len(self.lineEdit_images_folder.text()) == 0:
             self.pushButtonBrowseImageFolderClicked()
+        # Nothing to fetch when no folder was chosen (e.g. the folder picker was cancelled).
+        if len(self.lineEdit_images_folder.text()) > 0:
             self.fetchImageList_Signal.emit(self.lineEdit_images_folder.text(), self.checkBox_FetchRecursive.isChecked())
 
     def checkboxNEONSitesClicked(self):

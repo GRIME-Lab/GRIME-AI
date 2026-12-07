@@ -55,6 +55,7 @@ class CompositeSliceDlg(QtWidgets.QDialog):
         self.pushButton_Cancel.clicked.connect(self.pushButton_Cancel_Clicked)
 
         self.label_Image.resized.connect(self.updateMultipliers)
+        self.label_Image.resized.connect(self._sync_controls_from_label)
 
         # Remove monkey-patching of label mouse events.
         # The label class already implements slice dragging/resizing.
@@ -89,8 +90,8 @@ class CompositeSliceDlg(QtWidgets.QDialog):
         layout = QVBoxLayout(popup)
 
         slice_label = QLabel(popup)
-        slice_label.setPixmap(slice_pixmap.scaled(
-            slice_label.sizeHint(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        # Shown at full size (the popup is sized to the slice); scaling to the empty label's size hint drew nothing.
+        slice_label.setPixmap(slice_pixmap)
 
         layout.addWidget(slice_label)
         popup.resize(w, h)
@@ -205,14 +206,16 @@ class CompositeSliceDlg(QtWidgets.QDialog):
             x = left_margin + (target_w - fit_w) // 2
             y = top_margin
 
-            self.label_Image.setGeometry(x, y, fit_w, fit_h)
-
+            # Pixmap first, then geometry: the label places the slice (and the multipliers are worked out) when
+            # it is resized, from the pixmap it is showing.
             scaled = self._originalPixmap.scaled(
                 fit_w, fit_h,
                 Qt.KeepAspectRatio,
                 Qt.SmoothTransformation
             )
             self.label_Image.setPixmap(scaled)
+
+            self.label_Image.setGeometry(x, y, fit_w, fit_h)
 
         # --- 2) Stretch horizontalSlider width with dialog ---
         slider_geom = self.horizontalSlider.geometry()
@@ -245,6 +248,26 @@ class CompositeSliceDlg(QtWidgets.QDialog):
 
         self.pushButton_Generate.move(start_x, button_y)
         self.pushButton_Cancel.move(start_x + self.pushButton_Generate.width() + spacing, button_y)
+
+    def _sync_controls_from_label(self):
+        """After the image label is resized, the label keeps the slice at the same place in the image, in new
+        label coordinates: update the slider and width ranges and values (and the position field) to match."""
+        if getattr(self, "_originalPixmap", None) is None:
+            return
+        lbl = self.label_Image
+        self.horizontalSlider.blockSignals(True)
+        self.spinBox_Width.blockSignals(True)
+        try:
+            self.horizontalSlider.setMaximum(max(0, lbl.width()))
+            self.spinBox_Width.setMaximum(max(1, lbl.width()))
+            self.sliceCenter = int(lbl.getSliceCenter())
+            self.sliceWidth = int(lbl.getSliceWidth())
+            self.horizontalSlider.setValue(self.sliceCenter)
+            self.spinBox_Width.setValue(self.sliceWidth)
+        finally:
+            self.horizontalSlider.blockSignals(False)
+            self.spinBox_Width.blockSignals(False)
+        self.lineEdit_HorizontalPosition.setText(str(self.sliceCenter))
 
     def _rescaleLabelPixmap(self):
         if self._originalPixmap:

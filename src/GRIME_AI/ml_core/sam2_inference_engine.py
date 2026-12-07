@@ -34,7 +34,7 @@ from omegaconf import OmegaConf
 from appcore.ml_core import device_utils
 from appcore.ml_core.ml_helpers import (get_color_for_category, init_coco_structure,
                                           add_coco_entries, save_coco_json,
-                                          build_centroid_point_prompts)
+                                          build_centroid_point_prompts, record_skipped_images)
 from PyQt5.QtWidgets import QMessageBox
 
 
@@ -662,6 +662,7 @@ class SAM2InferenceEngine:
         images_found = 0
         images_not_found = 0
         images_processed = 0
+        skipped = []            # (image, reason) for images that could not be read
         total_images_in_folder = len(images_list)
         target_category_name = selected_label_categories[0].get("name", "unknown") if selected_label_categories else "unknown"
         cancelled = False
@@ -703,9 +704,9 @@ class SAM2InferenceEngine:
                 with Image.open(image_path) as _img:
                     pil_image = _img.convert("RGB")
             except Exception as e:
-                print(f"Failed to open {image_path}: {e}")
-                images_not_found += 1
-                images_processed += 1
+                # Skipped and listed; it is not counted as processed or as not found.
+                print(f"Skipped {image}: could not be read ({e})")
+                skipped.append((image, f"could not be read: {e}"))
                 continue
 
             image_array = np.array(pil_image)
@@ -842,6 +843,7 @@ class SAM2InferenceEngine:
         device_utils.empty_cache(self.device)
 
         save_coco_json(coco_data, self.predictions_output_path)
+        skipped_file = record_skipped_images(self.predictions_output_path, skipped)
 
         # Return stats dict — caller (MLImageSegmentation) shows the final summary
         return {
@@ -852,6 +854,8 @@ class SAM2InferenceEngine:
             "images_processed": images_processed,
             "images_found": images_found,
             "images_not_found": images_not_found,
+            "images_skipped": len(skipped),
+            "skipped_file": skipped_file,
         }
 
     # ------------------------------------------------------------------------------------------------------------------

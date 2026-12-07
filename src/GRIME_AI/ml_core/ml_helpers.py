@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+import csv
 import json
 import random
 import cv2
@@ -216,6 +217,33 @@ def add_coco_entries(coco_data, image_path, mask, image_array, image_id, annotat
 
 # ------------------------------------------------------------------------------------------------------------------
 # ------------------------------------------------------------------------------------------------------------------
+SKIPPED_IMAGES_FILE = "skipped_images.csv"
+
+
+def record_skipped_images(output_dir, skipped):
+    """
+    List the images a segmentation run skipped because they could not be read, with the reason,
+    in <output_dir>/skipped_images.csv. With none skipped, a list left by an earlier run is removed.
+    skipped: [(image file name, reason), ...]. Returns the file's path, or None when none was written.
+    """
+    path = os.path.join(output_dir, SKIPPED_IMAGES_FILE)
+    try:
+        if not skipped:
+            if os.path.exists(path):
+                os.remove(path)
+            return None
+        os.makedirs(output_dir, exist_ok=True)
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["image", "reason"])
+            writer.writerows(skipped)
+        print(f"{len(skipped)} image(s) skipped; listed in {path}")
+        return path
+    except OSError as e:
+        print(f"Could not write the list of skipped images {path}: {e}")
+        return None
+
+
 def save_coco_json(coco_data, output_dir):
     """Save COCO annotations to predictions.json."""
     output_file = Path(output_dir) / "predictions.json"

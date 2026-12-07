@@ -11,6 +11,7 @@ from appcore.utils.resource_utils import ui_path
 
 from PyQt5 import QtCore
 from PyQt5.QtCore import pyqtSignal, Qt
+from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import QDialog
 from PyQt5.uic import loadUi
 
@@ -22,7 +23,8 @@ class MaskEditorDlg(QDialog):
     # SIGNALS TO MAIN APP TO PERFORM MASK EDITOR RELATED FUNCTIONS
     addMask_Signal = pyqtSignal()
     generateMask_Signal = pyqtSignal()
-    drawingColorChange_Signal = pyqtSignal(int)
+    # A QColor: an int signal turned Qt.red etc. into plain numbers, which QBrush read as fill patterns.
+    drawingColorChange_Signal = pyqtSignal(QColor)
     reset_Signal = pyqtSignal()
     close_signal = pyqtSignal()
     polygonFill_Signal = pyqtSignal(bool)
@@ -80,27 +82,27 @@ class MaskEditorDlg(QDialog):
     # ------------------------------------------------------------------------------------------------------------------------
     def pushButtonRed(self):
         self.radioButton_DrawingColor_Red.setStyleSheet("QRadioButton::indicator:checked" "{" "background-color : red" "}")
-        self.drawingColorChange_Signal.emit(Qt.red)
+        self.drawingColorChange_Signal.emit(QColor(Qt.red))
 
     def pushButtonOrange(self):
-        self.radioButton_DrawingColor_Orange.setStyleSheet("QRadioButton::indicator:checked" "{" "background-color : magenta" "}")
-        self.drawingColorChange_Signal.emit(Qt.magenta)
+        self.radioButton_DrawingColor_Orange.setStyleSheet("QRadioButton::indicator:checked" "{" "background-color : orange" "}")
+        self.drawingColorChange_Signal.emit(QColor("orange"))
 
     def pushButtonYellow(self):
         self.radioButton_DrawingColor_Yellow.setStyleSheet("QRadioButton::indicator:checked" "{" "background-color : yellow" "}")
-        self.drawingColorChange_Signal.emit(Qt.yellow)
+        self.drawingColorChange_Signal.emit(QColor(Qt.yellow))
 
     def pushButtonGreen(self):
         self.radioButton_DrawingColor_Green.setStyleSheet("QRadioButton::indicator:checked" "{" "background-color : green" "}")
-        self.drawingColorChange_Signal.emit(Qt.green)
+        self.drawingColorChange_Signal.emit(QColor(Qt.green))
 
     def pushButtonBlue(self):
         self.radioButton_DrawingColor_Blue.setStyleSheet("QRadioButton::indicator:checked" "{" "background-color : blue" "}")
-        self.drawingColorChange_Signal.emit(Qt.blue)
+        self.drawingColorChange_Signal.emit(QColor(Qt.blue))
 
     def pushButtonPurple(self):
         self.radioButton_DrawingColor_Purple.setStyleSheet("QRadioButton::indicator:checked" "{" "background-color : purple" "}")
-        self.drawingColorChange_Signal.emit(Qt.blue)
+        self.drawingColorChange_Signal.emit(QColor("purple"))
 
     # ------------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------------

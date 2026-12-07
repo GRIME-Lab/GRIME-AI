@@ -432,8 +432,8 @@ class TriageCalibrateDlg(QDialog):
                 summary += "\nFFT blur calibrated."
         self.labelStatus.setText(summary)
 
+        # Saved only when the user clicks Apply and Close.
         self.pushButton_ApplyAndClose.setEnabled(True)
-        self._save_to_config(result)
 
     # ──────────────────────────────────────────────────────────────────────────
     # Apply and close
@@ -441,6 +441,7 @@ class TriageCalibrateDlg(QDialog):
 
     def _apply_and_close(self):
         if self._calibration_result and self._calibration_result.success:
+            self._save_to_config(self._calibration_result)
             self.calibration_applied.emit(self._calibration_result)
         self.accept()
 

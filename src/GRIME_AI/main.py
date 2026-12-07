@@ -7401,12 +7401,26 @@ class MainWindow(QMainWindow):
 
 
     def accepted_COCODlg(self):
-        image_dir = self.COCOdlg.getAnnotationImagesFolder()
-        output_dir = os.path.join(image_dir, "training_masks")
+        # The dialog lists every folder that holds an instances_default.json; each gets its own
+        # training_masks folder. A folder that fails is reported and the others are still done.
+        failed = []
+        for image_dir in self.COCOdlg.getAnnotationImagesFolder():
+            output_dir = os.path.join(image_dir, "training_masks")
 
-        #JES CLEANUP TASK: THE ANNOTATION FILE IS NOT REQUIRED TO BE IN THE TRAINING IMAGES FOLDER.
-        utils = COCO_Utils(image_dir)
-        utils.extract_masks(image_dir, output_dir)
+            #JES CLEANUP TASK: THE ANNOTATION FILE IS NOT REQUIRED TO BE IN THE TRAINING IMAGES FOLDER.
+            utils = COCO_Utils(image_dir)
+            try:
+                utils.extract_masks(image_dir, output_dir)
+            except Exception as e:
+                print(f"[COCO] Masks not extracted for {image_dir}: {e}")
+                failed.append(f"{image_dir}: {e}")
+            if getattr(utils, "stop_requested", False):     # the progress wheel was closed
+                break
+        if failed:
+            msgBox = App_QMessageBox('Extract COCO Masks',
+                                     'Masks could not be extracted for:\n\n' + '\n'.join(failed),
+                                     buttons=QMessageBox.Close)
+            msgBox.displayMsgBox()
 
     def rejected_COCODlg(self):
         pass
@@ -8298,7 +8312,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------------------------------------------------------
     def changePolygonColor(self, polygonColor):
         self.labelOriginalImage.setBrushColor(polygonColor)
-        self.labelOriginalImage.drawPolygon()
+        self.labelOriginalImage.update()        # repaints the mask polygons in the new color
 
     # ==================================================================================================================
     #

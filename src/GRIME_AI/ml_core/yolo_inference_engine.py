@@ -26,7 +26,7 @@ from PyQt5.QtWidgets import QMessageBox
 
 from appcore.ml_core import device_utils
 from appcore.ml_core.ml_helpers import (
-    init_coco_structure, add_coco_entries, save_coco_json
+    init_coco_structure, add_coco_entries, save_coco_json, record_skipped_images
 )
 from ..app_identity import APP_DISPLAY_NAME
 
@@ -250,6 +250,7 @@ class YOLOInferenceEngine:
         annotation_id = 1
         images_found     = 0
         images_not_found = 0
+        skipped = []            # (image, reason) for images that could not be read
         cancelled = False
 
         # Build set of YOLO class indices for selected categories
@@ -294,8 +295,9 @@ class YOLOInferenceEngine:
             try:
                 pil_image = Image.open(image_path).convert("RGB")
             except Exception as e:
-                print(f"[YOLOInferenceEngine] Failed to open {image_path}: {e}")
-                images_not_found += 1
+                # Skipped and listed; it is not counted as processed or as not found.
+                print(f"[YOLOInferenceEngine] Skipped {image_file}: could not be read ({e})")
+                skipped.append((image_file, f"could not be read: {e}"))
                 continue
 
             image_array = np.array(pil_image)
@@ -366,6 +368,7 @@ class YOLOInferenceEngine:
         device_utils.empty_cache(self.device)
 
         save_coco_json(coco_data, self.predictions_output_path)
+        skipped_file = record_skipped_images(self.predictions_output_path, skipped)
 
         # The dispatcher adds these up across folders and shows one summary.
         return {
@@ -376,6 +379,8 @@ class YOLOInferenceEngine:
             "images_processed": images_found + images_not_found,
             "images_found": images_found,
             "images_not_found": images_not_found,
+            "images_skipped": len(skipped),
+            "skipped_file": skipped_file,
             "output_dir": self.predictions_output_path,
         }
 

@@ -127,7 +127,10 @@ class LBPTexture:
         if image.ndim == 3:
             image = rgb2gray(image)
         lbp = local_binary_pattern(image, self.P, self.R, method=self.method)
-        n_bins = int(lbp.max() + 1)
+        # The same bins for every image, so histograms from different images line up (sizing them
+        # by the largest code found gave fewer bins when a pattern did not occur).
+        n_bins = {"uniform": self.P + 2, "nri_uniform": self.P * (self.P - 1) + 3,
+                  "default": 2 ** self.P, "ror": 2 ** self.P}.get(self.method, int(lbp.max() + 1))
         hist, _ = np.histogram(lbp, bins=n_bins, range=(0, n_bins), density=True)
         return hist
 
@@ -214,8 +217,9 @@ def laws_texture_features(image: np.ndarray) -> dict:
     if image.ndim == 3:
         image = rgb2gray(image)
 
-    # Normalize the image
-    image = (image - np.mean(image)) / np.std(image)
+    # Normalize the image (a flat image has no texture: zero energy, not NaN)
+    std = np.std(image)
+    image = (image - np.mean(image)) / std if std > 0 else np.zeros_like(image, dtype=np.float64)
 
     # Define Laws 1D masks
     L5 = np.array([1, 4, 6, 4, 1])  # Level

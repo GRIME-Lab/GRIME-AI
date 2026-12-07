@@ -74,6 +74,7 @@ class AnnotatorLabel(QtWidgets.QLabel):
 
         for s in self.shapes:
             pts = s['points']
+            painter.setBrush(Qt.NoBrush)    # only a drag shape is filled
             if s['type'] == 'bbox':
                 xs = [p.x() for p in pts]
                 ys = [p.y() for p in pts]
@@ -101,6 +102,8 @@ class AnnotatorLabel(QtWidgets.QLabel):
                     for i in range(len(pts)):
                         painter.drawLine(pts[i], pts[(i + 1) % len(pts)])
 
+
+        painter.setBrush(Qt.NoBrush)
 
         # in-progress click points (red)
         if self.active_pts:
@@ -167,7 +170,7 @@ class AnnotatorLabel(QtWidgets.QLabel):
 
     def mousePressEvent(self, ev):
         bp = self._map_to_base(ev.pos())
-        if not bp:
+        if bp is None:      # QPoint(0, 0), the image's top-left pixel, is a valid point
             return super().mousePressEvent(ev)
 
         if ev.button() == Qt.LeftButton:
@@ -192,7 +195,7 @@ class AnnotatorLabel(QtWidgets.QLabel):
     def mouseMoveEvent(self, ev):
         if self.drawing:
             bp = self._map_to_base(ev.pos())
-            if not bp:
+            if bp is None:
                 return
             if self.mode == 'bbox':
                 self.active_bbox_end = bp
@@ -215,7 +218,10 @@ class AnnotatorLabel(QtWidgets.QLabel):
                 self.drawing = False
                 self.active_bbox_start = None
                 self.active_bbox_end   = None
-                self._finalize('bbox', corners)
+                if x0 != x1 and y0 != y1:       # a click without a drag is not a box
+                    self._finalize('bbox', corners)
+                else:
+                    self._render_scaled()
 
             elif self.mode == 'drag':
                 self.drawing = False
