@@ -203,8 +203,9 @@ class CocoViewerTab(QtWidgets.QWidget):
         Returns:
             tuple: (R, G, B) color values.
         """
-        np.random.seed(cid)
-        return tuple(np.random.randint(0, 255, size=3).tolist())
+        # Own generator: seeding numpy's global generator here reset the random numbers of everything else in the
+        # application each time a mask was drawn. Same colors as before.
+        return tuple(np.random.RandomState(cid).randint(0, 255, size=3).tolist())
 
     # --------------------------------------------------------------------------------
     # --------------------------------------------------------------------------------
@@ -597,7 +598,7 @@ class CocoViewerTab(QtWidgets.QWidget):
         seg = ann.get("segmentation", [])
         if isinstance(seg, list) and len(seg) > 0:
             try:
-                polys = seg if isinstance(seg[0], (list, tuple)) else [seg[0]]
+                polys = seg if isinstance(seg[0], (list, tuple)) else [seg]   # nested, or one flat x,y list
                 for poly in polys:
                     pts = np.array(poly, dtype=np.float32).reshape(-1, 2).astype(np.int32)
                     cv2.polylines(img, [pts], True, color, thickness, lineType=cv2.LINE_8)
@@ -676,6 +677,7 @@ class CocoViewerTab(QtWidgets.QWidget):
         """
         if not self.image_ids:
             return
+        self._show_no_mask = False      # stepping to a mask shows it, after "No mask" was picked in the list
         anns = self.annotations.get(self.image_ids[self.current_image_index], [])
         if anns and self.current_mask_index > 0 and not self.show_all_masks:
             self.current_mask_index -= 1
@@ -694,6 +696,7 @@ class CocoViewerTab(QtWidgets.QWidget):
         """
         if not self.image_ids:
             return
+        self._show_no_mask = False      # stepping to a mask shows it, after "No mask" was picked in the list
         anns = self.annotations.get(self.image_ids[self.current_image_index], [])
         if anns and self.current_mask_index < len(anns) - 1 and not self.show_all_masks:
             self.current_mask_index += 1

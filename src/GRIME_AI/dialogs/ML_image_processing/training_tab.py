@@ -27,6 +27,19 @@ from ...app_identity import APP_DISPLAY_NAME
 #    Trainer = None
 
 
+# Folder names that are never scanned for training sets (system and Conda folders). Matched against whole folder
+# names, ignoring case, so a user folder such as "windows_cam" is still scanned.
+_SKIPPED_FOLDER_NAMES = {"anaconda3", "miniconda3", "programdata", "windows"}
+
+# Image types a COCO training folder may hold.
+_TRAINING_IMAGE_EXTS = (".jpg", ".jpeg", ".png")
+
+
+def _is_skipped_folder(path) -> bool:
+    """True when any folder in path is a system or Conda folder."""
+    return any(part.lower() in _SKIPPED_FOLDER_NAMES for part in Path(path).parts)
+
+
 # ============================================================================
 # ============================================================================
 # ===                        MODULE LEVEL HELPERS                          ===
@@ -50,7 +63,7 @@ def _check_folder(folder: Path) -> Tuple[bool, List[str], object, List[str], Lis
     jsons = [e.name for e in os.scandir(folder)
              if e.is_file() and e.name.lower() == "instances_default.json"]
     jpgs = {e.name for e in os.scandir(folder)
-            if e.is_file() and e.name.lower().endswith((".jpg", ".jpeg"))}
+            if e.is_file() and e.name.lower().endswith(_TRAINING_IMAGE_EXTS)}
 
     print(f"Scanning `{folder}` -> JSONs: {jsons}, JPGs: {list(jpgs)[:5]}")  # debug
 
@@ -109,8 +122,7 @@ def _iter_dirs(root: Path):
     Recursively yield every subdirectory under root using os.scandir.
     """
     # Skip system/Conda directories
-    bad = ["anaconda3", "miniconda3", "ProgramData", "Windows"]
-    if any(b in str(root).lower() for b in bad):
+    if _is_skipped_folder(root):
         return
 
     if not root.exists():
@@ -119,6 +131,8 @@ def _iter_dirs(root: Path):
     for entry in os.scandir(root):
         if entry.is_dir():
             sub = Path(entry.path)
+            if entry.name.lower() in _SKIPPED_FOLDER_NAMES:
+                continue
             yield sub
             yield from _iter_dirs(sub)
 
@@ -160,7 +174,10 @@ class DroppableTreeWidget(QTreeWidget):
         if event.mimeData().hasText():
             text = event.mimeData().text()
             items_to_drop = [line.strip() for line in text.splitlines() if line.strip()]
+            # The tree sits inside the folder group box; the Training tab is further up.
             dlg = self.parent()
+            while dlg is not None and not hasattr(dlg, "_add_folder_to_tree"):
+                dlg = dlg.parent()
             if dlg is not None:
                 for item_text in items_to_drop:
                     # Remove matching top-level item from available tree
@@ -225,6 +242,7 @@ class ClickableLabel(QtWidgets.QLabel):
 # ============================================================================
 class TrainingTab(QtWidgets.QWidget):
     ml_train_signal = QtCore.pyqtSignal()
+    _NO_GPU_TIP = "No GPU detected (NVIDIA CUDA or Apple Silicon). Training requires a GPU."
     # Emitted when the USER commits a change to the training images folder
     # (Browse or edit-finished) so the main window can reconcile with the recipe.
     trainingImagesCommitted_Signal = QtCore.pyqtSignal(str)
@@ -362,11 +380,11 @@ class TrainingTab(QtWidgets.QWidget):
         except Exception:
             gpu_available = False
 
+        # updateTrainButtonState() keeps the button disabled when there is no GPU.
+        self._gpu_available = gpu_available
         if not gpu_available:
             self.pushButton_train.setEnabled(False)
-            self.pushButton_train.setToolTip(
-                "No GPU detected (NVIDIA CUDA or Apple Silicon). Training requires a GPU."
-            )
+            self.pushButton_train.setToolTip(self._NO_GPU_TIP)
 
         # Uniform parameter field widths, computed from font metrics so the
         # result is deterministic (no reliance on style/polish timing).
@@ -646,10 +664,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         # Replace plain labels with ClickableLabel for expand/collapse toggle
         self._install_clickable_labels()
 
-        # Wire up signals
-        self.pushButton_reset.clicked.connect(self.reset_selection)
-        self.pushButton_moveRight.clicked.connect(self.move_to_right)
-        self.pushButton_moveLeft.clicked.connect(self.move_to_available)
+        # Wire up signals. The Reset and move buttons are connected once, below, with their styles.
         self.pushButton_validate.clicked.connect(self.validate_label_consistency)
         self.pushButton_validate.setStyleSheet(BUTTON_CSS_YELLOW_OUTLINE)
         self.lineEdit_siteName.editingFinished.connect(self.save_site_name_to_json)
@@ -1095,9 +1110,9 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
     def browse_model_training_images_folder(self):
         """Open a dialog to choose a folder and update the folder path field."""
         folder = QFileDialog.getExistingDirectory(self, "Select training images folder", str(PROJECT_ROOT))
-        folder = os.path.normpath(folder)
 
         if folder:
+            folder = os.path.normpath(folder)
             self.lineEdit_model_training_images_path.setText(folder)
             self.populate_available_folders()
 
@@ -1386,10 +1401,8 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
                     except ValueError:
                         pass
 
-        # Selected labels
-        selected_labels = self.comboBox_train_label_selection.currentText()
-        # Split into id and name
-        label_id, label_name = selected_labels.split(" - ", 1)
+        # Selected label ([] until training folders are selected)
+        training_categories = self.get_selected_training_labels()
 
         values: Dict[str, Any] = {
             "siteName": self.lineEdit_siteName.text().strip(),
@@ -1435,12 +1448,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
                 for i in range(self.listWidget_selectedFolders.invisibleRootItem().childCount())
             ],
             "train_model": {
-                "TRAINING_CATEGORIES": [
-                    {
-                        "label_id": label_id.strip(),
-                        "label_name": label_name.strip()
-                    }
-                ]
+                "TRAINING_CATEGORIES": training_categories
             },
             "load_model": {
                 **self.site_config.get("load_model", {}),
@@ -1705,9 +1713,13 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         self.listWidget_availableFolders.clear()
 
         # HARD STOP: REFUSE TO SCAN SUSPICIOUS/SYSTEM ROOTS
-        forbidden = ["anaconda3", "miniconda3", "programdata", "windows"]
-        if any(f in str(root).lower() for f in forbidden):
+        if _is_skipped_folder(root):
             print(f"Refusing to scan suspicious root: {root}")
+            QMessageBox.warning(
+                self,
+                "Folder Not Scanned",
+                f"System and Conda folders are not scanned for training sets:\n{root}"
+            )
             return
 
         if not root.is_dir():
@@ -1882,13 +1894,17 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         if not os.path.exists(annotation_file):
             return []
 
-        with open(annotation_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-
-        labels = set()
-        if "annotations" in data and "categories" in data:
-            for cat in data["categories"]:
-                labels.add(f"{cat['id']} - {cat['name']}")
+        # An unreadable file is reported by the folder check; it adds no labels.
+        try:
+            with open(annotation_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            labels = set()
+            if "annotations" in data and "categories" in data:
+                for cat in data["categories"]:
+                    labels.add(f"{cat['id']} - {cat['name']}")
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"Could not read labels from {annotation_file}: {e}")
+            return []
         return sorted(labels)
 
     # ------------------------------------------------------------------------
@@ -2176,6 +2192,11 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         Update Train button appearance and tooltip based on current inputs.
         Do NOT show any popups here; only passive feedback.
         """
+        if not getattr(self, "_gpu_available", True):
+            self.pushButton_train.setEnabled(False)
+            self.pushButton_train.setToolTip(self._NO_GPU_TIP)
+            return
+
         msg = self.validate_training_inputs()
 
         if msg:
@@ -2298,8 +2319,15 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
 
         # Use raw json.load (not JsonEditor) to guarantee complete dict round-trip.
         # JsonEditor may filter unknown keys, which previously stripped holdout_seasons.
-        with open(config_file, "r", encoding="utf-8") as f:
-            settings = json.load(f)
+        # A missing or unreadable file is replaced by the template (as at startup).
+        try:
+            with open(config_file, "r", encoding="utf-8") as f:
+                settings = json.load(f)
+            if not isinstance(settings, dict):
+                raise ValueError("site_config.json does not hold a settings object")
+        except (OSError, ValueError) as e:
+            print(f"[SITE_NAME] {config_file} could not be read ({e}); starting from the template.")
+            settings = ModelConfigManager(config_file).load_config(return_type="dict")
 
         # DEBUG: log holdout_seasons state before and after to confirm no fields are lost
         before_holdout = settings.get("holdout_seasons", "<MISSING>")

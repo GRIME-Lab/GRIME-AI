@@ -670,6 +670,8 @@ class ROIAnalyzerTab(QWidget):
                else "\nNo sensor data correlated")
             + (f"\nSensor analysis report:\n{analysis_path}" if analysis_path else "")
             + (f"\n\n{n_failed} image(s) could not be analyzed; see the Status column." if n_failed else "")
+            + (f"\n\nCancelled: {len(rows)} of {total_iterations} image(s) exported." if self.progress_bar_closed
+               else "")
         )
 
     def reject(self):

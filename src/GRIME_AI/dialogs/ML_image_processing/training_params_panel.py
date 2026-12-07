@@ -168,12 +168,12 @@ class _Mirror(QtCore.QObject):
     def _copy(self, src, dst):
         if self._guard:
             return
+        # The guard stops the copy from bouncing back. dst's signals are not blocked: a Guided edit must reach the
+        # Advanced widget's own handlers (enabling the scheduler fields and the overlay interval).
         self._guard = True
         try:
-            dst.blockSignals(True)
             self._set(dst, self._get(src))
         finally:
-            dst.blockSignals(False)
             self._guard = False
         self.changed.emit()
 

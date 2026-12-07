@@ -354,6 +354,9 @@ def test_segformer_error_during_run(seg, env, tmp_path):
 @pytest.fixture
 def roi(monkeypatch, seg):
     import GRIME_AI.dialogs.ML_image_processing.roi_feature_extraction as rfe
+    # Import the option dialogs first: they copy load_settings when imported, and must not keep the stand-in below.
+    import GRIME_AI.dialogs.ML_image_processing.SensorDataOptionsDlg  # noqa: F401
+    import GRIME_AI.dialogs.ML_image_processing.FeatureExtractionOptionsDlg  # noqa: F401
     log = {"settings": {"sensor": {"enabled": False, "auto_detect": True, "sensor_file": ""}}, "pairs": [("i", "m")],
            "exports": [], "fail": None, "result": {}}
     monkeypatch.setattr(rfe, "load_settings", lambda: log["settings"])
