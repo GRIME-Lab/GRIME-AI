@@ -53,14 +53,56 @@ jobs:
           ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
           GRIME_PKG_VERSION: ${{ steps.stamp.outputs.package_version }}
           GRIME_BUILD_NUMBER: ${{ steps.stamp.outputs.build_number }}
+          UPLOAD_ATTEMPTS: 5
+          UPLOAD_RETRY_SECONDS: 60
         run: |
           source /opt/conda/etc/profile.d/conda.sh
           conda activate base
           conda install conda-forge-pinning=2024.11.29.12.37.53 -y
-          conda config --set anaconda_upload yes
-          conda build -c grimelab -e /opt/conda/conda_build_config.yaml \
-          --label main --user grimelab --token $ANACONDA_API_TOKEN recipe/grime-ai
+          conda config --set anaconda_upload no
+          BUILD_ARGS="-c grimelab -e /opt/conda/conda_build_config.yaml recipe/grime-ai"
+          conda build $BUILD_ARGS
+          PKG_FILE=$(conda build $BUILD_ARGS --output)
+
+          # conda build only logs a failed upload, so upload here, where a failure stops the job
+          for attempt in $(seq 1 "$UPLOAD_ATTEMPTS"); do
+            if anaconda -t "$ANACONDA_API_TOKEN" upload --user grimelab --label main --skip-existing "$PKG_FILE"; then
+              break
+            fi
+            if [ "$attempt" -eq "$UPLOAD_ATTEMPTS" ]; then
+              echo "::error::Upload of $PKG_FILE failed after $UPLOAD_ATTEMPTS attempts"
+              exit 1
+            fi
+            echo "Upload attempt $attempt failed; retrying in $UPLOAD_RETRY_SECONDS s"
+            sleep "$UPLOAD_RETRY_SECONDS"
+          done
           conda clean -a -y
+      - name: Verify package is on the main label
+        env:
+          GRIME_PKG_VERSION: ${{ steps.stamp.outputs.package_version }}
+          VERIFY_ATTEMPTS: 10
+          VERIFY_RETRY_SECONDS: 30
+        run: |
+          source /opt/conda/etc/profile.d/conda.sh
+          conda activate base
+
+          cat > /tmp/verify.py <<'PYEOF'
+          import sys, json, os
+          ver = os.environ["GRIME_PKG_VERSION"]
+          files = json.load(sys.stdin)
+          found = any(f.get("version") == ver and "main" in f.get("labels", []) for f in files)
+          sys.exit(0 if found else 1)
+          PYEOF
+
+          for attempt in $(seq 1 "$VERIFY_ATTEMPTS"); do
+            if curl -sf "https://api.anaconda.org/package/grimelab/grime-ai/files" | python /tmp/verify.py; then
+              echo "grime-ai $GRIME_PKG_VERSION is on the main label"
+              exit 0
+            fi
+            sleep "$VERIFY_RETRY_SECONDS"
+          done
+          echo "::error::grime-ai $GRIME_PKG_VERSION is not on the main label of anaconda.org/grimelab"
+          exit 1
   release-container:
     name: Release Container Build
     runs-on: ubuntu-latest
@@ -161,4 +203,4 @@ jobs:
             --title "$TAG (Official)" \
             --notes-file notes.md \
             --generate-notes \
-            --latest
+            --latest
