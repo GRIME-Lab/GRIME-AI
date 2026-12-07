@@ -2,6 +2,18 @@
 
 Every GRIME AI test, what it checks, and the script it lives in. All scripts are in `tests/grime_ai/`; shared fixtures are in `tests/conftest.py`; test data files are in `tests/grime_ai/data/`. Tests that use the `user_root` fixture run in a temporary GRIME-AI folder, never the real one.
 
+## test_annotation_analyzer_tab.py
+
+Tests `dialogs/ML_image_processing/annotation_analyzer_tab.py`: finding every instances_default.json under a root folder, moving files between Available and Selected, Reset, the Analyze button, the unique category sets found, and the Excel workbook of categories per dataset.
+
+| Test | What it checks |
+| --- | --- |
+| test_browse_finds_every_annotation_file | Browsing finds every instances_default.json under the root, sorted; a cancelled browse changes nothing |
+| test_move_back_and_forth_and_reset | Files move between Available and Selected; Reset returns them; Analyze is enabled only with files selected |
+| test_analyze_reports_sets_and_writes_workbook | Identical category sets are reported once; the workbook lists each dataset folder with its ID and label pairs |
+| test_analyze_errors | Analyzing with nothing selected, or a file that cannot be read, is reported |
+| test_workbook_that_cannot_be_written_is_reported | A workbook that cannot be written (open in Excel) is reported instead of crashing |
+
 ## test_api_key_manager.py
 
 Tests `dialogs/api_keys/api_key_manager.py`: NEON and USGS key storage, defaults, saving, clearing and command-line overrides, in a temporary GRIME-AI settings folder.
@@ -363,6 +375,21 @@ Tests `exifData.py` (EXIFData): reading EXIF date and time from small generated 
 | test_extract_exif_data_collects_tags | extractEXIFData collects the filename, header and tags |
 | test_pil_get_exif_decodes_tag_names | PIL_get_exif turns numeric tag IDs into names |
 
+## test_feature_extraction_options_dlg.py
+
+Tests `dialogs/ML_image_processing/FeatureExtractionOptionsDlg.py`: loading the saved options, which fields are enabled for each method and texture, Restore Defaults, Help for the open tab, checking the Gabor frequencies, and saving with OK.
+
+| Test | What it checks |
+| --- | --- |
+| test_loads_saved_options | Saved clustering, texture and output options fill the dialog, including a wavelet not in the list |
+| test_mean_shift_fields | Mean-Shift enables Auto and the quantile or bandwidth field to match |
+| test_texture_fields_follow_checkboxes | Each texture's fields are enabled only when it is checked |
+| test_ok_saves_options | OK saves every option and closes the dialog |
+| test_bad_gabor_frequencies_are_refused | Empty, non-numeric, zero or above 0.5 Gabor frequencies are refused and the Texture tab is shown |
+| test_gabor_frequencies_with_semicolons | Frequencies separated by semicolons are accepted; unreadable ones are saved as none when Gabor is off |
+| test_save_failure_is_reported | Options that cannot be saved are reported |
+| test_restore_defaults_and_help | Restore Defaults resets the fields without saving; Help shows the open tab's text; Cancel rejects |
+
 ## test_fft_utils.py
 
 Tests `utils/fft_utils.py`: FFT utilities used for blur triage and texture features, and blur calibration from Good and Blurry images.
@@ -598,6 +625,31 @@ Tests `ml_core/lora_wrapper.py`: wrapping a model with LoRA adapters, the LoRA-o
 | test_save_and_load_adapters_round_trip | Saved adapters reload onto a fresh model with the same outputs |
 | test_load_adapters_uses_detected_device | Reloading without a device uses the detected device |
 
+## test_mask_viewer.py
+
+Tests `dialogs/ML_image_processing/mask_viewer.py`: the COCO Viewer tab. Loading an annotation file (statistics, images without masks, polygon or RLE masks, missing image files), the filmstrip, one mask or all masks, the mask list, opacity and border options (saved and restored), stepping with the buttons and arrow keys, and category colors.
+
+| Test | What it checks |
+| --- | --- |
+| test_load_statistics_and_first_image | Statistics, mask list, mask type and status are shown for the first image |
+| test_missing_image_files_are_reported | Images listed in the file but not on disk are reported, the list cut at 10 |
+| test_unreadable_or_empty_file | An unreadable file is reported; a file with no images says so and navigation does nothing |
+| test_segmentation_types | Polygon only, RLE only and no segmentations are told apart |
+| test_images_without_masks | Images with no annotation are listed |
+| test_unreadable_image | An image that cannot be read is reported in the view |
+| test_next_and_previous | Next and Previous step through masks, then images, and stop at the ends |
+| test_next_mask_after_no_mask_shows_the_mask | After picking No mask, Next and Previous show a mask again |
+| test_pick_mask_from_list_and_filmstrip | Picking a mask in the list or an image in the filmstrip shows it |
+| test_arrow_and_space_keys | Left and Right step through masks; Space switches to all masks; other keys pass on |
+| test_show_all_masks_with_border | All masks mode changes the button labels, enables the border options and outlines the picked mask |
+| test_options_saved_and_redraw | Opacity, border width and border on or off are saved and the image is redrawn |
+| test_options_restored_on_show | The last file and the mask options are restored when the tab is shown |
+| test_choose_file | A file picked or typed is loaded and remembered; a missing file is ignored |
+| test_filmstrip_thumbnails | Thumbnails load in batches; an unreadable image keeps an empty thumbnail |
+| test_borders | Borders are drawn for nested and flat polygons and for compressed and uncompressed RLE |
+| test_category_colors_leave_numpy_random_alone | Category colors are fixed per category and do not reseed numpy's random numbers |
+| test_resize_redraws | Resizing redraws the image |
+
 ## test_mask_visualizer.py
 
 Tests `dialogs/ML_image_processing/mask_visualizer.py`: decoding COCO polygons and RLE masks, mask centroids, and the overlay, border and corner-marker drawings, on masks whose centroid is known.
@@ -678,6 +730,27 @@ Tests `ml_core/ml_helpers.py`: the shared point-prompt protocol, category colors
 | test_mask_to_polygon_square_and_hole | A square with a hole gives an outer and an inner polygon |
 | test_mask_to_polygon_drops_small_and_empty | Small regions and empty masks give no polygons |
 | test_add_coco_entries_and_save | Image and annotation entries have the right IDs, area and box, and save to predictions.json |
+
+## test_ml_image_processing_dlg.py
+
+Tests `dialogs/ML_image_processing/ML_ImageProcessingDlg.py`: the ML Image Processing dialog. Its tabs (a missing or broken tab is skipped), tab plugins, the train and segment signals, opening with missing or damaged settings, the settings collected from the tabs, the values the main window reads, keys that must not close it, and the combined COCO file.
+
+| Test | What it checks |
+| --- | --- |
+| test_opens_with_every_tab | All six tabs are added in order |
+| test_missing_or_damaged_settings_open_from_the_template | Missing, empty, damaged or empty-object settings open from the template, which is saved |
+| test_saved_settings_are_kept | Saved settings are loaded |
+| test_signals_are_forwarded | The tabs' train and segment signals reach the dialog's signals |
+| test_values_collected_from_the_tabs | The settings are collected from the Train Model and Segment Images tabs; accept() saves them |
+| test_values_without_tabs | With no tabs loaded the given settings come back unchanged |
+| test_values_read_by_the_main_window | The output options, TTA (SegFormer only), categories and models the main window reads |
+| test_escape_and_enter_do_not_close | Escape and Enter do not close the dialog; Close does |
+| test_missing_or_broken_tabs_are_skipped | A tab with no module, no .ui file or a broken class is skipped and logged |
+| test_dev_reload_reimports_the_tab | With dev reload on, tab modules are imported again from disk |
+| test_plugins | Plugin tabs are added with an asterisk; a broken plugin is skipped |
+| test_load_config_from_json | Missing, invalid or unreadable files give empty settings |
+| test_find_coco_products | Every COCO Products folder under a root is found |
+| test_combined_coco_file | The combined COCO file has the images, polygons, boxes, areas and categories |
 
 ## test_ml_image_segmentation.py
 
@@ -1013,6 +1086,38 @@ Tests `ROI_Analyzer.py`: loading an image and mask, ROI statistics, greenness, a
 | test_quantile_none_uses_default | No quantile falls back to 0.2 |
 | test_get_results_pixmap | The results picture has two panels, or three when an overlay exists |
 
+## test_roi_analyzer_tab.py
+
+Tests `dialogs/ML_image_processing/roi_analyzer_tab.py`: the ROI Analyzer tab. The images folder, image and mask pairs in the filmstrip, thumbnails in batches, analyzing a pair (metrics, GLCM texture, images, overlay, swatches), the feature options, and exporting ROI features to CSV and Excel with optional NWIS sensor correlation and the sensor analysis report. Uses the real ROI analyzer on small generated pairs.
+
+| Test | What it checks |
+| --- | --- |
+| test_opens_with_saved_folder_and_sensor_setting | The saved images folder and sensor setting are restored; the filmstrip is one row high |
+| test_sensor_checkbox_saves_the_shared_setting | The sensor checkbox saves the shared setting and enables its button; a save failure is logged |
+| test_folder_fills_the_filmstrip | A folder fills the filmstrip with numbered thumbnails and is remembered |
+| test_folder_without_pairs_or_missing | A missing folder or one without pairs changes nothing |
+| test_browse | Browsing fills the filmstrip; a cancelled browse changes nothing |
+| test_thumbnails_load_in_batches | Thumbnails load in batches; a stale batch, missing or unreadable images are skipped |
+| test_analyze_fills_metrics_and_images | Analyze fills the metric and GLCM fields, the images with the overlay, and the swatches |
+| test_analyze_without_overlay_or_glcm | Without an overlay file the overlay is hidden; with GLCM off its fields stay empty |
+| test_glcm_failure_leaves_fields_empty | A GLCM failure leaves its fields empty and is logged |
+| test_analyze_messages | No folder, or no pairs, is reported |
+| test_analysis_failure_is_reported | An analysis failure is reported from Analyze and from the filmstrip |
+| test_filmstrip_click_and_first_show | The first image is analyzed on first show; clicking a thumbnail analyzes it |
+| test_feature_options_reanalyze_shown_image | OK in the feature options re-analyzes the shown image; Cancel does not |
+| test_sensor_options_open_with_the_images_folder | The sensor options open with the images folder |
+| test_swatches_without_analysis | With nothing analyzed, swatches and refresh do nothing |
+| test_export_writes_csv_and_excel | The export writes the run-dated CSV and Excel in the correlation folder and closes the wheel |
+| test_export_counts_failed_images | Images that cannot be analyzed are counted; Excel off writes the CSV only |
+| test_export_messages_and_cancel | No folder or no pairs is reported; a cancelled export says how many images were exported |
+| test_export_write_failures | CSV and Excel write failures are reported or logged |
+| test_export_with_sensor_data | Sensor values are added from the data folder beside the images and the analysis report is written |
+| test_sensor_failures_still_export | A report or correlation failure still exports the features |
+| test_sensor_file_not_found_skips_correlation | No sensor file skips the correlation |
+| test_sensor_file_set_by_hand | A set sensor file is used, or one is picked when it is missing |
+| test_sensor_file_found_beside_images | One file beside the images is used; with several the user picks one |
+| test_sensor_folder_chosen_when_none_beside_images | With no data folder the user picks one; a folder without CSV files is reported |
+
 ## test_roi_feature_extraction.py
 
 Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture date from filenames, masked texture features, the feature row, CSV and Excel export, sensor columns and segmentation pairs.
@@ -1220,6 +1325,50 @@ Tests `ml_core/segformer_trainer.py`: augmentation, loss selection, metrics, the
 | test_evaluate_with_perfect_predictions | Perfect predictions give accuracy, IoU, Dice and F1 of 1 |
 | test_evaluate_with_no_images | An empty validation set is a clear error |
 
+## test_segment_images_tab.py
+
+Tests `dialogs/ML_image_processing/segment_images_tab.py`: the Segment Images tab. Opening with or without saved settings, the settings written back, image folders (flat and recursive), the Segment button, the model's categories and metadata, the category the model was trained on, the ROI feature and sensor options, segment seasons, the metadata panel toggle and dark mode.
+
+| Test | What it checks |
+| --- | --- |
+| test_opens_without_saved_settings | With no site_config.json the tab opens from the template |
+| test_loads_saved_settings | Saved model, folders, output folder, options, seasons and blob mode fill the tab |
+| test_model_path_for_each_model | The model path shown is the one for the saved model type |
+| test_blob_filter_mode_loaded | Each saved blob filter mode selects its button; unknown modes select Mahalanobis |
+| test_output_folder_from_recipe | An output folder set by a recipe is used when none is saved |
+| test_opening_keeps_the_saved_settings | Opening the tab leaves site_config.json unchanged |
+| test_changes_make_no_backup_copies | Control changes save the settings without a backup copy per change |
+| test_values_written | The model, folders, run-dated output path, blob mode, seasons and categories are saved |
+| test_model_and_blob_values | Each model and blob filter button saves its value |
+| test_no_model_selected | With no model selected the model keys are saved empty |
+| test_add_remove_and_clear_folders | Folders are added once, counted, removed and cleared |
+| test_recursive_add_skips_prediction_folders | Recursive add finds folders with images and skips prediction output folders |
+| test_counting_and_collecting_missing_or_recursive_folders | Recursive folders are counted through; missing folders count none |
+| test_segment_button_needs_model_folder_output_and_category | Segment needs a model, a folder, an output folder and a selected category |
+| test_older_model_can_segment | A model without categories can be segmented, as water |
+| test_segment_uses_the_category_ids | Segmenting uses each category's ID from the model and saves the selection |
+| test_segment_without_a_category_selected | Segmenting with no category selected is refused |
+| test_normalize_labels | Category lists, dicts, strings and other forms are read from checkpoints |
+| test_target_names_and_ids | The trained category is read from names, IDs, dicts and lists |
+| test_model_categories_and_trained_category | The model's categories are listed and its trained categories selected |
+| test_category_ids_stored_on_rows | Each listed category keeps its ID |
+| test_unreadable_model_shows_placeholders | A model that cannot be read shows the older-model rows and a warning |
+| test_numpy_values_in_checkpoint | Checkpoints with numpy values load |
+| test_metadata_with_mahalanobis_filter | The metadata table shows each value and the Mahalanobis filter settings |
+| test_metadata_filter_sections | Circular, unusable covariance and no filter metadata are shown |
+| test_metadata_of_unreadable_file | An unreadable model shows an Error row |
+| test_first_show_loads_labels_and_keeps_saved_categories | On first show the model's categories are listed with the saved choice selected |
+| test_first_show_without_saved_categories_selects_trained_category | Without a usable saved choice the trained category is selected |
+| test_choose_model_file | Picking a model file lists its categories; a cancelled pick changes nothing |
+| test_choose_output_folder | The picked output folder is saved with forward slashes |
+| test_yolo_without_ultralytics | YOLO without ultralytics reverts to SAM2; TTA and the blob filter follow the model |
+| test_feature_export_and_sensor_options | Feature export requires saved masks; the sensor options open with the first images folder |
+| test_sensor_setting_not_saved_is_reported | A sensor setting that cannot be saved is logged |
+| test_segment_seasons | Seasons move between the lists in order, with All Seasons when none are chosen |
+| test_metadata_panel_toggle | The toggle button hides and shows the metadata panel |
+| test_dark_mode_and_back | Dark styles are applied and removed; check boxes stay non-bold |
+| test_toggle_messages | Option toggles and a missing model path are logged |
+
 ## test_sensor_image_correlator.py
 
 Tests `SensorImageCorrelator.py`: matching USGS HIVIS image times to NWIS sensor readings, time zones, tolerance, match status, gaps and the CSV/XLSX report. Uses small sensor files written by the tests; no network access.
@@ -1424,6 +1573,79 @@ Tests `TimeStamp_Utils.py`: date and time extraction from image filenames, inclu
 | test_convert_to_iso_time | HHMMSS, HH_MM_SS and HH-MM-SS convert to HH:MM:SS |
 | test_convert_to_iso_time_invalid_returns_message | An invalid time, or one of the wrong length or form, returns the error message |
 | test_source_has_no_invalid_escapes | The source compiles with no invalid escape warnings |
+
+## test_training_params_panel.py
+
+Tests `dialogs/ML_image_processing/training_params_panel.py`: the Advanced / Guided training parameters. Guided widgets that mirror the Advanced ones both ways, the accordion, section summaries, the Guided enable rules, the two-column Advanced form, and installing the panel in the Train Model tab.
+
+| Test | What it checks |
+| --- | --- |
+| test_mirror_both_ways | Spin boxes, combos, check boxes and text fields copy both ways |
+| test_guided_edit_reaches_advanced_handlers | A Guided edit runs the Advanced widget's own handlers |
+| test_unsupported_widget | Mirroring an unsupported widget raises TypeError |
+| test_accordion_opens_one_section_at_a_time | Opening a section closes the others; summaries are shown |
+| test_reflow_only_form_layouts | Form layouts are reflowed into two columns; other layouts are left alone |
+| test_install_needs_a_layout_slot | Installing without a layout slot raises RuntimeError |
+| test_installed_panel | Every Guided field is mirrored, the GPU row shows the GPU and the blob filter moves into Advanced |
+| test_guided_edits_update_advanced_and_summaries | Guided edits change the Advanced widgets, their enabled fields and the summaries |
+| test_advanced_edits_update_guided | Advanced edits change the Guided widgets and summaries |
+| test_summary_errors_are_ignored | A summary that cannot be built is skipped |
+| test_no_gpu_row | No GPU (or a GPU check error) shows that training requires a GPU |
+
+## test_training_tab.py
+
+Tests `dialogs/ML_image_processing/training_tab.py`: the Train Model tab. Checking COCO training folders, scanning the training images root, moving folders between Available and Selected (buttons, double-click, drag and drop, Reset), the label consistency check and its colors, the Train button checks, saving the settings, the model-dependent controls, training splits, hold-out seasons, validation overlays, the LR scheduler, the blob filter radius and the model name.
+
+| Test | What it checks |
+| --- | --- |
+| test_check_folder_valid | A folder whose JSON lists only images on disk is valid |
+| test_check_folder_problems | Missing images and orphan annotations make a folder invalid; unlisted images are warnings |
+| test_check_folder_bad_json | Unreadable JSON, a bad images list, missing file names and odd entries are reported |
+| test_check_folder_plain_names_and_empty_folder | Plain file names are accepted; an empty folder is not a training set |
+| test_png_training_folder_is_valid | A folder of PNG images is a training set |
+| test_system_folders_are_not_scanned | System and Conda folders are skipped by name, ignoring case; user folders containing those words are scanned |
+| test_tab_loads_saved_settings | Saved parameters, LoRA, splits, seasons and model fill the tab |
+| test_old_sam3_setting_opens_as_sam2 | An old SAM3 setting opens as SAM2; an old config's training split is derived |
+| test_no_gpu_disables_train | Without a GPU the Train button stays disabled |
+| test_guided_panel_installed | Advanced and Guided tabs are installed; Guided opens first when there is no model name |
+| test_scan_lists_valid_folders_and_reports_problems | Scanning lists valid folders with image counts and labels, and reports incomplete ones |
+| test_scan_messages | An empty path is skipped; a missing folder and no valid sets are reported |
+| test_system_root_is_refused_with_a_message | A system folder chosen as the root is refused with a message |
+| test_changing_root_asks_about_selected_folders | Changing the root asks whether to clear the selected folders |
+| test_browse | Browsing sets and scans the folder, saves it and tells the main window |
+| test_cancelled_browse_keeps_the_folder | A cancelled browse keeps the folder |
+| test_move_right_and_left | Folders move both ways and the label list follows the selection |
+| test_child_rows_do_not_move | Label and count rows cannot be moved |
+| test_double_click_moves_folders | Double-clicking a folder moves it |
+| test_each_move_checks_the_selection_once | Each move button click checks the selection once |
+| test_reset_returns_selected_folders | Reset returns the selected folders to Available |
+| test_drag_and_drop | Dropping folders on Selected moves them; only folder rows are dragged |
+| test_drop_through_the_event_filter | Drops reaching the event filter move folders too |
+| test_tree_mouse_press_and_title_labels | Only folder rows start a drag; the list titles are shown |
+| test_clickable_label_toggles_the_tree | The title label expands and collapses the tree |
+| test_consistency_states_and_colors | Folders are marked reference, matching, missing categories, conflicting or unreadable, with colors |
+| test_unreadable_gold_marks_every_folder | An unreadable reference folder marks every folder unreadable |
+| test_validate_button | Validate reports no folders, all clear, missing categories or conflicts |
+| test_unreadable_folder_in_validation_message | Unreadable folders are listed by Validate |
+| test_unreadable_annotation_file_adds_no_labels | An annotation file that can no longer be read adds no labels |
+| test_train_checks_required_settings | Train lists every missing or conflicting setting |
+| test_yolo_needs_base_weights | YOLO needs base weights; installed weights are listed; the label choice is hidden |
+| test_changing_yolo_weights_before_choosing_folders | Changing the YOLO weights before choosing folders saves the settings |
+| test_yolo_without_ultralytics_reverts_to_sam2 | YOLO without ultralytics reverts to SAM2 with a warning |
+| test_train | Train runs, asks about missing categories, or is blocked by conflicts; the settings are backed up and saved |
+| test_collected_settings | Learning rates, LoRA, folders and model are collected |
+| test_selected_training_label | The training label is read from the list; a choice is saved |
+| test_lora_follows_the_model | LoRA settings are enabled for SegFormer only, and their fields with Use LoRA |
+| test_linked_splits | Linked splits always add to 100 |
+| test_unlinked_splits_are_capped | Unlinked splits are capped at 100 with a warning; linking again restores the complement |
+| test_holdout_seasons | Hold-out seasons move both ways in season order |
+| test_overlay_mode_and_scheduler | Overlay modes, the interval field, scheduler fields and the minimum LR fallback |
+| test_reload_from_config | Reloading from a config fills the parameters |
+| test_model_name_saved_without_losing_other_settings | Saving the model name keeps the other settings |
+| test_model_name_saved_when_settings_file_is_gone | The model name is saved when site_config.json is missing or damaged |
+| test_blob_radius_pixels_and_fraction | The blob radius converts between pixels and a fraction of the first image's diagonal |
+| test_saved_blob_radius_shown_in_pixels | A saved blob radius fraction is shown in pixels |
+| test_blob_radius_after_training | After training the computed or manual radius is saved to the checkpoints |
 
 ## test_triage_calibrator.py
 

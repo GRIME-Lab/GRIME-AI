@@ -131,23 +131,15 @@ class ML_ImageProcessingDlg(QDialog):
 
         mgr = ModelConfigManager(str(config_file))
 
-        if not config_file.exists():
-            # File doesn’t exist → start fresh from template
-            self.site_config = mgr.create_template()
-            self.update_model_config()
-        else:
-            try:
-                loaded = mgr.load_config(return_type="dict")
-                # If load_config returns None or empty dict, fall back
-                if not loaded or not isinstance(loaded, dict):
-                    self.site_config = mgr.create_template()
-                    self.update_model_config()
-                else:
-                    self.site_config = loaded
-            except (JSONDecodeError, ValueError):
-                # File exists but is empty or invalid JSON → reset
-                self.site_config = mgr.create_template()
-                self.update_model_config()
+        # load_config writes the template when the file is missing, empty or not JSON. A file that
+        # holds no settings (e.g. "{}" or a list) is replaced by the template too. The template is
+        # written directly: the tabs may not have loaded, so their values cannot be collected here.
+        loaded = mgr.load_config(return_type="dict")
+        if not loaded or not isinstance(loaded, dict):
+            loaded = mgr.create_template()
+            mgr.config = loaded
+            mgr.save_config(str(config_file))
+        self.site_config = loaded
 
         # Initialize tracking variables.
         self.selected_label_categories = []
@@ -432,37 +424,6 @@ class ML_ImageProcessingDlg(QDialog):
     # ******************************************************************************************************************
     # *   CREATE COCO FILE      *      CREATE COCO FILE      *      CREATE COCO FILE      *      CREATE COCO FILE      *
     # ******************************************************************************************************************
-    def updateCOCOButtonState(self):
-        """Enable the Generate COCO button only if a folder is provided in the COCO tab."""
-        folder_entered = bool(self.lineEdit_cocoFolder.text().strip())
-        self.pushButton_generateCOCO.setEnabled(folder_entered)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def updateMaskFieldState(self, checked):
-        """Enable/disable the mask file field and its Browse button based on the Single Mask checkbox state."""
-        self.lineEdit_maskFile.setEnabled(checked)
-        self.pushButton_maskBrowse.setEnabled(checked)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def selectCocoFolder(self):
-        """Open a folder chooser for the COCO generation folder."""
-        folder = QFileDialog.getExistingDirectory(
-            self, "Select COCO generation folder", "", options=QFileDialog.ShowDirsOnly)
-        if folder:
-            self.lineEdit_cocoFolder.setText(folder)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def selectMaskFile(self):
-        """Open a file chooser to select a mask file."""
-        mask_file, _ = QFileDialog.getOpenFileName(self, "Select mask file")
-        if mask_file:
-            self.lineEdit_maskFile.setText(mask_file)
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
     def find_coco_products(self, root_folder):
         """
         Recursively search for all occurrences of 'COCO Products' folders under the given root.
@@ -480,114 +441,20 @@ class ML_ImageProcessingDlg(QDialog):
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
-    def get_values(self, site_config: dict) -> dict:
+    def get_values(self, site_config: dict = None) -> dict:
         """
-        Collect values from dialog controls and return them as a dictionary.
+        Collect values from the Train Model and Segment Images tabs and return them merged into site_config
+        (the dialog's loaded settings when none is given). A tab that did not load adds nothing.
         """
-        site_config["train_model"]["TRAINING_CATEGORIES"] = self.get_selected_training_labels()
+        site_config = dict(self.site_config if site_config is None else site_config)
 
-        # Build Path section
-        root_folder = os.path.normpath(os.path.abspath(self.training_tab.get_training_images_root_folder))
-        selected_folders = site_config.get("selected_folders", [])
-        if selected_folders:
-            new_folders = []
-            new_annotations = []
-            for folder in selected_folders:
-                folder_fwd = os.path.normpath(folder)
-                folder_path = os.path.normpath(os.path.join(root_folder, folder_fwd))
-                annotation_path = os.path.normpath(os.path.join(root_folder, folder_fwd, "instances_default.json"))
-                new_folders.append(folder_path)
-                new_annotations.append(annotation_path)
-            site_config["Path"] = [{
-                "siteName": "custom",
-                "directoryPaths": {
-                    "folders": new_folders,
-                    "annotations": new_annotations
-                }
-            }]
-            print("Updated Path section from selected folders.")
-        else:
-            if hasattr(self, "current_path") and self.current_path:
-                site_config["Path"] = self.current_path
-                print("Right listbox is empty; retaining existing Path section from config.")
-            else:
-                site_config["Path"] = []
-                print("Right listbox is empty and no existing Path data available; setting Path to empty.")
+        if self.training_tab is not None:
+            site_config.update(self.training_tab._collect_ui_values())
+            site_config["folder_path"] = self.training_tab.get_training_images_root_folder()
 
-        # _____ site name _____________________________________________________
-        site_config["siteName"] = self.lineEdit_siteName.text()
-
-        # _____ hyperparameters _______________________________________________
-        lr_text = self.lineEdit_learningRates.text()
-        try:
-            site_config["learningRates"] = [float(x.strip()) for x in lr_text.split(",") if x.strip()]
-        except Exception as e:
-            print("Error parsing learning rates:", e)
-            site_config["learningRates"] = lr_text
-        site_config["optimizer"] = self.comboBox_optimizer.currentText()
-        site_config["loss_function"] = (self.comboBox_lossFunction.currentText()
-                                        if hasattr(self, "comboBox_lossFunction") else "ce_dice")
-        site_config["weight_decay"] = self.doubleSpinBox_weightDecay.value()
-        site_config["number_of_epochs"] = self.spinBox_epochs.value()
-        site_config["batch_size"] = self.spinBox_batchSize.value()
-
-        # _____ LoRA hyperparameters __________________________________________
-        site_config["lora_rank"] = self.spinBox_loraRank.value()
-        site_config["lora_alpha"] = self.spinBox_loraAlpha.value()
-        site_config["lora_dropout"] = self.doubleSpinBox_loraDropout.value()
-        ui_text = self.comboBox_loraBias.currentText().strip().lower()
-
-        if ui_text.startswith("none"):
-            site_config["lora_bias"] = "none"
-        elif ui_text.startswith("lora"):
-            site_config["lora_bias"] = "lora_only"
-        elif ui_text.startswith("all"):
-            site_config["lora_bias"] = "all"
-        else:
-            site_config["lora_bias"] = "none"
-
-        # Target modules checkboxes
-        lora_target_modules = []
-        if self.checkBox_loraQuery.isChecked():
-            lora_target_modules.append("query")
-        if self.checkBox_loraKey.isChecked():
-            lora_target_modules.append("key")
-        if self.checkBox_loraValue.isChecked():
-            lora_target_modules.append("value")
-
-        site_config["lora_target_modules"] = lora_target_modules
-
-        # _____ ML parameters  _______________________________________
-        site_config["max_best_checkpoints"] = \
-            self.training_tab.spinBox_maxBestCheckpoints.value()
-        site_config["validation_overlay_mode"] = self.training_tab._overlay_mode_from_ui()
-        site_config["validation_overlay_interval"] = \
-            self.training_tab.spinBox_validationOverlayInterval.value()
-        site_config["validation_overlay_samples"] = \
-            self.training_tab.spinBox_validationOverlaySamples.value()
-        site_config["lr_scheduler_enabled"] = self.training_tab.checkBox_lrScheduler.isChecked()
-        site_config["lr_scheduler_factor"] = \
-            self.training_tab.doubleSpinBox_lrSchedulerFactor.value()
-        site_config["lr_scheduler_patience"] = \
-            self.training_tab.spinBox_lrSchedulerPatience.value()
-        site_config["lr_scheduler_min_lr"] = self.training_tab._lr_min_from_ui()
-        site_config["early_stopping"] = self.checkBox_earlyStopping.isChecked()
-        site_config["patience"] = self.spinBox_patience.value()
-        site_config["device"] = self.comboBox_device.currentText()
-        site_config["folder_path"] = self.lineEdit_model_training_images_path.text()
-        avail_root = self.training_tab.listWidget_availableFolders.invisibleRootItem()
-        site_config["available_folders"] = [
-            avail_root.child(i).text(0).lstrip('\u2605 ')
-            for i in range(avail_root.childCount())
-        ]
-        sel_root = self.training_tab.listWidget_selectedFolders.invisibleRootItem()
-        site_config["selected_folders"] = [
-            sel_root.child(i).text(0).lstrip('\u2605 ')
-            for i in range(sel_root.childCount())
-        ]
-
-        # Merge segment tab values (includes segment_season, model paths, output folder, etc.)
-        site_config = self.segment_tab.get_values(site_config)
+        # Segment tab values (segment seasons, model paths, output folder, etc.)
+        if self.segment_tab is not None:
+            site_config = self.segment_tab.get_values(site_config)
 
         return site_config
 
@@ -649,79 +516,6 @@ class ML_ImageProcessingDlg(QDialog):
         except Exception as e:
             print(f"Failed to save config: {e}")
 
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def update_training_categories(self, site_config: dict) -> dict:
-        """
-        Populate load_model.TRAINING_CATEGORIES with selected training labels.
-        Assumes site_config["load_model"] already exists.
-        """
-        site_config["load_model"]["TRAINING_CATEGORIES"] = self.get_selected_training_labels()
-        return site_config
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def update_segmentation_categories(self, site_config: dict) -> dict:
-        """
-        Populate load_model.SEGMENTATION_CATEGORIES with selected segmentation labels.
-        Assumes site_config["load_model"] already exists.
-        """
-        site_config["load_model"]["SEGMENTATION_CATEGORIES"] = self.get_selected_segmentation_labels()
-        return site_config
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def get_selected_training_labels(self):
-        """
-        Fetch the selected training label from comboBox_train_label_selection
-        and return it as a list of dictionaries.
-
-        Each dictionary contains:
-        - "label_id": the parsed ID from the comboBox text
-        - "label_name": the parsed label name
-
-        Returns
-        -------
-        list[dict]
-            A list with one dictionary if selection is valid, else an empty list.
-        """
-        selected_text = self.comboBox_train_label_selection.currentText().strip()
-
-        if "-" not in selected_text:
-            return []  # malformed or empty selection
-
-        label_id, label_name = map(str.strip, selected_text.split("-", 1))
-
-        return [{
-            "label_id": label_id,
-            "label_name": label_name
-        }]
-
-    # ------------------------------------------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------------------------------------------
-    def get_selected_segmentation_labels(self):
-        """
-        Return all selected items from listWidget_labels as a list of dictionaries.
-
-        Each dictionary contains:
-        - "label_id": 1-based ordinal position of the item in the listbox
-        - "label_name": text of the item
-
-        Returns
-        -------
-        list[dict]
-            List of dictionaries with selected segmentation labels and their IDs.
-        """
-        selected_items = []
-        for index in range(self.listWidget_labels.count()):
-            item = self.listWidget_labels.item(index)
-            if item.isSelected():
-                selected_items.append({
-                    "label_id": index + 1,
-                    "label_name": item.text()
-                })
-        return selected_items
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------

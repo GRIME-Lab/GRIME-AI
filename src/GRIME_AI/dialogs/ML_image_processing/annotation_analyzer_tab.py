@@ -214,9 +214,15 @@ class AnnotationAnalyzerTab(QtWidgets.QWidget):
                 ws.cell(row=row_idx, column=col_idx + 1, value=name)
                 col_idx += 2
 
-        # Save file into analysis_outputs folder
+        # Save file into analysis_outputs folder. Saving fails while the workbook is open in Excel (Windows).
         out_path = os.path.join(output_dir, "annotation_analysis.xlsx")
-        wb.save(out_path)
+        try:
+            wb.save(out_path)
+        except OSError as e:
+            QMessageBox.critical(self, "Export Failed",
+                                 f"Could not write:\n{out_path}\n\n{e}\n\nClose the file if it is open in Excel "
+                                 f"and analyze again.")
+            return
 
         QMessageBox.information(self, "Export Complete",
                                 f"XLSX file generated:\n{out_path}")

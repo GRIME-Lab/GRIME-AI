@@ -129,6 +129,8 @@ QToolButton:hover { background-color: palette(highlight); color: white; }
 
     def _toggle(self):
         splitter = self.splitter()
+        # The splitter keeps its panels from collapsing when dragged; the button must be able to hide this one.
+        splitter.setCollapsible(1, True)
         sizes = splitter.sizes()
         if sizes[1] > 0:
             self._collapsed_sizes = sizes[1]
@@ -188,16 +190,23 @@ class SegmentImagesTab(QWidget):
         # Backup existing config if present
         if not config_file.exists():
             # Start with template
-            self.site_config = self.create_site_config_template()
+            self.site_config = ModelConfigManager.create_template()
         else:
             self.site_config = JsonEditor().load_json_file(config_file)
 
-        # WIRE SIGNALS TO WIDGETS (BUTTONS, RADIOBUTTONS, ETC.)
-        self.setup_connections()
+        # Filling the controls from the saved settings must not write them back half-filled:
+        # each control change saves site_config.json, and the saved values would be replaced
+        # by the controls' defaults before they were all restored.
+        self._restoring = True
+        try:
+            # WIRE SIGNALS TO WIDGETS (BUTTONS, RADIOBUTTONS, ETC.)
+            self.setup_connections()
 
-        self.populate_segment_images_tab()
+            self.populate_segment_images_tab()
 
-        self.setup_from_config_file()
+            self.setup_from_config_file()
+        finally:
+            self._restoring = False
 
         # UPDATE BUTTON STATE AFTER INITIALIZATION
         try:
@@ -310,12 +319,28 @@ class SegmentImagesTab(QWidget):
                 self._labels_loaded_once = True
                 try:
                     self.populate_model_labels(model_path)
+                    # Keep the categories the user chose last time for this model.
+                    self._select_saved_categories()
                 except Exception as e:
                     print(f"Failed to populate labels on tab show: {e}")
             try:
                 self.populate_model_metadata(model_path)
             except Exception as e:
                 print(f"Failed to populate metadata on tab show: {e}")
+
+    # ------------------------------------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------------------------------------
+    def _select_saved_categories(self):
+        """Select the saved SEGMENTATION_CATEGORIES that the model has; otherwise keep the model's own selection."""
+        saved = self.site_config.get("load_model", {}).get("SEGMENTATION_CATEGORIES", []) or []
+        names = {str(name).strip() for name in saved}
+        items = [self.listWidget_labels.item(i) for i in range(self.listWidget_labels.count())]
+        matches = [item for item in items if item.text().strip() in names]
+        if not self.categories_available or not matches:
+            return
+        self.listWidget_labels.clearSelection()
+        for item in matches:
+            item.setSelected(True)
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
@@ -1001,7 +1026,8 @@ QLineEdit:focus {
         has_folders = bool(self.image_folders)
         output_folder = self.lineEdit_output_folder.text().strip()
 
-        labels_exist = (self.listWidget_labels.count() > 0)
+        # An older model has no category list (only placeholder rows); it segments water.
+        labels_exist = self.categories_available and self.listWidget_labels.count() > 0
         labels_selected = True
         if labels_exist:
             labels_selected = any(self.listWidget_labels.item(i).isSelected() for i in range(self.listWidget_labels.count()))
@@ -1080,12 +1106,17 @@ QLineEdit:focus {
         Gather all dialog values and update the JSON configuration file.
         Preserves existing settings from other classes by merging instead of resetting.
         """
+        if getattr(self, "_restoring", False):
+            return
+
         settings_folder = Path(Save_Utils().get_settings_folder()).resolve()
         config_file = (settings_folder / "site_config.json").resolve()
 
-        # Use ModelConfigManager to handle backup + load
+        # Load the saved settings and merge the controls into them. No backup copy here: this runs
+        # on every control change (each keystroke in the model path), and a copy per change filled
+        # the Settings folder. The Train button backs the file up before each run.
         manager = ModelConfigManager(filepath=config_file)
-        site_config = manager.backup_config()  # backs up existing file and loads config (or {} if none)
+        site_config = manager.load_config(return_type="dict")
 
         # Merge values from controls directly into site_config (includes segmentation categories now)
         site_config = self.get_values(site_config)
@@ -1156,7 +1187,9 @@ QLineEdit:focus {
     # ------------------------------------------------------------------------------------------------------------------
     def _open_sensor_options(self):
         from appcore.dialogs.ML_image_processing.SensorDataOptionsDlg import SensorDataOptionsDlg
-        SensorDataOptionsDlg(self, images_folder=self.lineEdit_segmentation_images_folder.text().strip()).exec_()
+        # The sensor data folder is looked for beside the (first) images folder.
+        images_folder = self.image_folders[0]["path"] if self.image_folders else ""
+        SensorDataOptionsDlg(self, images_folder=images_folder).exec_()
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
