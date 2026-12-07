@@ -14,6 +14,22 @@ Tests `dialogs/ML_image_processing/annotation_analyzer_tab.py`: finding every in
 | test_analyze_errors | Analyzing with nothing selected, or a file that cannot be read, is reported |
 | test_workbook_that_cannot_be_written_is_reported | A workbook that cannot be written (open in Excel) is reported instead of crashing |
 
+## test_api_key_dialog.py
+
+Tests `dialogs/api_keys/APIKeyDialog.py`: the API Key Manager dialog. Loading the saved NEON token, USGS key and endpoints, showing and hiding a key, loading a key from a file, the endpoint Reset buttons, verifying keys in the background and the colored results log (copy and clear), and saving. The key checks are stand-ins; nothing is sent over the network.
+
+| Test | What it checks |
+| --- | --- |
+| test_opens_with_saved_keys | Saved keys and endpoints fill the dialog; keys are hidden |
+| test_opens_without_keys | With nothing saved the key fields are empty |
+| test_show_hide_and_browse | The eye button shows and hides a key; Browse loads a key from a file and reports a file that cannot be read |
+| test_endpoint_reset_buttons | Reset puts back the NEON and NIMS endpoints |
+| test_verify_neon | Verify with no token says so; with a token the check runs in the background and its lines are logged |
+| test_verify_usgs_without_key | USGS can be verified without a key; text such as < and & is shown as written |
+| test_copy_and_clear_results | Copy puts the results on the clipboard; Clear empties them |
+| test_save | Save stores the keys, with the default endpoint for an empty one |
+| test_save_without_neon_token_asks | Saving without a NEON token asks first; No keeps the dialog open |
+
 ## test_api_key_manager.py
 
 Tests `dialogs/api_keys/api_key_manager.py`: NEON and USGS key storage, defaults, saving, clearing and command-line overrides, in a temporary GRIME-AI settings folder.
@@ -556,6 +572,31 @@ Tests `image_organizer.py`: metadata reading, file naming, renaming, the CSV log
 | test_revert_leaves_moved_no_date_rows_alone | Revert leaves files moved for having no date where they are |
 | test_source_has_no_invalid_escapes | The source compiles with no invalid escape warnings |
 
+## test_image_organizer_dlg.py
+
+Tests `dialogs/image_organizer/ImageOrganizerDlg.py`: the Image Organizer dialog. Fields saved and restored between sessions, choosing and scanning a folder in the background, a scan replaced by a newer one, the example filename, the seconds warning, the blue dots on fields that would change files, moving images without a date, running the organizer, Revert, and errors. The organizer functions and the progress wheel are stand-ins.
+
+| Test | What it checks |
+| --- | --- |
+| test_opens_empty | With nothing saved the dialog opens empty, themed and sized to its fields |
+| test_fields_saved_on_close_and_restored | Fields and options are saved on close and restored, and the folder is scanned again |
+| test_restored_folder_that_no_longer_exists | A saved folder that is gone is shown but not scanned |
+| test_settings_errors_are_logged | Settings that cannot be read or saved are logged |
+| test_pick_and_scan | Choosing a folder sets the site name, scans in the background, counts images and gives the seconds heads-up |
+| test_recursive_toggle_rescans_without_heads_up | Toggling Recursive scans again without the heads-up |
+| test_scan_error | A scan error is reported and the counts reset |
+| test_newer_scan_replaces_a_running_one | A newer scan keeps the running one alive until it ends, closes its wheel and ignores its result |
+| test_seconds_warning | The seconds warning shows how many images share a minute, only with seconds off |
+| test_seconds_warning_without_cache_or_images | The warning lists the folder itself when needed and hides on an error |
+| test_change_dots | A blue dot marks Copyright, Title, Comments or Site Information when it would change a scanned file |
+| test_site_info_grows_the_dialog | Long site information grows its field and the dialog |
+| test_run_without_folder | Run without a folder is refused |
+| test_run_moves_undated_images_and_organizes | Images without a date are moved first and logged; the organizer runs with the fields; the folder is scanned again |
+| test_run_with_warnings_then_revert | Warnings are counted; Revert undoes the run from its log |
+| test_revert_with_issues_or_error | Revert problems are listed (cut at 10); a Revert error is reported |
+| test_run_error_and_move_failure | An organizer error is reported; a failed move is logged |
+| test_progress_updates | Scan, run and Revert progress update their wheels |
+
 ## test_image_quality.py
 
 Tests `ImageQualityCheck.py` (ImageQualityAnalyzer): image-quality triage on synthetic images with known defects.
@@ -954,6 +995,29 @@ Tests `phenocam/Phenocam_API.py` and `phenocam/PhenoCam.py`: the PhenoCam API cl
 | test_close_chrome_driver_without_driver | Closing the browser driver when none was started does nothing and raises no error |
 | test_daily_list | The daily image list adds, returns and clears visible and IR images |
 
+## test_plugins.py
+
+Tests `plugins.py`: drop-in plugins. Finding plugins in the plugins folder (loose files and plugin folders, which file a folder loads, what is skipped and why), the surfaces a plugin asks for, the plugin_lib version a plugin needs, building a plugin's widget, opening it in its own window, and per-plugin settings bound to widgets.
+
+| Test | What it checks |
+| --- | --- |
+| test_no_plugins_folder | No plugins folder finds nothing |
+| test_loose_files_and_folders | Loose files and folders are found, sorted by title, by surface; hidden, private, plugin_lib and ambiguous folders are skipped |
+| test_plugins_that_are_skipped | No PLUGIN dict, a wrong API version, no class, or an error on import skips a plugin with the reason |
+| test_plugin_lib_version | A plugin needing a missing, older or unreadable plugin_lib is skipped |
+| test_unreadable_plugin_folder | A plugin folder that cannot be listed is skipped |
+| test_load_widget_with_ui_and_post_methods | The widget is built with its parent, its .ui file and its post methods |
+| test_missing_ui_file | A missing .ui file is reported |
+| test_plugin_imports_its_own_module | A plugin in a folder imports its own modules |
+| test_open_in_window | A plugin opens in its own window at its requested size and is released when closed |
+| test_open_in_window_sizes | Window sizes are kept inside the screen; an invalid size is ignored |
+| test_open_in_window_failure | A plugin that cannot be built is reported |
+| test_settings_file_and_defaults | Settings are named after the plugin, saved in Settings, and start empty when damaged |
+| test_settings_that_cannot_be_saved | Settings that cannot be saved are reported |
+| test_settings_folder_fallback | Without an application folder, settings sit beside the plugin |
+| test_bound_widgets_restore_and_save | Bound text fields, check boxes, combos, spin boxes, sliders and text boxes are restored and saved |
+| test_bound_splitter_and_unsupported_widgets | Splitters are saved; unsupported widgets and bad saved values are reported |
+
 ## test_process_image.py
 
 Tests `ProcessImage.py`: edge and feature detection (Canny, Sobel, Laplacian of Gaussian, SIFT, ORB) on synthetic images with known edges, and the conversion of results to images for display.
@@ -1287,6 +1351,30 @@ Tests `ml_core/seasonal_only.py`: keeping only images from selected seasons, usi
 | test_filter_seasons_only_partitions | Images are split into kept and excluded for several seasons |
 | test_filter_season_only_single_season | The single-season version gives the same split |
 | test_unparseable_names_are_excluded | Names without a USGS date are excluded |
+
+## test_segformer_inference_engine.py
+
+Tests `ml_core/segformer_inference_engine.py`: loading a trained SegFormer checkpoint (full fine-tune or LoRA, saved or older settings, classes, backbone, threshold) and every way a model file is refused, segmenting one image (mask, probability maps, panel, components, error map, flip TTA) and a folder (order, selected images, copies, counts, cancel, the COCO file, several folders). A tiny real SegFormer stands in for the pretrained download.
+
+| Test | What it checks |
+| --- | --- |
+| test_load_full_fine_tune | A full fine-tune loads with its saved threshold and the backbone it was trained with |
+| test_load_lora_with_saved_config | A LoRA checkpoint written by training loads every trained layer |
+| test_older_lora_checkpoint_without_flag_or_settings | Older LoRA checkpoints are recognized and loaded with the earlier settings |
+| test_classes_from_the_classifier_and_caller_threshold | Classes come from the classifier when not saved; a given threshold is kept |
+| test_refused_model_files | Missing, unreadable, non-SegFormer, inconsistent, one-class, unknown-backbone and unmatched files are refused with a clear message |
+| test_classes_unknown | A file with no class count and no classifier is refused |
+| test_weights_that_do_not_fit | Weights of the wrong shape are refused |
+| test_base_model_cannot_be_loaded | A base model that cannot be loaded or downloaded is reported |
+| test_segment_image_outputs | Overlay, mask, probability maps, panel and components are saved at the image's size |
+| test_segment_image_without_extras | Only the overlay is saved when the other outputs are off |
+| test_error_map_at_image_size | The error map compares the ground truth at the image's size; missing or unreadable ground truth is skipped |
+| test_unreadable_image | An unreadable image is reported |
+| test_flip_tta_averages_two_passes | Flip TTA runs the model on the image and its mirror |
+| test_folder_run | A folder is segmented in sorted order with copies, counts, progress and predictions.json |
+| test_folder_options | Selected images, no copies, another folder and category names from text or none |
+| test_cancel_and_empty_folder | Cancel stops the run; an empty folder writes no COCO file |
+| test_output_folder_that_cannot_be_made | An output folder that cannot be made is reported |
 
 ## test_segformer_trainer.py
 
@@ -1647,6 +1735,28 @@ Tests `dialogs/ML_image_processing/training_tab.py`: the Train Model tab. Checki
 | test_saved_blob_radius_shown_in_pixels | A saved blob radius fraction is shown in pixels |
 | test_blob_radius_after_training | After training the computed or manual radius is saved to the checkpoints |
 
+## test_triage_calibrate_dlg.py
+
+Tests `dialogs/triage/TriageCalibrateDlg.py`: the triage calibration dialog. The focus region image browser, drawing and clearing the focus region, the warning about overwriting a calibration, the folder checks, running the calibration in the background, showing and saving its results, Apply and Close, and Cancel or closing while a calibration runs. The calibrator is a stand-in.
+
+| Test | What it checks |
+| --- | --- |
+| test_without_triage_folder | No folder, or a folder without images, is shown in the image panel |
+| test_browse_images | Images are browsed in order with their names and positions; an unreadable image is reported |
+| test_focus_region_saved_cleared_and_restored | The focus region is saved with the folder, restored and cleared |
+| test_overwrite_warning | An existing calibration is warned about; No closes the dialog |
+| test_unreadable_settings_are_treated_as_empty | Unreadable settings are treated as none |
+| test_run_button_needs_good_and_one_other_folder | Run needs the Good folder and a Blurry or Exposure folder |
+| test_run_refused_for_bad_folders | Missing folders and folders without images are listed and nothing runs |
+| test_calibration_results_shown_and_saved | Results are shown and saved with the FFT calibration and folder; old FFT settings are removed; Apply sends the result |
+| test_fft_blur_results | FFT blur shows Not run, Not calibrated or Overlap; an unusable calibration drops the old one |
+| test_color_imbalance_threshold_choice | The computed color imbalance threshold is used or the current one kept |
+| test_failed_calibration | A failed calibration is reported and nothing is saved or applied |
+| test_calibrator_error_is_reported | An error in the calibrator is reported |
+| test_cancel_while_running_discards_the_result | Cancel during a calibration discards its result |
+| test_settings_that_cannot_be_written | Settings that cannot be read or written are logged |
+| test_dialog_deleted_while_calibration_runs | Deleting the dialog during a calibration leaves the thread running to its end |
+
 ## test_triage_calibrator.py
 
 Tests `dialogs/triage/TriageCalibrator.py`: triage thresholds chosen from labeled Good, Blurry, Exposure and Color Imbalance folders, checked on synthetic images that the chosen thresholds must separate.
@@ -1663,6 +1773,29 @@ Tests `dialogs/triage/TriageCalibrator.py`: triage thresholds chosen from labele
 | test_brightness_search | The brightness search finds limits between good and badly exposed |
 | test_color_imbalance_search_handles_black_images | The color imbalance search handles all-black images |
 | test_report_ignores_callback_errors | A failing progress callback does not stop calibration |
+
+## test_triage_options_dlg.py
+
+Tests `dialogs/triage/TriageOptionsDlg.py`: the triage options dialog. The blur and brightness sliders with their text fields, the saved calibration, color imbalance and exposure settings, the focus region checkbox, applying a calibration, the reference image, and the values the main window reads. The calibration dialog is a stand-in.
+
+| Test | What it checks |
+| --- | --- |
+| test_defaults_and_ranges | Slider ranges, synced fields and the brightness swatches |
+| test_laplacian_controls_follow_checkbox | The blur controls are enabled only when blur is checked |
+| test_text_fields_set_sliders | Typed values set the sliders, clamped to range; invalid text is put back |
+| test_too_dark_stays_below_too_bright | Too dark stays below Too bright |
+| test_saved_settings_restored_without_saving | Saved thresholds, color imbalance, exposure and focus region are restored without being saved again |
+| test_no_saved_settings | Missing or unreadable settings leave the defaults |
+| test_unreadable_saved_value_is_reported | A saved value that cannot be used is logged |
+| test_color_imbalance_and_exposure_saved | Color imbalance and exposure settings are saved as fractions |
+| test_settings_that_cannot_be_saved | Settings that cannot be saved are logged |
+| test_focus_region_folder_check | A focus region made for another folder is warned about |
+| test_focus_region_check_without_saved_folder | No saved folder or settings gives no warning |
+| test_focus_region_checkbox_state_is_saved | Use Focus Region is saved checked or unchecked |
+| test_focus_region_disabled_without_a_region | Use Focus Region is disabled without a saved region |
+| test_calibration_dialog | Calibrate opens with the folder, applies the result and refreshes the focus region checkbox |
+| test_reference_image_and_getters | The reference image and the options the main window reads |
+| test_fft_calibration | The saved FFT calibration is returned |
 
 ## test_usgs_downloads.py
 

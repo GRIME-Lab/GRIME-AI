@@ -44,6 +44,23 @@ IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.tif', '.tiff'}
 # Background worker thread
 # ──────────────────────────────────────────────────────────────────────────────
 
+# Calibration threads still running. A QThread deleted while it runs ends the application, and the
+# dialog (and its reference to the thread) can be deleted first: closing the Triage Options dialog
+# deletes this one, while a calibration that was cancelled keeps running. The thread is released
+# here once it has finished.
+_RUNNING_WORKERS = set()
+
+
+def _keep_until_finished(worker):
+    _RUNNING_WORKERS.add(worker)
+
+    def release(_result=None, w=worker):
+        w.wait()                    # run() is returning; wait for the thread itself to end
+        _RUNNING_WORKERS.discard(w)
+
+    worker.finished.connect(release)
+
+
 class CalibrationWorker(QThread):
     progress = pyqtSignal(str, int)
     finished = pyqtSignal(object)
@@ -114,6 +131,7 @@ class TriageCalibrateDlg(QDialog):
 
         self._calibration_result = None
         self._worker             = None
+        self._discard_result     = False    # set by Cancel while a calibration is running
 
         # ── Focus ROI state ───────────────────────────────────────────────
         self._triage_folder      = triage_folder
@@ -349,6 +367,7 @@ class TriageCalibrateDlg(QDialog):
         )
         self._worker.progress.connect(self._on_progress)
         self._worker.finished.connect(self._on_calibration_finished)
+        _keep_until_finished(self._worker)
         self._worker.start()
 
     def _on_progress(self, message: str, percent: int):
@@ -356,7 +375,17 @@ class TriageCalibrateDlg(QDialog):
         self.labelStatus.setText(message)
         QApplication.processEvents()
 
+    def reject(self):
+        # Cancel while a calibration is running: the calibration cannot be stopped part way, so its
+        # result is discarded when it finishes instead of being shown and saved.
+        if self._worker is not None and self._worker.isRunning():
+            self._discard_result = True
+        super().reject()
+
     def _on_calibration_finished(self, result: CalibrationResult):
+        if self._discard_result:
+            print("[TriageCalibrateDlg] Calibration finished after Cancel; result discarded.")
+            return
         self._calibration_result = result
         self.pushButton_RunCalibration.setEnabled(True)
 

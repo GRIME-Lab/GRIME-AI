@@ -404,10 +404,9 @@ class TriageOptionsDlg(QDialog):
 
     def getFocusROI(self):
         """Return normalised [x, y, w, h] if Use Focus Region is checked, else None."""
-        if not self.checkBox_UseFocusROI.isChecked():
-            return None
-        roi = self._read_focus_roi_from_config()
-        # Persist the checked state
+        checked = self.checkBox_UseFocusROI.isChecked()
+        roi = self._read_focus_roi_from_config() if checked else None
+        # Persist the checked state, checked or not, so it is restored next time
         try:
             from appcore.Save_Utils import Save_Utils
             config_path = os.path.join(
@@ -415,7 +414,7 @@ class TriageOptionsDlg(QDialog):
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     config = json.load(f)
-                config.setdefault("triage", {})["use_focus_roi"] = True
+                config.setdefault("triage", {})["use_focus_roi"] = checked
                 with open(config_path, "w") as f:
                     json.dump(config, f, indent=4)
         except Exception:
