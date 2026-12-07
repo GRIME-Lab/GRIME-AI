@@ -86,6 +86,22 @@ class _CoreWorker(QThread):
             out["error"] = str(e)
         self.finished.emit(out)
 
+# Worker threads still running. A QThread deleted while it runs ends the application: starting a new
+# scan (another folder, or a Recursive toggle) replaced the dialog's only reference to a scan that was
+# still running. Each worker is held here until its thread has finished.
+_RUNNING_WORKERS = set()
+
+
+def _keep_until_finished(worker):
+    _RUNNING_WORKERS.add(worker)
+
+    def release(_out=None, w=worker):
+        w.wait()                    # run() is returning; wait for the thread itself to end
+        _RUNNING_WORKERS.discard(w)
+
+    worker.finished.connect(release)
+
+
 # Button style, filled from the theme so the buttons match light/dark mode.
 # Background and border come from the theme's accent colors; text and hover are
 # chosen per theme for contrast against the accent.
@@ -454,11 +470,16 @@ class ImageOrganizerDlg(QDialog):
         when the folder or recursive setting changes mid-scan."""
         self._scan_gen = getattr(self, "_scan_gen", 0) + 1
         self._scan_announce = announce_seconds
+        # A scan still running is superseded: close its wheel (its result is ignored).
+        old_wheel = getattr(self, "_scan_wheel", None)
+        if old_wheel is not None:
+            old_wheel.close()
         self._scan_wheel = QProgressWheel(title="Scanning images", total=1)
         worker = self._scan_worker = _ScanWorker(
             folder, self.recurse_chk.isChecked(), self._scan_gen)
         worker.progress.connect(self._on_scan_progress)
         worker.finished.connect(self._on_scan_finished)
+        _keep_until_finished(worker)
         worker.start()
 
     def _on_scan_progress(self, done, total):
@@ -469,13 +490,13 @@ class ImageOrganizerDlg(QDialog):
             w.setValue(done)
 
     def _on_scan_finished(self, result):
+        # Ignore a scan superseded by a newer one; the wheel belongs to the newer scan.
+        if result.get("generation") != getattr(self, "_scan_gen", None):
+            return
         w = getattr(self, "_scan_wheel", None)
         if w is not None:
             w.close()
             self._scan_wheel = None
-        # Ignore a scan superseded by a newer one.
-        if result.get("generation") != getattr(self, "_scan_gen", None):
-            return
 
         if result.get("error"):
             logger.error("Folder scan failed: %s", result["error"])
@@ -565,6 +586,7 @@ class ImageOrganizerDlg(QDialog):
         self._run_worker = _CoreWorker(organize_images, kwargs)
         self._run_worker.progress.connect(self._on_run_progress)
         self._run_worker.finished.connect(self._on_run_finished)
+        _keep_until_finished(self._run_worker)
         self._run_worker.start()
 
     def _on_run_progress(self, done, total):
@@ -621,6 +643,7 @@ class ImageOrganizerDlg(QDialog):
             revert_operation, dict(src_folder=folder_path, log_csv=log_csv))
         self._revert_worker.progress.connect(self._on_revert_progress)
         self._revert_worker.finished.connect(self._on_revert_finished)
+        _keep_until_finished(self._revert_worker)
         self._revert_worker.start()
 
     def _on_revert_progress(self, done, total):

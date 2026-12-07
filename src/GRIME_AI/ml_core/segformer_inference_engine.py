@@ -434,7 +434,11 @@ class SegFormerInferenceEngine:
         if not os.path.exists(gt_path):
             return
         gt = cv2.imread(gt_path, cv2.IMREAD_GRAYSCALE)
-        gt = cv2.resize(gt, (self.image_size, self.image_size), interpolation=cv2.INTER_NEAREST)
+        if gt is None:
+            print(f"Could not read ground-truth mask: {gt_path}")
+            return
+        # Compare at the prediction's size: pred and img are at the original image size.
+        gt = cv2.resize(gt, (pred.shape[1], pred.shape[0]), interpolation=cv2.INTER_NEAREST)
         gt = (gt > 127).astype(np.uint8)
         error_map = np.zeros_like(img)
         error_map[(gt == 1) & (pred == 1)] = (0, 255, 0)
