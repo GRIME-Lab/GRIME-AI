@@ -179,6 +179,32 @@ def test_settings_saved_on_close_and_restored(make_dlg, settings):
     assert e.checkBox_Texture_Gabor.isChecked() and not e.checkBox_Intensity.isChecked()
 
 
+def test_every_control_but_the_roi_name_is_saved(make_dlg, settings):
+    d = make_dlg()
+    d.lineEdit_roiName.setText("Water")
+    states = {"checkBoxColor_HSV": True, "checkBoxDisplayROIs": False, "checkBoxCalcColors": True,
+              "checkBoxScalarRegion_WholeImage": False, "checkBoxScalarRegion_ROI": True}
+    for name, value in states.items():
+        getattr(d, name).setChecked(value)
+    d._save_settings()
+    saved = json.loads(settings.read_text())
+    assert (saved["ColorSeg_HSV"], saved["ColorSeg_DisplayROIs"], saved["ColorSeg_CalcColors"],
+            saved["ColorSeg_Region_WholeImage"], saved["ColorSeg_Region_ROI"]) == (True, False, True, False, True)
+    assert not any("roiName" in k or v == "Water" for k, v in saved.items())
+    e = make_dlg()
+    assert {name: getattr(e, name).isChecked() for name in states} == states
+    assert e.lineEdit_roiName.text() == "" and e.pushButton_Dlg_BuildFeatureFile.isEnabled()
+    for name in states:
+        getattr(e, name).setChecked(not states[name])
+    e._save_settings()
+    f = make_dlg()
+    assert {name: getattr(f, name).isChecked() for name in states} == {n: not v for n, v in states.items()}
+    for name in ("checkBoxScalarRegion_WholeImage", "checkBoxScalarRegion_ROI"):
+        getattr(f, name).setChecked(False)
+    f._save_settings()
+    assert not make_dlg().pushButton_Dlg_BuildFeatureFile.isEnabled()  # no region restored: Build stays off
+
+
 def test_bad_saved_values_are_skipped(make_dlg, settings):
     settings.write_text(json.dumps({"ColorSeg_NumClusters": "lots", "ColorSeg_GCC": True}))
     d = make_dlg()

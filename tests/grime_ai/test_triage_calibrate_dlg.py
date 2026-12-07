@@ -221,7 +221,7 @@ def test_run_refused_for_bad_folders(make_dlg, tmp_path):
 # ----------------------------------------------------------------------------------------------------------------------
 # Running and results
 # ----------------------------------------------------------------------------------------------------------------------
-def test_calibration_results_shown_and_saved(make_dlg, tmp_path, user_root):
+def test_calibration_results_shown_then_saved_on_apply(make_dlg, tmp_path, user_root):
     folder = images(tmp_path / "site")
     write_config(user_root, {"triage": {"fft_blur_threshold": 5, "fft_shift_radius": 30}, "other": 1})
     d = make_dlg(folder)
@@ -237,15 +237,25 @@ def test_calibration_results_shown_and_saved(make_dlg, tmp_path, user_root):
     assert d.labelStatus.text() == ("Done. Images: 10 good, 4 blurry, 3 exposure.  Blur F1: 0.875.\n"
                                     "FFT blur calibrated.")
     assert d.progressBar.value() == 50 and d.pushButton_ApplyAndClose.isEnabled()
-    saved = config(user_root)
+    assert "laplacian_threshold" not in config(user_root)["triage"]          # nothing saved before Apply
+    applied = []
+    d.calibration_applied.connect(lambda r: applied.append((r, config(user_root))))
+    d.pushButton_ApplyAndClose.click()
+    (result, saved), = applied                                            # saved before the options dialog hears
+    assert result is Calibrator.result and d.result() == QtWidgets.QDialog.Accepted
     assert saved["other"] == 1 and saved["triage"]["laplacian_threshold"] == 210.0
     assert saved["triage"]["fft_calibration"] == {"overlap": False, "roi": None}
     assert "fft_blur_threshold" not in saved["triage"] and "fft_shift_radius" not in saved["triage"]
     assert saved["triage"]["calibration_folder"] == folder
-    applied = []
-    d.calibration_applied.connect(applied.append)
-    d.pushButton_ApplyAndClose.click()
-    assert applied == [Calibrator.result] and d.result() == QtWidgets.QDialog.Accepted
+
+
+def test_calibration_not_saved_without_apply(make_dlg, tmp_path, user_root):
+    write_config(user_root, {"triage": {"laplacian_threshold": 99.0}})
+    d = make_dlg()
+    fill(d, tmp_path)
+    run(d)
+    d.reject()
+    assert config(user_root)["triage"]["laplacian_threshold"] == 99.0
 
 
 @pytest.mark.parametrize("result, field, words", [
@@ -261,6 +271,8 @@ def test_fft_blur_results(make_dlg, tmp_path, user_root, result, field, words):
     fill(d, tmp_path)
     run(d)
     assert d.lineEdit_ResultFftBlur.text() == field and words in d.labelStatus.text()
+    assert config(user_root)["triage"]["fft_calibration"] == {"old": 1}   # nothing saved before Apply
+    d.pushButton_ApplyAndClose.click()
     kept = config(user_root)["triage"].get("fft_calibration")
     if result.get("fft_calibration", "x") is None:
         assert kept is None                               # blurry images given but not separable: old one dropped
@@ -279,6 +291,7 @@ def test_color_imbalance_threshold_choice(make_dlg, tmp_path, user_root, answer,
     assert d.lineEdit_ResultColorImbalance.text() == shown
     assert ("question", "Color Imbalance Threshold") == d.prompts.shown[-1][:2]
     assert "Computed color imbalance threshold: 0.420" in d.prompts.shown[-1][2]
+    d.pushButton_ApplyAndClose.click()
     assert config(user_root)["triage"]["color_imbalance_threshold"] == float(shown)
 
 

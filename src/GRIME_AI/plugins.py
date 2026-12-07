@@ -14,10 +14,14 @@
 # A plugin is either a .py file directly in the plugins folder, or a subfolder
 # holding its .py together with its .ui files, data and anything else it needs.
 # A folder keeps a plugin's files together, so installing is copying one folder
-# and uninstalling is deleting it, and two plugins cannot collide over a file
-# name. In a folder, the plugin's .py is the one named like the folder, else
-# plugin.py, else the only .py present; the folder is on sys.path while it is
-# imported, so a plugin can import its own modules.
+# and uninstalling is deleting it. In a folder, the plugin's .py is the one named
+# like the folder, else plugin.py, else the only .py present.
+#
+# A plugin in a folder imports its own modules by plain name ("import helpers",
+# "from helpers import X"), at load time or later while it runs. Each folder is
+# loaded as its own package (plugin_package_name), and those imports are resolved
+# inside the folder of the plugin that makes them, so two plugins that both have a
+# helpers.py each get their own. Plugin folders are never put on sys.path.
 #
 # The .py file has a module-level PLUGIN dict:
 #     PLUGIN = {
@@ -51,8 +55,12 @@
 # or missing.
 
 import os
+import re
 import sys
 import json
+import types
+import builtins
+import importlib
 import importlib.util
 import traceback
 
@@ -67,6 +75,7 @@ LIBRARY_PACKAGE = "plugin_lib"          # shared plugin code, in the plugins fol
 SURFACE_ML = "ml"
 SURFACE_TOOLS = "tools"
 DEFAULT_SURFACE = SURFACE_ML
+PLUGIN_PACKAGE_PREFIX = "grime_plugin__"   # each plugin folder is loaded as the package <prefix><folder name>
 
 
 class PluginInfo:
@@ -403,19 +412,86 @@ def _library_problem(meta):
     return None
 
 
+def plugin_package_name(folder):
+    """The package a plugin folder is loaded as: unique per folder, a valid module name."""
+    name = re.sub(r"\W", "_", os.path.basename(os.path.normpath(folder)))
+    return PLUGIN_PACKAGE_PREFIX + name
+
+
+_package_folders = {}       # package name -> plugin folder
+_real_import = None
+
+
+def _plugin_package(folder):
+    """Register (once) and return the package name for a plugin folder."""
+    package = plugin_package_name(folder)
+    folder = os.path.normpath(folder)
+    module = sys.modules.get(package)
+    if module is None or list(getattr(module, "__path__", [])) != [folder]:
+        module = types.ModuleType(package)
+        module.__path__ = [folder]
+        module.__package__ = package
+        module.__file__ = None
+        sys.modules[package] = module
+    _package_folders[package] = folder
+    _install_import_hook()
+    return package
+
+
+def _own_module(folder, top):
+    """True when top is a module or package in the plugin's folder."""
+    return (os.path.isfile(os.path.join(folder, top + ".py"))
+            or os.path.isfile(os.path.join(folder, top, "__init__.py")))
+
+
+def _plugin_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """
+    builtins.__import__ while plugins are loaded: an absolute import made by a module of a plugin
+    folder, of a module that lives in that folder, is served from the folder's own package.
+    Every other import is passed on unchanged.
+    """
+    if level == 0 and globals and name:
+        importer = globals.get("__name__") or ""
+        if importer.startswith(PLUGIN_PACKAGE_PREFIX):
+            package = importer.split(".", 1)[0]
+            folder = _package_folders.get(package)
+            top = name.split(".", 1)[0]
+            if folder and top != package and _own_module(folder, top):
+                module = importlib.import_module(f"{package}.{name}")
+                return module if fromlist else sys.modules[f"{package}.{top}"]
+    return _real_import(name, globals, locals, fromlist, level)
+
+
+def _install_import_hook():
+    global _real_import
+    if _real_import is None:
+        _real_import = builtins.__import__
+        builtins.__import__ = _plugin_import
+
+
 def _import_module(path):
     _add_library_path()
-    mod_name = os.path.splitext(os.path.basename(path))[0]
+    stem = os.path.splitext(os.path.basename(path))[0]
+    folder = os.path.dirname(os.path.normpath(path))
+    if os.path.normpath(folder) == os.path.normpath(plugins_folder()):
+        # A single-file plugin directly in the plugins folder.
+        spec = importlib.util.spec_from_file_location(stem, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)      # executes the plugin file
+        return module
+
+    # A plugin in its own folder: loaded inside the folder's package, so its own modules
+    # ("import helpers") come from its folder whenever it imports them, never another plugin's.
+    package = _plugin_package(folder)
+    mod_name = f"{package}.{stem}"
     spec = importlib.util.spec_from_file_location(mod_name, path)
     module = importlib.util.module_from_spec(spec)
-
-    # A plugin in its own folder can import its own modules by name. The folder
-    # stays on sys.path: a plugin also imports its modules while its widgets are
-    # built and while it runs, long after this import has returned.
-    own_folder = os.path.dirname(path)
-    if own_folder not in sys.path:
-        sys.path.append(own_folder)
-    spec.loader.exec_module(module)          # executes the plugin file
+    sys.modules[mod_name] = module
+    try:
+        spec.loader.exec_module(module)      # executes the plugin file
+    except BaseException:
+        sys.modules.pop(mod_name, None)
+        raise
     return module
 
 

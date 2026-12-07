@@ -9,7 +9,9 @@
 
 """ml_core/ml_helpers.py: the shared point-prompt protocol, category colors, mask-to-polygon conversion and
 COCO output."""
+import csv
 import json
+import os
 import random
 
 import numpy as np
@@ -125,3 +127,20 @@ def test_add_coco_entries_and_save(tmp_path):
 
     mh.save_coco_json(coco, tmp_path)
     assert json.loads((tmp_path / "predictions.json").read_text())["annotations"][0]["id"] == 11
+
+
+def test_skipped_images_are_listed(tmp_path):
+    out = tmp_path / "pred"
+    path = mh.record_skipped_images(str(out), [("b.jpg", "could not be read"), ("c.png", "corrupt")])
+    assert path == os.path.join(str(out), mh.SKIPPED_IMAGES_FILE)
+    with open(path, newline="", encoding="utf-8") as f:
+        assert list(csv.reader(f)) == [["image", "reason"], ["b.jpg", "could not be read"], ["c.png", "corrupt"]]
+    assert mh.record_skipped_images(str(out), []) is None and not os.path.exists(path)   # old list removed
+    assert mh.record_skipped_images(str(tmp_path / "none"), []) is None
+
+
+def test_skipped_list_that_cannot_be_written(tmp_path, capsys):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    assert mh.record_skipped_images(str(blocker / "pred"), [("a.jpg", "bad")]) is None
+    assert "Could not write the list of skipped images" in capsys.readouterr().out

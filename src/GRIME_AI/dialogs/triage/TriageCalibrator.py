@@ -12,8 +12,9 @@
 # Pure calibration logic — no Qt dependency.
 # Loads images from three labelled folders (good, blurry, exposure),
 # computes ImageQualityAnalyzer metrics, and grid-searches for the
-# optimal Laplacian and brightness thresholds. The FFT blur threshold is not
-# calibrated here: triage chooses it automatically from each folder's images.
+# optimal Laplacian and brightness thresholds. From the Good and Blurry images it
+# also chooses the FFT blur cutoff and score bounds (fft_utils.calibrate_blur_bounds);
+# triage keeps each folder's own FFT threshold between those bounds.
 #
 # Can be called from the GUI dialog or from a CLI script.
 
@@ -24,6 +25,7 @@ import cv2
 from pathlib import Path
 
 from appcore.ImageQualityCheck import ImageQualityAnalyzer
+from appcore.utils.fft_utils import fft_ring_power, calibrate_blur_bounds, DEFAULT_BLUR_MAD_K
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
@@ -47,6 +49,10 @@ class CalibrationResult:
         self.n_color_imbalance       = 0
         self.color_imbalance_threshold = 0.5
         self.color_imbalance_accuracy  = 0.0
+        # FFT blur calibration (dict from fft_utils.calibrate_blur_bounds, plus the resize and focus
+        # region it was made with), or None; fft_note says why there is none.
+        self.fft_calibration      = None
+        self.fft_note             = ""
         self.success              = False
         self.error_message        = ""
 
@@ -122,6 +128,8 @@ class TriageCalibrator:
             best_lap_thr, best_f1 = self._search_blur_thresholds(good_metrics, blurry_metrics)
             result.laplacian_threshold = best_lap_thr
             result.blur_f1             = best_f1
+            result.fft_calibration, result.fft_note = self._calibrate_fft_blur(
+                good_metrics, blurry_metrics, focus_roi)
 
         self._report(progress_callback, "Searching brightness thresholds...", 88)
 
@@ -173,7 +181,7 @@ class TriageCalibrator:
         """
         For each image compute Laplacian and brightness.
         Blur metrics use focus_roi if provided; brightness uses the full frame.
-        Returns list of dicts: {path, brightness, laplacian}
+        Returns list of dicts: {path, brightness, laplacian, fft_ring_power}
         """
         results = []
         n = len(images)
@@ -201,6 +209,7 @@ class TriageCalibrator:
             # ROI gray for blur metrics
             gray_blur = analyzer._preprocess(img, apply_roi=True)
             laplacian = analyzer._compute_laplacian_var(gray_blur)
+            ring_power = fft_ring_power(gray_blur)       # the same rings triage records per image
 
             del gray_full, gray_blur
 
@@ -208,6 +217,7 @@ class TriageCalibrator:
                 "path":       path,
                 "brightness": brightness,
                 "laplacian":  laplacian,
+                "fft_ring_power": ring_power,
             })
 
         return results
@@ -244,6 +254,26 @@ class TriageCalibrator:
                 best_lap_thr = float(lap_thr)
 
         return best_lap_thr, best_f1
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # FFT blur calibration
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def _calibrate_fft_blur(self, good_metrics: list, blurry_metrics: list, focus_roi) -> tuple:
+        """
+        (calibration, note). The calibration records the resize and focus region it was made
+        with; triage uses it only under the same ones. None, with the reason in note, when the
+        Blurry images do not score lower than the Good images at any cutoff.
+        """
+        calibration = calibrate_blur_bounds([m["fft_ring_power"] for m in good_metrics],
+                                            [m["fft_ring_power"] for m in blurry_metrics],
+                                            k=DEFAULT_BLUR_MAD_K)
+        if calibration is None:
+            return None, ("FFT blur not calibrated: the Blurry images do not score lower than the "
+                          "Good images at any cutoff, so triage chooses the FFT threshold from each folder.")
+        calibration["resize_percent"] = float(self.resize_percent)
+        calibration["focus_roi"] = list(focus_roi) if focus_roi is not None else None
+        return calibration, ""
 
     # ──────────────────────────────────────────────────────────────────────────
     # Brightness threshold grid search

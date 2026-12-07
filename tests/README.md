@@ -14,6 +14,29 @@ Tests `dialogs/ML_image_processing/annotation_analyzer_tab.py`: finding every in
 | test_analyze_errors | Analyzing with nothing selected, or a file that cannot be read, is reported |
 | test_workbook_that_cannot_be_written_is_reported | A workbook that cannot be written (open in Excel) is reported instead of crashing |
 
+## test_annotator_label.py
+
+Tests `AnnotatorLabel.py`: the image label used to draw annotations. Mapping the mouse to image pixels, the box, click polygon and drag outline modes, shapes too small to keep, the label given to every shape, painting, and the image kept at its own resolution while the label is resized.
+
+| Test | What it checks |
+| --- | --- |
+| test_simplify_path | A drag path keeps every fifth point; too short a path gives none |
+| test_mouse_mapped_to_image_pixels | Mouse positions map to image pixels in a letterboxed label, clamped to the image |
+| test_box | A dragged box becomes a shape with its four corners and the shape's label |
+| test_box_from_the_image_corner | A box can start at the image's top-left pixel |
+| test_a_click_is_not_a_box | A click without a drag makes no box |
+| test_click_polygon | Clicked points become a polygon on right-click |
+| test_click_polygon_needs_three_points | Fewer than three clicked points make no polygon |
+| test_drag_outline | A dragged outline becomes a shape of every fifth point |
+| test_short_drag_is_dropped | A short drag makes no shape |
+| test_moves_and_releases_without_drawing | Moves and releases with nothing being drawn change nothing |
+| test_default_shape_label | Without a label, shapes are labeled unknown |
+| test_painting | The box preview, the finished box and the box kept on the image are painted |
+| test_only_drag_outlines_are_filled | Only drag outlines are filled; boxes drawn after them are not |
+| test_click_shapes_and_points_painted | Clicked points in progress are red; the finished polygon is green |
+| test_short_drag_shape_painted | A two-point drag shape is drawn as lines |
+| test_resize_keeps_the_image_resolution | Resizing the label rescales the view and keeps the image at its own size |
+
 ## test_api_key_dialog.py
 
 Tests `dialogs/api_keys/APIKeyDialog.py`: the API Key Manager dialog. Loading the saved NEON token, USGS key and endpoints, showing and hiding a key, loading a key from a file, the endpoint Reset buttons, verifying keys in the background and the colored results log (copy and clear), and saving. The key checks are stand-ins; nothing is sent over the network.
@@ -65,6 +88,34 @@ Tests `dialogs/api_keys/api_key_verifier.py`: NEON token and USGS key checks, re
 | test_usgs_anonymous | A missing or blank key is an anonymous request, reported as anonymous |
 | test_usgs_failures_show_detail | Rejected and unexpected responses give FAIL with the first 120 characters of the message |
 | test_usgs_network_error | A network error gives FAIL |
+
+## test_app_qlabel.py
+
+Tests `App_QLabel.py`: the main image label. Color segmentation regions (rectangles, polygons, free-form outlines), mask polygons (kept when added, filled in the chosen color), the composite slice (moved, resized, clamped to the image, converted to image columns), the hover text, and painting in each mode.
+
+| Test | What it checks |
+| --- | --- |
+| test_rectangle_region | A dragged rectangle is drawn and kept; clearing removes it |
+| test_release_without_a_region | A release with nothing drawn keeps nothing |
+| test_polygon_region | Clicked points become a polygon on right-click and stay drawn |
+| test_polygon_closed_by_double_click | A double-click closes a polygon of three or more points |
+| test_polygon_with_two_points_is_dropped | Two points make no polygon |
+| test_freeform_region | A traced outline is kept when the mouse is released |
+| test_switching_shape_drops_a_half_drawn_one | Switching shape drops a half-drawn one |
+| test_regions_from_saved_rois | Saved ROIs are drawn as rectangles and polygons |
+| test_mask_polygons_are_kept_when_added | Each mask polygon is kept when added; the next one starts empty |
+| test_mask_polygons_filled_in_the_chosen_color | Mask polygons are filled in the chosen color when fill is on |
+| test_reset_mask | Reset drops the mask polygon being drawn |
+| test_slice_settings_clamped_to_the_image | The slice center and width are kept on the image |
+| test_slice_without_an_image | Without an image the slice values are kept as given |
+| test_slice_in_image_columns | The slice is converted to image columns |
+| test_slice_moved_by_dragging | Dragging moves the slice, stopping at the image edge |
+| test_slice_resized_with_the_right_button | Right-dragging an edge resizes the slice, as wide as the image allows around its center |
+| test_press_away_from_the_slice | A drag away from the slice draws a rectangle instead |
+| test_slice_painted | The slice center and edges are painted |
+| test_resize_keeps_the_slice_place | Resizing keeps the slice at the same place in the image |
+| test_hover_text | Hover text comes from the text function; its errors are shown as text |
+| test_nothing_drawn_when_off | Nothing is drawn with drawing off; saved rectangles are drawn in other modes |
 
 ## test_app_utils.py
 
@@ -309,6 +360,21 @@ Tests `dialogs/color_segmentation/color_seg_roi_coco_export.py`: Color Segmentat
 | test_other_coco_files | Other COCO files: longest polygon kept, flat polygons and boxes read, RLE skipped |
 | test_load_errors | A file with no images or no usable ROIs is an error |
 
+## test_color_seg_roi_data.py
+
+Tests `dialogs/color_segmentation/color_seg_roi_data.py`: one color-segmentation ROI. Its stored values, scaling a rectangle or polygon drawn on screen to image pixels, and the pixels inside it.
+
+| Test | What it checks |
+| --- | --- |
+| test_stored_values | Every stored value reads back |
+| test_screen_roi_scaled_to_image | A screen rectangle and polygon are scaled to image pixels |
+| test_extract_rectangle | The rectangle's pixels are cut out |
+| test_rectangle_pixels | A rectangle's patch, mask and inside pixels |
+| test_polygon_pixels | A polygon's patch, mask and inside pixels |
+| test_polygon_with_too_few_points_uses_the_rectangle | A polygon of fewer than three points uses the rectangle |
+| test_clipped_at_the_image_edge | Rectangles and polygons are clipped at the image edge |
+| test_outside_or_empty | A region outside the image or empty has no pixels |
+
 ## test_color_segmentation_dlg.py
 
 Tests `dialogs/color_segmentation/ColorSegmentationDlg.py`: the Color Segmentation dialog. Add ROI, the ROI shape buttons, Build Feature File enabled only with a region selected, the texture options, the signals of the other buttons, the developer-only test button, each dialog keeping its own ROI parameters, and the control states saved on close and restored next time. Theme changes are not followed.
@@ -325,6 +391,7 @@ Tests `dialogs/color_segmentation/ColorSegmentationDlg.py`: the Color Segmentati
 | test_test_button_hidden_for_other_users | The test button is hidden for other users |
 | test_test_button_for_developers | The test button works for the developers |
 | test_settings_saved_on_close_and_restored | Clusters, shape, texture and index choices are saved on close and restored next time |
+| test_every_control_but_the_roi_name_is_saved | HSV, Display ROIs, Calc Colors and both region boxes are saved and restored; the ROI name is not |
 | test_bad_saved_values_are_skipped | A saved value that cannot be used is skipped |
 | test_settings_unavailable | Without the settings file the dialog opens with its defaults |
 | test_save_skips_a_failing_entry | A setting that cannot be saved does not stop the others |
@@ -906,6 +973,8 @@ Tests `ml_core/ml_helpers.py`: the shared point-prompt protocol, category colors
 | test_mask_to_polygon_square_and_hole | A square with a hole gives an outer and an inner polygon |
 | test_mask_to_polygon_drops_small_and_empty | Small regions and empty masks give no polygons |
 | test_add_coco_entries_and_save | Image and annotation entries have the right IDs, area and box, and save to predictions.json |
+| test_skipped_images_are_listed | Skipped images are written to skipped_images.csv with the reason; an empty list removes an old file |
+| test_skipped_list_that_cannot_be_written | A list that cannot be written is reported |
 
 ## test_ml_image_processing_dlg.py
 
@@ -944,7 +1013,7 @@ Tests `ml_core/ml_image_segmentation.py`: the segmentation settings, the missing
 | test_yolo_per_folder | YOLO runs per folder and missing folders are skipped |
 | test_yolo_without_ultralytics | Without ultralytics the user is told and the wheel closes |
 | test_season_filter | Only images from the selected seasons are segmented |
-| test_summary_messages | No images, category never found, and cancelled runs each get the right message |
+| test_summary_messages | No images, category never found, cancelled runs and skipped unreadable images each get the right message |
 | test_closing_the_wheel_stops_after_the_folder | Closing the progress wheel stops after the current folder and reports the cancel |
 | test_sam2_category_not_in_model | A category the SAM2 model was not trained on is reported with the model's category |
 | test_sam2_category_without_centroids | A category with no training centroids is reported |
@@ -1183,7 +1252,7 @@ Tests `phenocam/Phenocam_API.py` and `phenocam/PhenoCam.py`: the PhenoCam API cl
 
 ## test_plugins.py
 
-Tests `plugins.py`: drop-in plugins. Finding plugins in the plugins folder (loose files and plugin folders, which file a folder loads, what is skipped and why), the surfaces a plugin asks for, the plugin_lib version a plugin needs, building a plugin's widget, opening it in its own window, and per-plugin settings bound to widgets.
+Tests `plugins.py`: drop-in plugins. Finding plugins in the plugins folder (loose files and plugin folders, which file a folder loads, what is skipped and why), the surfaces a plugin asks for, the plugin_lib version a plugin needs, each plugin folder loaded as its own package (helper modules of the same name in two plugins kept apart), building a plugin's widget, opening it in its own window, and per-plugin settings bound to widgets.
 
 | Test | What it checks |
 | --- | --- |
@@ -1194,7 +1263,11 @@ Tests `plugins.py`: drop-in plugins. Finding plugins in the plugins folder (loos
 | test_unreadable_plugin_folder | A plugin folder that cannot be listed is skipped |
 | test_load_widget_with_ui_and_post_methods | The widget is built with its parent, its .ui file and its post methods |
 | test_missing_ui_file | A missing .ui file is reported |
-| test_plugin_imports_its_own_module | A plugin in a folder imports its own modules |
+| test_plugin_imports_its_own_module | A plugin in a folder imports its own modules from its folder's package; the folder is not put on sys.path |
+| test_plugins_with_same_helper_names_keep_their_own | Two plugins with helper modules of the same name each get their own, at load time and in later imports |
+| test_plugin_helpers_import_their_siblings | A plugin's modules import each other, by name or relatively |
+| test_plugin_that_fails_to_load_leaves_nothing_behind | A plugin that fails while loading is skipped and leaves no module behind |
+| test_package_names | Each plugin folder's package name |
 | test_open_in_window | A plugin opens in its own window at its requested size and is released when closed |
 | test_open_in_window_sizes | Window sizes are kept inside the screen; an invalid size is ignored |
 | test_open_in_window_failure | A plugin that cannot be built is reported |
@@ -1203,6 +1276,24 @@ Tests `plugins.py`: drop-in plugins. Finding plugins in the plugins folder (loos
 | test_settings_folder_fallback | Without an application folder, settings sit beside the plugin |
 | test_bound_widgets_restore_and_save | Bound text fields, check boxes, combos, spin boxes, sliders and text boxes are restored and saved |
 | test_bound_splitter_and_unsupported_widgets | Splitters are saved; unsupported widgets and bad saved values are reported |
+
+## test_pointer_slider.py
+
+Tests `dialogs/triage/PointerSlider.py`: the Too bright / Too dark brightness sliders. Sizes, value to position and back, clicking and dragging to move the pointer, other buttons and a disabled slider, and painting (each limit's pointer and colored track, disabled colors, the focus box).
+
+| Test | What it checks |
+| --- | --- |
+| test_sizes | Size hints and size policy |
+| test_value_and_position | Values and positions convert both ways, clamped, for any range |
+| test_click_and_drag_move_the_pointer | Clicking and dragging move the pointer; release ends the drag |
+| test_other_buttons_and_disabled_slider | Other buttons and a disabled slider leave the value alone |
+| test_keyboard | Arrow keys move the pointer |
+| test_too_bright_painting | Too bright: pointer above, track colored from the pointer to the maximum |
+| test_too_dark_painting | Too dark: pointer below, track colored from the minimum to the pointer |
+| test_unknown_or_missing_kind_is_too_bright | A missing or unknown limit is drawn as Too bright |
+| test_disabled_colors | A disabled slider is drawn gray |
+| test_no_colored_part_at_the_end | At the maximum, Too bright has no colored part |
+| test_focus_box | A dotted box marks keyboard focus |
 
 ## test_process_image.py
 
@@ -1229,6 +1320,28 @@ Tests `ProcessImage.py`: edge and feature detection (Canny, Sobel, Laplacian of 
 | test_keypoints_on_gray_input | SIFT and ORB accept a gray image |
 | test_process_sift_and_orb | SIFT and ORB display at the image's size |
 | test_image_alignment_recovers_a_shift | Alignment to a reference image undoes a 10-pixel shift |
+
+## test_q_progress_wheel.py
+
+Tests `QProgressWheel.py`: the progress wheel. The console version used with no display (bar on a terminal, every 5% otherwise), and the windowed one: range and value kept in order, title, percent or value text, each bar style painted, closing, and the format and color settings.
+
+| Test | What it checks |
+| --- | --- |
+| test_headless_check | Offscreen or no application counts as no display |
+| test_desktop_platform_is_not_headless | A desktop platform counts as a display |
+| test_console_wheel_prints_every_five_percent | The console wheel prints every 5% |
+| test_console_wheel_settings | The console wheel keeps range and value in order, takes the window and style settings, and closes once |
+| test_console_wheel_range_clamps_the_value | A new range keeps the value inside it |
+| test_console_wheel_on_a_terminal | On a terminal the console wheel draws a bar |
+| test_console_wheel_survives_a_broken_terminal | A broken terminal or close callback does not stop the work |
+| test_windowed_wheel | The windowed wheel's title, range and value |
+| test_text_formats | Percent, value and maximum text, decimals, and no text |
+| test_every_bar_style_paints | Every bar style paints at the start, middle and end |
+| test_range_not_starting_at_zero_paints | A range that does not start at 0 paints |
+| test_colors | Data colors and the gradient for each style |
+| test_dark_theme | Dark and light backgrounds |
+| test_closing | Closing calls the close callback once; later calls are ignored |
+| test_qt_errors_are_ignored | Qt errors from a deleted window are ignored |
 
 ## test_recipe_manager.py
 
@@ -1446,7 +1559,7 @@ Tests `ml_core/sam2_inference_engine.py`: loading a trained SAM2 checkpoint (wei
 | test_progress_wheel_cancel_and_values | The progress wheel advances per image and closing it cancels |
 | test_blob_filter_modes | Circular, none, Mahalanobis and k-nearest-neighbor filters keep the right blobs and fall back when statistics are missing |
 | test_every_blob_filtered_out | When every blob is filtered out the image counts as not found |
-| test_small_mask_is_resized_and_bad_images_counted | A small mask is resized to the image; unreadable images are counted |
+| test_small_mask_is_resized_and_bad_images_skipped | A small mask is resized to the image; unreadable images are skipped and listed in skipped_images.csv |
 | test_no_prediction_is_counted | An image with no prediction is counted as not found |
 | test_run_checks_the_category | A category not in the model, or without centroids, is reported |
 | test_run_without_target_name_lists_ids | Without a category name the available category IDs are listed |
@@ -1562,7 +1675,7 @@ Tests `ml_core/seasonal_only.py`: keeping only images from selected seasons, usi
 
 ## test_segformer_inference_engine.py
 
-Tests `ml_core/segformer_inference_engine.py`: loading a trained SegFormer checkpoint (full fine-tune or LoRA, saved or older settings, classes, backbone, threshold) and every way a model file is refused, segmenting one image (mask, probability maps, panel, components, error map, flip TTA) and a folder (order, selected images, copies, counts, cancel, the COCO file, several folders). A tiny real SegFormer stands in for the pretrained download.
+Tests `ml_core/segformer_inference_engine.py`: loading a trained SegFormer checkpoint (full fine-tune or LoRA, saved or older settings, classes, backbone, threshold) and every way a model file is refused, segmenting one image (mask, probability maps, panel, components, error map, flip TTA) and a folder (order, selected images, copies, counts, unreadable images skipped and listed, cancel, the COCO file, several folders). A tiny real SegFormer stands in for the pretrained download.
 
 | Test | What it checks |
 | --- | --- |
@@ -1580,6 +1693,8 @@ Tests `ml_core/segformer_inference_engine.py`: loading a trained SegFormer check
 | test_unreadable_image | An unreadable image is reported |
 | test_flip_tta_averages_two_passes | Flip TTA runs the model on the image and its mirror |
 | test_folder_run | A folder is segmented in sorted order with copies, counts, progress and predictions.json |
+| test_unreadable_images_are_skipped_and_listed | Unreadable images are skipped and listed in skipped_images.csv and the rest segmented; a later run with none removes the old list |
+| test_unreadable_image_found_by_opencv | An image OpenCV cannot read is skipped and listed; segmenting it on its own raises an error |
 | test_folder_options | Selected images, no copies, another folder and category names from text or none |
 | test_cancel_and_empty_folder | Cancel stops the run; an empty folder writes no COCO file |
 | test_output_folder_that_cannot_be_made | An output folder that cannot be made is reported |
@@ -1664,6 +1779,25 @@ Tests `dialogs/ML_image_processing/segment_images_tab.py`: the Segment Images ta
 | test_metadata_panel_toggle | The toggle button hides and shows the metadata panel |
 | test_dark_mode_and_back | Dark styles are applied and removed; check boxes stay non-bold |
 | test_toggle_messages | Option toggles and a missing model path are logged |
+
+## test_sensor_data_options_dlg.py
+
+Tests `dialogs/ML_image_processing/SensorDataOptionsDlg.py`: where the NWIS sensor file comes from and how close in time a reading must be. Restoring the saved options, auto-detect, Browse, Help, OK, Cancel, and the chooser for several sensor files.
+
+| Test | What it checks |
+| --- | --- |
+| test_defaults | Auto-detect on, automatic time difference, file field off |
+| test_saved_options_restored | Saved options are restored |
+| test_saved_blanks | Blank saved values read as empty and automatic |
+| test_what_auto_detect_found | Auto-detect says what it found beside the images folder |
+| test_browse | Browse fills the file; a cancelled Browse changes nothing |
+| test_help | Help explains the options |
+| test_ok_saves | OK saves the options and keeps other settings |
+| test_ok_needs_a_file_when_auto_detect_is_off | With auto-detect off, OK needs an existing file |
+| test_save_that_fails_is_reported | A save that fails is reported and the dialog stays open |
+| test_cancel | Cancel saves nothing |
+| test_file_chooser | The chooser lists the files newest first; double-click picks one |
+| test_files_listed_newest_first | Sensor CSV files are listed newest first |
 
 ## test_sensor_image_correlator.py
 
@@ -1821,9 +1955,23 @@ Tests `utils/site_config_manager.py`: the site config editor's core and command 
 | test_cli_list_needs_root | Listing without an images root or selection is refused |
 | test_add_config_subparser | The config subcommand reads the same flags |
 
+## test_splash_screen.py
+
+Tests `SplashScreen.py`: the splash screen, shown by a separate process. Starting it, dismissing it (done file written, the process waited for or stopped, the done file removed), and the splash process itself for each fade mode. The splash process runs for real (offscreen).
+
+| Test | What it checks |
+| --- | --- |
+| test_show_starts_the_splash_process | Show starts the splash process with the image, version and settings |
+| test_dismiss | Dismiss writes the done file, waits for the process and removes the file |
+| test_dismiss_stops_a_process_that_does_not_close | A splash that does not close is stopped |
+| test_dismiss_survives_errors | Errors while dismissing are ignored |
+| test_dismiss_before_show | Dismiss before Show does nothing |
+| test_splash_not_shown_when_already_dismissed | A splash dismissed before it starts does not appear |
+| test_splash_closes_when_dismissed | The splash closes when dismissed, for each fade mode, with and without a version and message |
+
 ## test_texture_and_entropy.py
 
-Tests `Texture.py` and `ROI_Analyzer.py`: texture features and Shannon entropy on images with known values.
+Tests `Texture.py` and `ROI_Analyzer.py`: texture features (GLCM, Gabor, LBP, wavelet, Fourier, Laws, Haralick) and Shannon entropy on images with known values.
 
 | Test | What it checks |
 | --- | --- |
@@ -1836,6 +1984,15 @@ Tests `Texture.py` and `ROI_Analyzer.py`: texture features and Shannon entropy o
 | test_glcm_accepts_color_image | GLCM accepts a color image |
 | test_lbp_histogram_is_a_density | The LBP histogram sums to 1 |
 | test_fourier_texture_length | The Fourier texture vector has the expected length |
+| test_glcm_casts_other_gray_types | GLCM accepts gray images of other number types |
+| test_lbp_histograms_of_different_images_line_up | LBP histograms have the same bins for every image, for each LBP method |
+| test_lbp_accepts_color_image | LBP accepts a color image |
+| test_gabor_features | Gabor mean and variance for each frequency and angle |
+| test_wavelet_features_by_level | Wavelet detail statistics for each level and band |
+| test_fourier_texture_of_color_image | Fourier texture accepts a color image |
+| test_laws_features | Laws texture energies, 25 planes |
+| test_laws_features_of_a_flat_image_are_zero | A flat image has zero Laws energy instead of NaN |
+| test_haralick_features | Haralick features from gray and color images |
 
 ## test_timestamp_utils.py
 
@@ -1945,7 +2102,7 @@ Tests `dialogs/ML_image_processing/training_tab.py`: the Train Model tab. Checki
 
 ## test_triage_calibrate_dlg.py
 
-Tests `dialogs/triage/TriageCalibrateDlg.py`: the triage calibration dialog. The focus region image browser, drawing and clearing the focus region, the warning about overwriting a calibration, the folder checks, running the calibration in the background, showing and saving its results, Apply and Close, and Cancel or closing while a calibration runs. The calibrator is a stand-in.
+Tests `dialogs/triage/TriageCalibrateDlg.py`: the triage calibration dialog. The focus region image browser, drawing and clearing the focus region, the warning about overwriting a calibration, the folder checks, running the calibration in the background, showing its results, saving them only on Apply and Close, and Cancel or closing while a calibration runs. The calibrator is a stand-in.
 
 | Test | What it checks |
 | --- | --- |
@@ -1956,9 +2113,10 @@ Tests `dialogs/triage/TriageCalibrateDlg.py`: the triage calibration dialog. The
 | test_unreadable_settings_are_treated_as_empty | Unreadable settings are treated as none |
 | test_run_button_needs_good_and_one_other_folder | Run needs the Good folder and a Blurry or Exposure folder |
 | test_run_refused_for_bad_folders | Missing folders and folders without images are listed and nothing runs |
-| test_calibration_results_shown_and_saved | Results are shown and saved with the FFT calibration and folder; old FFT settings are removed; Apply sends the result |
-| test_fft_blur_results | FFT blur shows Not run, Not calibrated or Overlap; an unusable calibration drops the old one |
-| test_color_imbalance_threshold_choice | The computed color imbalance threshold is used or the current one kept |
+| test_calibration_results_shown_then_saved_on_apply | Results are shown; Apply saves them with the FFT calibration and folder, removes old FFT settings and sends the result |
+| test_calibration_not_saved_without_apply | A calibration closed without Apply is not saved |
+| test_fft_blur_results | FFT blur shows Not run, Not calibrated or Overlap; on Apply an unusable calibration drops the old one |
+| test_color_imbalance_threshold_choice | The computed color imbalance threshold is used or the current one kept, and saved on Apply |
 | test_failed_calibration | A failed calibration is reported and nothing is saved or applied |
 | test_calibrator_error_is_reported | An error in the calibrator is reported |
 | test_cancel_while_running_discards_the_result | Cancel during a calibration discards its result |
@@ -1967,7 +2125,7 @@ Tests `dialogs/triage/TriageCalibrateDlg.py`: the triage calibration dialog. The
 
 ## test_triage_calibrator.py
 
-Tests `dialogs/triage/TriageCalibrator.py`: triage thresholds chosen from labeled Good, Blurry, Exposure and Color Imbalance folders, checked on synthetic images that the chosen thresholds must separate.
+Tests `dialogs/triage/TriageCalibrator.py`: triage thresholds chosen from labeled Good, Blurry, Exposure and Color Imbalance folders, checked on synthetic images that the chosen thresholds must separate, and the FFT blur calibration triage uses.
 
 | Test | What it checks |
 | --- | --- |
@@ -1981,6 +2139,10 @@ Tests `dialogs/triage/TriageCalibrator.py`: triage thresholds chosen from labele
 | test_brightness_search | The brightness search finds limits between good and badly exposed |
 | test_color_imbalance_search_handles_black_images | The color imbalance search handles all-black images |
 | test_report_ignores_callback_errors | A failing progress callback does not stop calibration |
+| test_fft_blur_calibration_used_by_triage | The FFT blur cutoff and bounds from the Good and Blurry images are used by triage and flag the blurry images |
+| test_fft_calibration_records_the_focus_region | The FFT calibration records the resize and focus region it was made with |
+| test_fft_blur_not_calibrated_when_not_separable | Good and Blurry images that cannot be told apart give no FFT calibration and a note why |
+| test_no_fft_calibration_without_blurry_images | Without Blurry images there is no FFT calibration |
 
 ## test_triage_options_dlg.py
 
@@ -2196,7 +2358,7 @@ Tests `ml_core/yolo_inference_engine.py`: loading a trained YOLO checkpoint and 
 | test_category_index_without_mapping | Without a category mapping the category order is used |
 | test_unknown_category_keeps_all_classes | An unknown category keeps every class |
 | test_no_detection_writes_a_panel_only | An image with no detection gets a panel only and counts as not found |
-| test_bad_images_and_failed_inference_are_counted | Unreadable images and failed inference are counted as not found |
+| test_bad_images_skipped_and_failed_inference_counted | Unreadable images are skipped and listed; failed inference is counted as not found |
 | test_cancel | The cancel check or a closed progress wheel stops the run |
 | test_heatmap_of_a_flat_map | A flat confidence map is saved as a heatmap |
 

@@ -213,6 +213,11 @@ class ColorSegmentationDlg(QDialog):
         "ColorSeg_NDVI":               ("checkBox_NDVI", "bool"),
         "ColorSeg_Intensity":          ("checkBox_Intensity", "bool"),
         "ColorSeg_ShannonEntropy":     ("checkBox_ShannonEntropy", "bool"),
+        "ColorSeg_HSV":                ("checkBoxColor_HSV", "bool"),
+        "ColorSeg_DisplayROIs":        ("checkBoxDisplayROIs", "bool"),
+        "ColorSeg_CalcColors":         ("checkBoxCalcColors", "bool"),
+        "ColorSeg_Region_WholeImage":  ("checkBoxScalarRegion_WholeImage", "bool"),
+        "ColorSeg_Region_ROI":         ("checkBoxScalarRegion_ROI", "bool"),
     }
 
     def _load_settings(self):

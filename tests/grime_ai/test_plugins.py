@@ -171,8 +171,61 @@ def test_plugin_imports_its_own_module(folder, qapp):
     plugin(folder / "gauge" / "gauge.py", meta("Gauge"), WIDGET + "from gauge_helpers import LEVEL\n")
     plugin(folder / "gauge" / "gauge_helpers.py", None, "LEVEL = 3\n")
     w = pl.load_widget(pl.discover()[0])
-    assert type(w).__module__ == "gauge" and sys.modules["gauge_helpers"].LEVEL == 3
-    assert str(folder / "gauge") in sys.path
+    assert type(w).__module__ == "grime_plugin__gauge.gauge"
+    assert sys.modules["grime_plugin__gauge.gauge_helpers"].LEVEL == 3
+    assert "gauge_helpers" not in sys.modules and str(folder / "gauge") not in sys.path
+
+
+HELPER_USER = WIDGET + """
+import helpers
+from helpers import NAME
+from tools.units import UNIT
+import tools.units
+def later():
+    import helpers as again
+    from helpers import NAME as again_name
+    return again.NAME, again_name
+"""
+
+
+def test_plugins_with_same_helper_names_keep_their_own(folder, qapp):
+    for name, unit in (("north", "ft"), ("south", "m")):
+        plugin(folder / name / f"{name}.py", meta(name.title()), HELPER_USER)
+        plugin(folder / name / "helpers.py", None, f"NAME = {name!r}\n")
+        plugin(folder / name / "tools" / "__init__.py", None, "")
+        plugin(folder / name / "tools" / "units.py", None, f"UNIT = {unit!r}\n")
+    found = {p.title: p for p in pl.discover()}
+    north = sys.modules[type(pl.load_widget(found["North"])).__module__]
+    south = sys.modules[type(pl.load_widget(found["South"])).__module__]
+    assert (north.NAME, north.helpers.NAME, north.UNIT, north.tools.units.UNIT) == ("north", "north", "ft", "ft")
+    assert (south.NAME, south.helpers.NAME, south.UNIT, south.tools.units.UNIT) == ("south", "south", "m", "m")
+    assert north.later() == ("north", "north") and south.later() == ("south", "south")   # imports made later
+    assert "helpers" not in sys.modules and "tools" not in sys.modules
+
+
+def test_plugin_helpers_import_their_siblings(folder, qapp):
+    plugin(folder / "gauge" / "gauge.py", meta("Gauge"), WIDGET + "from first import VALUE\n")
+    plugin(folder / "gauge" / "first.py", None, "from second import VALUE\n")
+    plugin(folder / "gauge" / "second.py", None, "VALUE = 7\nimport json\nfrom . import first as relative\n")
+    w = pl.load_widget(pl.discover()[0])
+    assert sys.modules[type(w).__module__].VALUE == 7
+    assert sys.modules["grime_plugin__gauge.second"].json is json
+
+
+def test_plugin_that_fails_to_load_leaves_nothing_behind(folder, capsys):
+    plugin(folder / "broken" / "broken.py", meta("Broken"), "import helpers\n")
+    plugin(folder / "broken" / "helpers.py", None, "raise ValueError('bad helper')\n")
+    assert pl.discover() == [] and "bad helper" in capsys.readouterr().out
+    assert "grime_plugin__broken.broken" not in sys.modules
+
+
+def test_package_names(folder):
+    assert pl.plugin_package_name(str(folder / "water level-2")) == "grime_plugin__water_level_2"
+    assert pl.plugin_package_name(str(folder / "gauge") + os.sep) == "grime_plugin__gauge"
+    other = folder.parent / "elsewhere" / "gauge"
+    pl._plugin_package(str(folder / "gauge"))
+    assert pl._plugin_package(str(other)) == "grime_plugin__gauge"
+    assert sys.modules["grime_plugin__gauge"].__path__ == [os.path.normpath(str(other))]
 
 
 def test_open_in_window(folder, qapp):

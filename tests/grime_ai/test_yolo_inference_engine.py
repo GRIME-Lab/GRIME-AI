@@ -15,6 +15,7 @@ heatmaps, panel, components and COCO file.
 Ultralytics is replaced by a stand-in whose detections are set by each test, so which pixels and classes come out is
 known. Skipped when torch is not installed.
 """
+import csv
 import importlib.machinery
 import json
 import os
@@ -210,7 +211,7 @@ def test_folder_outputs_and_counts(tmp_path):
     out = e.predictions_output_path
     assert result == {"predictor": e, "cancelled": False, "target_category_name": "Water, Soil",
                       "total_images_in_folder": 2, "images_processed": 2, "images_found": 2, "images_not_found": 0,
-                      "output_dir": out}
+                      "images_skipped": 0, "skipped_file": None, "output_dir": out}
     assert wheel.visible and wheel.range == (0, 3) and wheel.values == [0, 1]       # the wheel stays open
     for base in ("a", "b"):
         for rel in (f"{base}_overlay.png", f"{base}_mask.png", os.path.join("heatmaps", f"{base}_heatmap_jet.png"),
@@ -263,13 +264,16 @@ def test_no_detection_writes_a_panel_only(tmp_path):
     assert not os.path.exists(os.path.join(out, "a_overlay.png"))
 
 
-def test_bad_images_and_failed_inference_are_counted(tmp_path):
+def test_bad_images_skipped_and_failed_inference_counted(tmp_path):
     make_images(tmp_path / "images", names=("a.jpg",))
     (tmp_path / "images" / "broken.jpg").write_bytes(b"not a jpeg")
     e = engine(tmp_path)
     Detections.fail = "CUDA out of memory"
     result = e.run_yolo_inference(False, True, [WATER], None)
-    assert (result["images_found"], result["images_not_found"], result["images_processed"]) == (0, 2, 2)
+    assert (result["images_found"], result["images_not_found"], result["images_processed"]) == (0, 1, 1)
+    assert result["images_skipped"] == 1
+    with open(result["skipped_file"], newline="") as f:
+        assert [r[0] for r in csv.reader(f)] == ["image", "broken.jpg"]
 
 
 def test_cancel(tmp_path):

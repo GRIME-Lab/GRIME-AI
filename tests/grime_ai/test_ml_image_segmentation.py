@@ -287,6 +287,17 @@ def test_season_filter(seg, env, tmp_path):
      "not found in any of the 3 images"),
     ({"images_found": 1, "images_not_found": 0, "images_processed": 1, "cancelled": True}, "warning",
      "Inference Cancelled", "cancelled by user"),
+    ({"images_found": 0, "images_not_found": 0, "images_processed": 0, "images_skipped": 2}, "warning",
+     "No Images Processed", "No image could be segmented.\n\n2 image(s) could not be read and were skipped. "
+                            "They are listed in skipped_images.csv"),
+    ({"images_found": 2, "images_not_found": 0, "images_processed": 2, "images_skipped": 1}, "information",
+     "Inference Complete", "found in all 2 images.\n\n1 image(s) could not be read"),
+    ({"images_found": 1, "images_not_found": 1, "images_processed": 2, "images_skipped": 1}, "information",
+     "Inference Complete", "Total processed: 2 images\n\n1 image(s) could not be read"),
+    ({"images_found": 0, "images_not_found": 2, "images_processed": 2, "images_skipped": 1}, "warning",
+     "No Segmentations Found", "images processed.\n\n1 image(s) could not be read"),
+    ({"images_found": 1, "images_not_found": 0, "images_processed": 1, "images_skipped": 1, "cancelled": True},
+     "warning", "Inference Cancelled", "1 image(s) could not be read"),
 ])
 def test_summary_messages(seg, env, tmp_path, answer, kind, title, text):
     env.answers = {"images": answer}

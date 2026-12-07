@@ -123,3 +123,40 @@ def test_report_ignores_callback_errors():
         raise RuntimeError("closed")
 
     TriageCalibrator._report(broken, "x", 5)
+
+
+def test_fft_blur_calibration_used_by_triage(folders):
+    good, blurry, exposure, _ = folders
+    r = TriageCalibrator().calibrate(good, blurry, exposure)
+    cal = r.fft_calibration
+    assert r.fft_note == "" and not cal["overlap"] and cal["blurry_bound"] < cal["good_bound"]
+    assert (cal["resize_percent"], cal["focus_roi"]) == (50.0, None)
+    # Triage with the same resize uses the calibration and flags the blurry images only.
+    analyzer = ImageQualityAnalyzer(use_laplacian_blur=False, use_brightness=False, use_contrast=False,
+                                    use_exposure_clipping=False, resize_percent=50.0, fft_calibration=cal)
+    loader = TriageCalibrator()
+    images = loader._load_images(good) + loader._load_images(blurry)
+    results = [analyzer.analyze(img) for _, img in images]
+    analyzer.finalize_fft_blur(results)
+    assert analyzer.fft_blur_mode.startswith("calibrated")
+    assert [res["is_blurry_fft"] for res in results] == [False] * 4 + [True] * 4
+
+
+def test_fft_calibration_records_the_focus_region(folders):
+    good, blurry, exposure, _ = folders
+    roi = (0.1, 0.1, 0.8, 0.8)
+    cal = TriageCalibrator(resize_percent=100.0).calibrate(good, blurry, exposure, focus_roi=roi).fft_calibration
+    assert cal["focus_roi"] == [0.1, 0.1, 0.8, 0.8] and cal["resize_percent"] == 100.0
+
+
+def test_fft_blur_not_calibrated_when_not_separable(tmp_path):
+    same = [scene(i) for i in range(3)]
+    good = fill(tmp_path / "good", same)
+    blurry = fill(tmp_path / "blurry", same)
+    r = TriageCalibrator().calibrate(good, blurry, "")
+    assert r.success and r.fft_calibration is None and "FFT blur not calibrated" in r.fft_note
+
+
+def test_no_fft_calibration_without_blurry_images(folders):
+    r = TriageCalibrator().calibrate(folders[0], "", folders[2])
+    assert r.fft_calibration is None and r.fft_note == ""

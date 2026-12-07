@@ -15,6 +15,7 @@ images, copies, counts, cancel, the COCO file, one engine for several folders).
 A tiny real SegFormer stands in for the pretrained download. Its classifier bias is set so every pixel is, or none
 is, the target class, so the masks are known. Skipped when torch, transformers or peft are not installed.
 """
+import csv
 import json
 import os
 import types
@@ -269,12 +270,42 @@ def test_folder_run(tmp_path):
     r = e.run_segformer_inference(True, True, [{"id": 2, "name": "Water"}], wheel)
     out = e.predictions_output_path
     assert r == {"predictor": e, "images_processed": 3, "images_found": 3, "images_not_found": 0,
+                 "images_skipped": 0, "skipped_file": None,
                  "target_category_name": "Water", "cancelled": False, "output_dir": out}
     assert wheel.range == (0, 4) and wheel.values == [0, 1, 2]
     for n in ("a.png", "b.jpg", "c.jpeg", "a_overlay.png", "b_mask.png"):
         assert os.path.isfile(os.path.join(out, n)), n
     coco = json.loads(open(os.path.join(out, "predictions.json")).read())
     assert [os.path.basename(i["file_name"]) for i in coco["images"]] == ["a.png", "b.jpg", "c.jpeg"]
+
+
+def test_unreadable_images_are_skipped_and_listed(tmp_path):
+    images = make_images(tmp_path / "images", names=("a.png", "c.jpeg"))
+    (tmp_path / "images" / "b.jpg").write_bytes(b"not a jpeg")
+    e = engine(tmp_path)
+    r = e.run_segformer_inference(False, True, [{"id": 2, "name": "Water"}], None)
+    assert (r["images_processed"], r["images_skipped"]) == (2, 1)
+    with open(r["skipped_file"], newline="") as f:
+        rows = list(csv.reader(f))
+    assert rows[0] == ["image", "reason"] and rows[1][0] == "b.jpg" and len(rows) == 2
+    coco = json.loads(open(os.path.join(r["output_dir"], "predictions.json")).read())
+    assert [os.path.basename(i["file_name"]) for i in coco["images"]] == ["a.png", "c.jpeg"]
+    os.remove(os.path.join(images, "b.jpg"))
+    r = e.run_segformer_inference(False, True, [], None)
+    assert r["images_skipped"] == 0 and r["skipped_file"] is None
+    assert not os.path.exists(os.path.join(r["output_dir"], "skipped_images.csv"))   # the old list is removed
+
+
+def test_unreadable_image_found_by_opencv(tmp_path, monkeypatch):
+    make_images(tmp_path / "images", names=("a.png",))
+    e = engine(tmp_path)
+    monkeypatch.setattr(se.cv2, "imread", lambda *a, **k: None)
+    r = e.run_segformer_inference(False, True, [], None)
+    assert (r["images_processed"], r["images_skipped"]) == (0, 1)
+    with open(r["skipped_file"], newline="") as f:
+        assert "could not be read" in list(csv.reader(f))[1][1]
+    with pytest.raises(SegFormerError):
+        e.segment_image(os.path.join(str(tmp_path / "images"), "a.png"), str(tmp_path / "o.png"))
 
 
 def test_folder_options(tmp_path):

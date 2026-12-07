@@ -16,6 +16,7 @@ SAM 2 is the stand-in in fake_sam2 (see sam2_stub.py): a trained checkpoint is s
 trainer saves one. For the blob filter, the predicted mask is set by each test so the kept and dropped blobs are known.
 Runs in a temporary GRIME-AI folder. Skipped when torch, omegaconf or hydra is not installed.
 """
+import csv
 import json
 import os
 import types
@@ -330,7 +331,7 @@ def test_every_blob_filtered_out(eng, tmp_path, user_root, monkeypatch):
     assert not (tmp_path / "pred" / "a_overlay.png").exists()
 
 
-def test_small_mask_is_resized_and_bad_images_counted(eng, ckpt, tmp_path, user_root, monkeypatch):
+def test_small_mask_is_resized_and_bad_images_skipped(eng, ckpt, tmp_path, user_root, monkeypatch):
     make_images(tmp_path / "images", names=("a.jpg",))
     (tmp_path / "images" / "broken.jpg").write_bytes(b"not a jpeg")
     e, predictor = loaded(eng, ckpt, tmp_path)
@@ -338,7 +339,11 @@ def test_small_mask_is_resized_and_bad_images_counted(eng, ckpt, tmp_path, user_
     small = np.ones((12, 16), np.uint8)
     monkeypatch.setattr(e, "predict_with_centroids", fixed_mask(small))
     result = run_folder(e, predictor, tmp_path)
-    assert (result["images_found"], result["images_not_found"]) == (1, 1)
+    assert (result["images_found"], result["images_not_found"], result["images_processed"]) == (1, 0, 1)
+    assert result["images_skipped"] == 1
+    with open(result["skipped_file"], newline="") as f:
+        rows = list(csv.reader(f))
+    assert rows[0] == ["image", "reason"] and rows[1][0] == "broken.jpg" and "could not be read" in rows[1][1]
     assert cv2.imread(str(tmp_path / "pred" / "a_mask.png"), cv2.IMREAD_GRAYSCALE).shape == (H, W)
 
 

@@ -26,8 +26,13 @@ import matplotlib.pyplot as plt
 import torchvision.transforms as T
 from transformers import SegformerForSemanticSegmentation
 from peft import LoraConfig, get_peft_model
-from appcore.ml_core.ml_helpers import (init_coco_structure, add_coco_entries, save_coco_json)
+from appcore.ml_core.ml_helpers import (init_coco_structure, add_coco_entries, save_coco_json,
+                                        record_skipped_images)
 from appcore.ml_core.segformer_errors import SegFormerError
+
+
+class UnreadableImageError(SegFormerError):
+    """An image that cannot be read (missing or corrupt). A folder run skips it and lists it."""
 
 
 VALID_BACKBONES = ("b0", "b1", "b2", "b3", "b4", "b5")
@@ -235,7 +240,7 @@ class SegFormerInferenceEngine:
         # --- Load original image ---
         img_bgr = cv2.imread(image_path, cv2.IMREAD_COLOR)
         if img_bgr is None:
-            raise SegFormerError(f"The image could not be read (missing or corrupt):\n{image_path}")
+            raise UnreadableImageError(f"The image could not be read (missing or corrupt):\n{image_path}")
         img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
         h, w = img.shape[:2]
 
@@ -310,6 +315,7 @@ class SegFormerInferenceEngine:
         images_processed = 0
         images_found = 0
         images_not_found = 0
+        skipped = []            # (image, reason) for images that could not be read
         cancelled = False
 
         # Resolve the target category name from the selection for reporting.
@@ -329,17 +335,25 @@ class SegFormerInferenceEngine:
             image_path = os.path.join(self.segmentation_images_path, image)
 
             out_overlay_path = os.path.join(self.predictions_output_path, f"{Path(image).stem}_overlay.png")
-            pred, water_prob = self.segment_image(
-                image_path, out_overlay_path,
-                save_masks=save_masks,
-                save_probability_maps=save_probability_maps,
-                save_diagnostic_panels=save_diagnostic_panels)
+            # An image that cannot be read is skipped and listed; the rest of the folder is still segmented.
+            try:
+                with Image.open(image_path) as pil_image:
+                    image_array = np.array(pil_image.convert("RGB"))
+                pred, water_prob = self.segment_image(
+                    image_path, out_overlay_path,
+                    save_masks=save_masks,
+                    save_probability_maps=save_probability_maps,
+                    save_diagnostic_panels=save_diagnostic_panels)
+            except (OSError, UnreadableImageError) as e:
+                reason = str(e).splitlines()[0] if str(e) else type(e).__name__
+                print(f"[SegFormer] Skipped {image}: {reason}")
+                skipped.append((image, reason))
+                continue
 
             if copy_original_image:
                 shutil.copy(image_path, os.path.join(self.predictions_output_path, os.path.basename(image_path)))
 
             # COCO entries use the same mask that was saved and overlaid.
-            image_array = np.array(Image.open(image_path).convert("RGB"))
             mask = pred.astype(np.uint8)
 
             add_coco_entries(coco_data, image_path, mask, image_array, image_id, annotation_id)
@@ -355,12 +369,15 @@ class SegFormerInferenceEngine:
 
         if images_processed > 0:
             save_coco_json(coco_data, self.predictions_output_path)
+        skipped_file = record_skipped_images(self.predictions_output_path, skipped)
 
         return {
             "predictor": self,
             "images_processed": images_processed,
             "images_found": images_found,
             "images_not_found": images_not_found,
+            "images_skipped": len(skipped),
+            "skipped_file": skipped_file,
             "target_category_name": target_category_name,
             "cancelled": cancelled,
             "output_dir": self.predictions_output_path,

@@ -255,6 +255,15 @@ class QProgressWheel(QWidget):
         except Exception:
             pass
 
+    def update(self, *args):
+        # After the window is closed (and deleted) a setter called by the caller must not touch it.
+        if self._is_closed:
+            return
+        try:
+            super().update(*args)
+        except RuntimeError:
+            pass
+
     @pyqtSlot(int)
     def setValue(self, val: int):
         if self._is_closed:
@@ -284,7 +293,7 @@ class QProgressWheel(QWidget):
         self.rebuildDataBrushIfNeeded()
         self.drawBackground(p, buffer.rect())
         self.drawBase(p, baseRect)
-        if self.m_value > 0:
+        if self.m_value > self.m_min:
             try:
                 delta = (self.m_max - self.m_min) / (self.m_value - self.m_min)
             except Exception:
@@ -385,18 +394,26 @@ class QProgressWheel(QWidget):
     def valueToText(self, value: float):
         textToDraw = self.m_format
         if self.m_updateFlags == self.UpdateFlags.VALUE:
-            textToDraw = textToDraw.replace('%v', str(round(value, self.m_decimals)))
+            textToDraw = textToDraw.replace('%v', self._number_text(value))
         if self.m_updateFlags == self.UpdateFlags.PERCENT:
             try:
                 percent = (value - self.m_min) / (self.m_max - self.m_min) * 100
             except Exception:
                 percent = 0
-            textToDraw = textToDraw.replace('%p', str(round(percent, self.m_decimals)))
+            textToDraw = textToDraw.replace('%p', self._number_text(percent))
         if self.m_updateFlags == self.UpdateFlags.MAX:
-            textToDraw = textToDraw.replace('%m', str(round(self.m_max - self.m_min + 1, self.m_decimals)))
+            textToDraw = textToDraw.replace('%m', self._number_text(self.m_max - self.m_min + 1))
         return textToDraw
 
+    def _number_text(self, number):
+        """number with m_decimals decimals; no decimal point when m_decimals is 0."""
+        rounded = round(number, self.m_decimals)
+        return str(int(rounded)) if self.m_decimals == 0 else str(rounded)
+
     def valueFormatChanged(self):
+        if not self.m_format:           # resetFormat(): no text is drawn
+            self.update()
+            return
         if operator.contains(self.m_format, '%v'):
             self.m_updateFlags = self.UpdateFlags.VALUE
         if operator.contains(self.m_format, '%p'):
@@ -459,6 +476,15 @@ class _QProgressWheelConsole(QProgressWheel):
         self.m_value = startVal
         self.m_format = '%p%'
         self.m_decimals = 1
+        # Read by the inherited cosmetic setters (setBarStyle, setDataColors, ...), which compare
+        # against the current value before calling update().
+        self.m_nullPosition = QProgressWheel.PositionTop
+        self.m_barStyle = QProgressWheel.BarStyle.DONUT
+        self.m_outlinePenWidth = 1
+        self.m_dataPenWidth = 1
+        self.m_rebuildBrush = False
+        self.m_gradientData = None
+        self.m_updateFlags = QProgressWheel.UpdateFlags.PERCENT
         self._title = title or "Working"
         self._spin = 0
         self._last_pct = -1

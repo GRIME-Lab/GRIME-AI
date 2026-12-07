@@ -162,6 +162,7 @@ class MLImageSegmentation:
         total_found = 0
         total_not_found = 0
         total_processed = 0
+        total_skipped = 0
         target_category_name = "unknown"
         final_predictor = None
         user_cancelled = False
@@ -326,6 +327,7 @@ class MLImageSegmentation:
                 total_found += result.get("images_found", 0)
                 total_not_found += result.get("images_not_found", 0)
                 total_processed += result.get("images_processed", 0)
+                total_skipped += result.get("images_skipped", 0)
                 target_category_name = result.get("target_category_name", target_category_name)
                 if result.get("cancelled"):
                     user_cancelled = True
@@ -371,6 +373,13 @@ class MLImageSegmentation:
         if self.config.get("export_roi_features", False) and total_processed > 0:
             feature_export_note = self._export_roi_features(segmented_folders, save_masks, user_cancelled)
 
+        # Images that could not be read were skipped; each output folder lists them.
+        skipped_note = ""
+        if total_skipped:
+            from appcore.ml_core.ml_helpers import SKIPPED_IMAGES_FILE
+            skipped_note = (f"\n\n{total_skipped} image(s) could not be read and were skipped. "
+                            f"They are listed in {SKIPPED_IMAGES_FILE} in the output folder.")
+
         # Show one combined summary dialog
         if user_cancelled:
             QMessageBox.warning(
@@ -380,19 +389,23 @@ class MLImageSegmentation:
                 f"- Images processed: {total_processed}\n"
                 f"- Category found in: {total_found} images\n"
                 f"- Category not found in: {total_not_found} images"
+                + skipped_note
             )
         elif total_processed == 0:
             QMessageBox.warning(None, "No Images Processed",
-                                "No images were found in the selected folders.")
+                                ("No images were found in the selected folders." if not total_skipped
+                                 else "No image could be segmented.") + skipped_note)
         elif total_not_found == 0 and total_found == total_processed:
             QMessageBox.information(
                 None, "Inference Complete",
                 f"Category '{target_category_name}' was found in all {total_processed} images."
+                + skipped_note
             )
         elif total_found == 0:
             QMessageBox.warning(
                 None, "No Segmentations Found",
                 f"Category '{target_category_name}' was not found in any of the {total_processed} images processed."
+                + skipped_note
             )
         else:
             QMessageBox.information(
@@ -401,6 +414,7 @@ class MLImageSegmentation:
                 f"- Category found in: {total_found} images\n"
                 f"- Category not found in: {total_not_found} images\n"
                 f"- Total processed: {total_processed} images"
+                + skipped_note
             )
 
         if feature_export_note:
