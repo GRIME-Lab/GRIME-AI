@@ -1038,11 +1038,11 @@ Tests `ml_core/ml_model_training.py`: the training settings, merging categories,
 | test_build_unique_categories_merges_and_skips_conflicts | Categories are merged across files; conflicting IDs, names and bad entries are skipped |
 | test_build_unique_categories_unreadable_file | An unreadable annotation file stops SegFormer with a clear error |
 | test_target_category_checks | A missing training category, or one not in the annotation files, stops SegFormer with a clear error |
-| test_sam2_mode_hands_settings_to_trainer | SAM2 mode passes the site config to the SAM2 trainer and makes the output folder |
+| test_sam2_mode_hands_settings_to_trainer | SAM2 mode passes the site config to the SAM2 trainer and makes no output folder of its own beside the trainer's |
 | test_unknown_mode | An unknown training mode raises an error |
 | test_yolo_without_ultralytics_says_so | Without ultralytics the user is told and YOLO training does not start |
-| test_yolo_mode_runs_trainer | YOLO mode runs the YOLO trainer |
-| test_segformer_training | SegFormer trains and saves a ranked checkpoint with the categories |
+| test_yolo_mode_runs_trainer | YOLO mode runs the YOLO trainer and makes no output folder of its own |
+| test_segformer_training | SegFormer trains into one timestamped output folder and saves a ranked checkpoint with the categories |
 | test_segformer_training_with_lora | SegFormer with LoRA saves the LoRA settings and adapter weights in the checkpoint |
 | test_run_segformer_lora_defaults | Unset LoRA settings come from the defaults |
 | test_segformer_setup_errors_from_command_line | From the command line, setup errors stop with the message |

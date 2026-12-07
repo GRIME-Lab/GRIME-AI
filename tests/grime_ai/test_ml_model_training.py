@@ -151,8 +151,8 @@ def test_sam2_mode_hands_settings_to_trainer(user_root, monkeypatch):
     m = mt.MLModelTraining(site_config=cfg)
     trainer = m.Model_Training_Dispatcher(mode="SAM2")
     assert trainer.trained and made == [cfg]
-    assert os.path.isdir(m.model_output_folder)
-    assert m.model_output_folder == os.path.join(str(user_root / "Models"), "SAM2", f"{m.formatted_time}_Hermann")
+    # The SAM2 trainer makes its own output folder; the dispatcher makes none beside it.
+    assert m.model_output_folder is None and not os.path.exists(user_root / "Models" / "SAM2")
     assert mt.MLModelTraining(site_config=cfg).Model_Training_Dispatcher(mode="sam2").trained
 
 
@@ -190,13 +190,15 @@ def test_yolo_mode_runs_trainer(user_root, monkeypatch):
     monkeypatch.setitem(sys.modules, "appcore.ml_core.yolo_trainer",
                         types.SimpleNamespace(YOLOTrainer=FakeYOLOTrainer))
     mt.MLModelTraining(site_config=site_config()).Model_Training_Dispatcher(mode="yolo")
-    assert ran == ["made", "trained"]
+    assert ran == ["made", "trained"] and not os.path.exists(user_root / "Models" / "yolo")
 
 
 def test_segformer_training(user_root, dataset, segformer_ready):
     m = mt.MLModelTraining(site_config=site_config(dataset[0], dataset[1]))
     assert m.Model_Training_Dispatcher(mode="segformer") is None
     out = m.model_output_folder
+    assert out == os.path.join(str(user_root / "Models"), "segformer", f"{m.formatted_time}_Hermann")
+    assert os.listdir(user_root / "Models" / "segformer") == [os.path.basename(out)]      # one folder, used
     ckpts = [f for f in os.listdir(out) if f.endswith(".torch")]
     assert ckpts and ckpts[0].startswith("best_1st_Water_epoch001")
     ckpt = torch.load(os.path.join(out, ckpts[0]), map_location="cpu", weights_only=False)
@@ -276,8 +278,6 @@ def test_output_folder_error_is_reported(user_root, monkeypatch, capsys):
     def broken():
         raise OSError("drive missing")
     monkeypatch.setattr(rm, "get_models_root", broken)
-    monkeypatch.setitem(sys.modules, "appcore.ml_core.sam2_trainer", types.SimpleNamespace(
-        SAM2Trainer=lambda *a, **k: types.SimpleNamespace(run_training_pipeline=lambda: None,
-                                                          get_best_checkpoint_path=lambda: None)))
-    mt.MLModelTraining(site_config=site_config()).Model_Training_Dispatcher(mode="sam2")
-    assert "Error creating folders: drive missing" in capsys.readouterr().out
+    m = mt.MLModelTraining(site_config=site_config())
+    m._create_model_output_folder("segformer")
+    assert m.model_output_folder is None and "Error creating folders: drive missing" in capsys.readouterr().out

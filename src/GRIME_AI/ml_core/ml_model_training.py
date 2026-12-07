@@ -132,19 +132,9 @@ class MLModelTraining:
         now_start = datetime.now()
         print(f"Execution Started: {now_start.strftime('%y%m%d %H:%M:%S')}")
 
-        # -------------------------------
-        # CREATE OUTPUT FOLDER
-        # (under the active recipe's Models folder, if set)
-        # -------------------------------
-        try:
-            from appcore.recipe_manager.recipe_manager import get_models_root
-            self.model_output_folder = os.path.join(
-                get_models_root(), mode,
-                f"{self.formatted_time}_{self.site_name}"
-            )
-            os.makedirs(self.model_output_folder, exist_ok=True)
-        except OSError as e:
-            print(f"Error creating folders: {e}")
+        # The output folder is made by whichever trainer runs: SAM2Trainer and YOLOTrainer make their
+        # own, SegFormer's is made below. (Making one here for every mode left an empty folder beside
+        # the SAM2 or YOLO trainer's own, one second apart.)
 
 
         # --------------------------------------------------------------------
@@ -177,6 +167,7 @@ class MLModelTraining:
         #     SegFormer  ---  SegFormer  ---  SegFormer  ---  SegFormer
         # --------------------------------------------------------------------
         elif mode.lower() == "segformer":
+            self._create_model_output_folder(mode)
             try:
                 # Imported here, not at module level, so a SegFormer import problem
                 # cannot stop SAM2 or YOLO training.
@@ -340,6 +331,20 @@ class MLModelTraining:
         now_end = datetime.now()
         print(f"Execution Ended: {now_end.strftime('%y%m%d %H:%M:%S')}")
 
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    def _create_model_output_folder(self, mode):
+        """<Models>/<mode>/<training start time>_<site> (under the active recipe's Models folder, if set)."""
+        try:
+            from appcore.recipe_manager.recipe_manager import get_models_root
+            self.model_output_folder = os.path.join(
+                get_models_root(), mode,
+                f"{self.formatted_time}_{self.site_name}"
+            )
+            os.makedirs(self.model_output_folder, exist_ok=True)
+        except OSError as e:
+            print(f"Error creating folders: {e}")
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
