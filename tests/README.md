@@ -545,6 +545,21 @@ Tests `dialogs/extract_coco_masks/ExportCOCOMasksDlg.py`: the Extract COCO Masks
 | test_ok_with_a_folder_that_does_not_exist | OK with a folder that does not exist is reported and cancels |
 | test_cancel | Cancel sends cancel and closes the dialog |
 
+## test_feature_bar_chart.py
+
+Tests `utils/feature_bar_chart.py`: the small bar chart the ROI Analyzer shows for LBP and Fourier. Runs offscreen.
+
+| Test | What it checks |
+| --- | --- |
+| test_linear_heights_are_fractions_of_the_largest | Bars are scaled to the largest value; missing, unreadable and negative values draw no bar |
+| test_linear_heights_with_nothing_to_draw | No values, all zeros or all missing draw nothing |
+| test_log_heights | On a log scale the smallest bar keeps a sliver and the largest is full height; equal values are full height |
+| test_value_text_and_short_names | Values show with the set decimals or n/a; end labels drop the feature name |
+| test_bar_index_at | The bar under the mouse is found; outside the bars there is none |
+| test_tooltip_shows_name_and_value | Hovering a bar shows its name and value; leaving the bars hides the tooltip |
+| test_paints | The chart draws linear, log, empty and all-zero values at its size, with bars in the bar color |
+| test_size_and_options | Chart height and decimals are parameters |
+
 ## test_feature_extraction_options_dlg.py
 
 Tests `dialogs/ML_image_processing/FeatureExtractionOptionsDlg.py`: loading the saved options, which fields are enabled for each method and texture, Restore Defaults, Help for the open tab, checking the Gabor frequencies, and saving with OK.
@@ -1451,7 +1466,7 @@ Tests `ROI_Analyzer.py`: loading an image and mask, ROI statistics, greenness, a
 
 ## test_roi_analyzer_tab.py
 
-Tests `dialogs/ML_image_processing/roi_analyzer_tab.py`: the ROI Analyzer tab. The images folder, image and mask pairs in the filmstrip, thumbnails in batches, analyzing a pair (metrics, GLCM texture, images, overlay, swatches), the feature options, and exporting ROI features to CSV and Excel with optional NWIS sensor correlation and the sensor analysis report. Uses the real ROI analyzer on small generated pairs.
+Tests `dialogs/ML_image_processing/roi_analyzer_tab.py`: the ROI Analyzer tab. The images folder, image and mask pairs in the filmstrip, thumbnails in batches, analyzing a pair (the metrics shown follow the feature options, the zoomable image and its Display choice, the tinted mask overlay, the swatches), the feature options, and exporting ROI features to CSV and Excel with optional NWIS sensor correlation and the sensor analysis report. Uses the real ROI analyzer on small generated pairs.
 
 | Test | What it checks |
 | --- | --- |
@@ -1461,15 +1476,17 @@ Tests `dialogs/ML_image_processing/roi_analyzer_tab.py`: the ROI Analyzer tab. T
 | test_folder_without_pairs_or_missing | A missing folder or one without pairs changes nothing |
 | test_browse | Browsing fills the filmstrip; a cancelled browse changes nothing |
 | test_thumbnails_load_in_batches | Thumbnails load in batches; a stale batch, missing or unreadable images are skipped |
-| test_analyze_fills_metrics_and_images | Analyze fills the metric and GLCM fields, the images with the overlay, and the swatches |
-| test_analyze_without_overlay_or_glcm | Without an overlay file the overlay is hidden; with GLCM off its fields stay empty |
-| test_glcm_failure_leaves_fields_empty | A GLCM failure leaves its fields empty and is logged |
+| test_analyze_fills_metrics_and_images | Analyze fills the region and GLCM metrics, the three Display images, and a swatch bar drawn at the bar's own size |
+| test_metrics_follow_the_feature_options | Only selected methods are shown: GLCM off hides it; Gabor and Wavelet add fields, LBP and Fourier add bar charts (Fourier on a log scale) |
+| test_texture_failure_leaves_fields_empty | A texture failure leaves those fields empty, keeps the region metrics, and is logged |
+| test_display_choice_keeps_zoom | Switching Segmented, Overlay and Original, or the filmstrip image, keeps the zoom |
+| test_overlay_is_tinted_inside_the_mask_only | The mask overlay tints only the pixels inside the mask, by the set color and weight |
 | test_analyze_messages | No folder, or no pairs, is reported |
 | test_analysis_failure_is_reported | An analysis failure is reported from Analyze and from the filmstrip |
 | test_filmstrip_click_and_first_show | The first image is analyzed on first show; clicking a thumbnail analyzes it |
 | test_feature_options_reanalyze_shown_image | OK in the feature options re-analyzes the shown image; Cancel does not |
 | test_sensor_options_open_with_the_images_folder | The sensor options open with the images folder |
-| test_swatches_without_analysis | With nothing analyzed, swatches and refresh do nothing |
+| test_swatches_without_analysis | With nothing analyzed, the swatches and the image do nothing |
 | test_export_writes_csv_and_excel | The export writes the run-dated CSV and Excel in the correlation folder and closes the wheel |
 | test_export_counts_failed_images | Images that cannot be analyzed are counted; Excel off writes the CSV only |
 | test_export_messages_and_cancel | No folder or no pairs is reported; a cancelled export says how many images were exported |
@@ -1523,6 +1540,8 @@ Tests `dialogs/ML_image_processing/roi_feature_extraction.py`: settings, capture
 | test_masked_lbp_flat_region_uses_real_neighbors | A flat region inside a flat image has only the flat LBP code |
 | test_masked_wavelet_constant_region_has_no_detail | A flat region has 0 wavelet detail at every level and band |
 | test_masked_fourier_length_and_tiny_region | The Fourier profile has one value per ring; a one-row region gives blanks |
+| test_edge_strength_column | The Sobel edge metric is exported as ROI Edge Strength |
+| test_texture_features_only_enabled_methods | texture_features computes only the enabled methods, with the same values as the masked functions |
 | test_header_default_and_all_textures | Columns follow the settings and end with Status |
 | test_compute_row_ok | A row has every column filled with the right values and Status OK |
 | test_compute_row_pads_missing_clusters | When fewer clusters are found, the extra cluster columns are blank |
@@ -2388,3 +2407,20 @@ Tests `ml_core/yolo_trainer.py`: COCO polygons to YOLO labels, the YOLO dataset 
 | test_results_csv_with_box_columns | results.csv is read with box columns when mask columns are missing |
 | test_no_graphs_without_epochs | No epochs means no graphs |
 | test_categories_merge | Categories are merged; conflicts, bad entries and unreadable files are skipped |
+
+## test_zoomable_image_view.py
+
+Tests `utils/zoomable_image_view.py`: the zoomable image view used by the ROI Analyzer and the Sandbar Analyzer, and ViewLink, which keeps views together. Runs offscreen.
+
+| Test | What it checks |
+| --- | --- |
+| test_array_to_pixmap_rgb_and_rgba | RGB and RGBA arrays become pixmaps of the same size |
+| test_new_view_has_no_image_and_ignores_zoom | With no image, zooming does nothing |
+| test_image_fits_the_view | A new image fits the view |
+| test_wheel_zooms_by_the_step_and_double_click_fits | The wheel zooms in and out by the zoom step; double-click fits again |
+| test_zoom_step_is_a_parameter | The zoom step is set when the view is made |
+| test_new_image_keeps_the_zoom_once_zoomed | After zooming, a new image keeps the zoom |
+| test_follows_resizes_until_zoomed | The image refits on resize until the user zooms |
+| test_clear_and_none_pixmap | The image can be cleared |
+| test_view_link_follows_while_linked | Linked views zoom, pan and fit together; unlinked they move apart; linking again lines them up |
+| test_scrolling_before_zoom_does_not_move_linked_views | Scrolling a view that is not zoomed does not move the others |

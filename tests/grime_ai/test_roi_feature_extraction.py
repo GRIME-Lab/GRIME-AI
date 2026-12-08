@@ -187,6 +187,26 @@ def test_masked_fourier_length_and_tiny_region():
 # ----------------------------------------------------------------------------------------------------------------------
 # Header and feature row
 # ----------------------------------------------------------------------------------------------------------------------
+def test_edge_strength_column():
+    assert "ROI Edge Strength" in rfe.BASE_COLUMNS and "ROI Texture" not in rfe.BASE_COLUMNS
+
+
+def test_texture_features_only_enabled_methods():
+    gray = np.random.default_rng(1).integers(0, 255, (40, 40)).astype(np.uint8)
+    mask = np.zeros((40, 40), bool)
+    mask[5:35, 5:35] = True
+    assert list(rfe.texture_features(gray, mask)) == ["glcm"]
+    every = rfe.merged_settings(ALL_TEXTURES)
+    every["texture"]["glcm"]["enabled"] = True
+    tex = rfe.texture_features(gray, mask, every)
+    assert list(tex) == ["glcm", "gabor", "lbp", "wavelet", "fourier"]
+    assert tex["lbp"] == rfe.masked_lbp(gray, mask, 8, 1)
+    assert set(tex["gabor"]) == {0.1, 0.3} and (2, "cD") in tex["wavelet"]
+    assert len(tex["fourier"]) == every["texture"]["fourier"]["rings"]
+    none = rfe.merged_settings({"texture": {"glcm": {"enabled": False}}})
+    assert rfe.texture_features(gray, mask, none) == {}
+
+
 def test_header_default_and_all_textures():
     default = rfe.RoiFeatureExtractor().header()
     assert default[:len(rfe.BASE_COLUMNS)] == rfe.BASE_COLUMNS

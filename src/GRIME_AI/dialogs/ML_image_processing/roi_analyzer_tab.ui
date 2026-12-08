@@ -30,120 +30,120 @@
    <item stretches="1">
     <layout class="QHBoxLayout" name="horizontalLayoutMain">
 
-     <!-- Left panel: full height, fixed width -->
+     <!-- LEFT PANEL: controls and metrics, fixed width -->
      <item>
-      <layout class="QVBoxLayout" name="verticalLayoutLeftPanel">
+      <widget class="QWidget" name="widget_left_panel">
+       <property name="minimumSize"><size><width>300</width><height>0</height></size></property>
+       <property name="maximumSize"><size><width>300</width><height>16777215</height></size></property>
+       <layout class="QVBoxLayout" name="verticalLayoutLeftPanel">
+        <property name="leftMargin"><number>0</number></property>
+        <property name="topMargin"><number>0</number></property>
+        <property name="rightMargin"><number>0</number></property>
+        <property name="bottomMargin"><number>0</number></property>
 
+        <!-- Image view selector -->
+        <item>
+         <widget class="QGroupBox" name="groupBox_display">
+          <property name="title"><string>Display</string></property>
+          <layout class="QVBoxLayout" name="verticalLayoutDisplay">
+           <property name="spacing"><number>2</number></property>
+           <item><widget class="QRadioButton" name="radioButton_view_segmented"><property name="text"><string>Segmented region</string></property><property name="checked"><bool>true</bool></property><attribute name="buttonGroup"><string>buttonGroup_display</string></attribute></widget></item>
+           <item><widget class="QRadioButton" name="radioButton_view_original"><property name="text"><string>Original image</string></property><attribute name="buttonGroup"><string>buttonGroup_display</string></attribute></widget></item>
+           <item><widget class="QRadioButton" name="radioButton_view_overlay"><property name="text"><string>Mask overlay</string></property><attribute name="buttonGroup"><string>buttonGroup_display</string></attribute></widget></item>
+          </layout>
+         </widget>
+        </item>
 
-       <item>
-        <widget class="QGroupBox" name="groupBox_metrics">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-           <horstretch>0</horstretch><verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="title"><string>Metrics</string></property>
-         <layout class="QFormLayout" name="formLayout_metrics">
-          <property name="labelAlignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property>
-          <item row="0" column="0"><widget class="QLabel" name="label_intensity"><property name="text"><string>Intensity (I):</string></property></widget></item>
-          <item row="0" column="1"><widget class="QLineEdit" name="lineEdit_intensity"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>8</number></property></widget></item>
-          <item row="1" column="0"><widget class="QLabel" name="label_entropy"><property name="text"><string>Entropy (E):</string></property></widget></item>
-          <item row="1" column="1"><widget class="QLineEdit" name="lineEdit_entropy"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>8</number></property></widget></item>
-          <item row="2" column="0"><widget class="QLabel" name="label_T"><property name="text"><string>Texture (T):</string></property></widget></item>
-          <item row="2" column="1"><widget class="QLineEdit" name="lineEdit_Texture"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>8</number></property></widget></item>
-          <item row="3" column="0"><widget class="QLabel" name="label_GLI"><property name="text"><string>GLI:</string></property></widget></item>
-          <item row="3" column="1"><widget class="QLineEdit" name="lineEdit_GLI"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>8</number></property></widget></item>
-          <item row="4" column="0"><widget class="QLabel" name="label_GCC"><property name="text"><string>GCC:</string></property></widget></item>
-          <item row="4" column="1"><widget class="QLineEdit" name="lineEdit_GCC"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>8</number></property></widget></item>
-          <item row="5" column="0"><widget class="QLabel" name="label_glcm_contrast"><property name="text"><string>GLCM Contrast:</string></property></widget></item>
-          <item row="5" column="1"><widget class="QLineEdit" name="lineEdit_glcm_contrast"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>10</number></property></widget></item>
-          <item row="6" column="0"><widget class="QLabel" name="label_glcm_homogeneity"><property name="text"><string>GLCM Homogeneity:</string></property></widget></item>
-          <item row="6" column="1"><widget class="QLineEdit" name="lineEdit_glcm_homogeneity"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>10</number></property></widget></item>
-          <item row="7" column="0"><widget class="QLabel" name="label_glcm_correlation"><property name="text"><string>GLCM Correlation:</string></property></widget></item>
-          <item row="7" column="1"><widget class="QLineEdit" name="lineEdit_glcm_correlation"><property name="readOnly"><bool>true</bool></property><property name="maxLength"><number>10</number></property></widget></item>
-         </layout>
-        </widget>
-       </item>
-
-
-       <!-- Spacer pushes group boxes to top -->
-       <item>
-        <spacer name="spacer_leftPanelBottom">
-         <property name="orientation"><enum>Qt::Vertical</enum></property>
-         <property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property>
-        </spacer>
-       </item>
-
-      </layout>
-     </item>
-
-     <!-- Right panel: vertical layout containing images, swatches, filmstrip, buttons -->
-     <item>
-      <layout class="QVBoxLayout" name="verticalLayoutRightPanel">
-
-       <!-- Images pane -->
-       <item>
-        <widget class="QSplitter" name="splitter_display">
-         <property name="orientation"><enum>Qt::Vertical</enum></property>
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-           <horstretch>0</horstretch><verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <widget class="QWidget" name="widget_images_pane">
+        <!-- Metrics: built in code from the Feature Extraction Options -->
+        <item>
+         <widget class="QGroupBox" name="groupBox_metrics">
+          <property name="title"><string>Metrics</string></property>
           <property name="sizePolicy">
-           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-            <horstretch>0</horstretch><verstretch>0</verstretch>
+           <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+            <horstretch>0</horstretch><verstretch>1</verstretch>
            </sizepolicy>
           </property>
-          <layout class="QHBoxLayout" name="horizontalLayoutImages">
-           <property name="spacing"><number>4</number></property>
+          <layout class="QVBoxLayout" name="verticalLayoutMetricsBox">
+           <property name="leftMargin"><number>2</number></property>
+           <property name="rightMargin"><number>2</number></property>
            <item>
-            <widget class="QLabel" name="label_image_original">
-             <property name="text"><string></string></property>
-             <property name="alignment"><set>Qt::AlignCenter</set></property>
-             <property name="sizePolicy">
-              <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-               <horstretch>0</horstretch><verstretch>0</verstretch>
-              </sizepolicy>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QLabel" name="label_image_features">
-             <property name="text"><string></string></property>
-             <property name="alignment"><set>Qt::AlignCenter</set></property>
-             <property name="sizePolicy">
-              <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-               <horstretch>0</horstretch><verstretch>0</verstretch>
-              </sizepolicy>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QLabel" name="label_image_overlay">
-             <property name="text"><string></string></property>
-             <property name="alignment"><set>Qt::AlignCenter</set></property>
-             <property name="sizePolicy">
-              <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-               <horstretch>0</horstretch><verstretch>0</verstretch>
-              </sizepolicy>
-             </property>
+            <widget class="QScrollArea" name="scrollArea_metrics">
+             <property name="widgetResizable"><bool>true</bool></property>
+             <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+             <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property>
+             <widget class="QWidget" name="widget_metrics">
+              <layout class="QVBoxLayout" name="verticalLayoutMetrics">
+               <property name="leftMargin"><number>0</number></property>
+               <property name="topMargin"><number>0</number></property>
+               <property name="rightMargin"><number>0</number></property>
+               <property name="bottomMargin"><number>0</number></property>
+              </layout>
+             </widget>
             </widget>
            </item>
           </layout>
          </widget>
-         <widget class="QLabel" name="label_swatches">
-          <property name="text"><string></string></property>
-          <property name="alignment"><set>Qt::AlignCenter</set></property>
-          <property name="scaledContents"><bool>true</bool></property>
-          <property name="minimumSize"><size><width>0</width><height>50</height></size></property>
-          <property name="sizePolicy">
-           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-            <horstretch>0</horstretch><verstretch>0</verstretch>
-           </sizepolicy>
-          </property>
+        </item>
+
+        <item>
+         <widget class="QPushButton" name="pushButton_feature_options">
+          <property name="minimumSize"><size><width>0</width><height>34</height></size></property>
+          <property name="toolTip"><string>Clustering and texture options, shared with the Segment Images tab. The metrics shown follow these options.</string></property>
+          <property name="text"><string>Feature Extraction Options</string></property>
          </widget>
+        </item>
+        <item>
+         <widget class="QCheckBox" name="checkBox_correlate_sensor_data">
+          <property name="toolTip"><string>Match each image to the nearest NWIS sensor reading and add the sensor columns to the exported features.</string></property>
+          <property name="text"><string>Correlate Sensor Data</string></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pushButton_sensor_options">
+          <property name="minimumSize"><size><width>0</width><height>34</height></size></property>
+          <property name="toolTip"><string>Where the NWIS sensor file comes from, and how close in time a reading must be to an image.</string></property>
+          <property name="text"><string>Sensor Data Options</string></property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </item>
+
+     <!-- RIGHT PANEL: image, swatches, filmstrip, buttons -->
+     <item stretches="1">
+      <layout class="QVBoxLayout" name="verticalLayoutRightPanel">
+
+       <!-- Zoomable image view, created in code -->
+       <item stretches="1">
+        <widget class="QWidget" name="widget_image_view">
+         <property name="minimumSize"><size><width>360</width><height>270</height></size></property>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch><verstretch>1</verstretch>
+          </sizepolicy>
+         </property>
+         <layout class="QVBoxLayout" name="verticalLayoutImageView">
+          <property name="leftMargin"><number>0</number></property>
+          <property name="topMargin"><number>0</number></property>
+          <property name="rightMargin"><number>0</number></property>
+          <property name="bottomMargin"><number>0</number></property>
+         </layout>
+        </widget>
+       </item>
+
+       <!-- Dominant color swatches, fixed height -->
+       <item>
+        <widget class="QLabel" name="label_swatches">
+         <property name="text"><string></string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+         <property name="scaledContents"><bool>false</bool></property>
+         <property name="minimumSize"><size><width>0</width><height>40</height></size></property>
+         <property name="maximumSize"><size><width>16777215</width><height>40</height></size></property>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Ignored" vsizetype="Fixed">
+           <horstretch>0</horstretch><verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
         </widget>
        </item>
 
@@ -166,26 +166,6 @@
        <item>
         <layout class="QHBoxLayout" name="horizontalLayoutROIButtons">
          <item><spacer name="leftSpacerROI"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property></spacer></item>
-         <item>
-          <widget class="QCheckBox" name="checkBox_correlate_sensor_data">
-           <property name="toolTip"><string>Match each image to the nearest NWIS sensor reading and add the sensor columns to the exported features.</string></property>
-           <property name="text"><string>Correlate Sensor Data</string></property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="pushButton_sensor_options">
-           <property name="minimumSize"><size><width>150</width><height>40</height></size></property>
-           <property name="toolTip"><string>Where the NWIS sensor file comes from, and how close in time a reading must be to an image.</string></property>
-           <property name="text"><string>Sensor Data Options</string></property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="pushButton_feature_options">
-           <property name="minimumSize"><size><width>150</width><height>40</height></size></property>
-           <property name="toolTip"><string>Clustering and texture options, shared with the Segment Images tab.</string></property>
-           <property name="text"><string>Feature Extraction Options</string></property>
-          </widget>
-         </item>
          <item>
           <widget class="QPushButton" name="pushButton_analyze">
            <property name="minimumSize"><size><width>150</width><height>40</height></size></property>
@@ -214,4 +194,7 @@
  </widget>
  <resources/>
  <connections/>
+ <buttongroups>
+  <buttongroup name="buttonGroup_display"/>
+ </buttongroups>
 </ui>

@@ -9,10 +9,12 @@
 import os
 import re
 import cv2
+import numpy as np
 import pandas as pd
 
 from PyQt5.QtCore import Qt, QTimer, QRect
-from PyQt5.QtWidgets import QWidget, QFileDialog, QListWidgetItem, QMessageBox
+from PyQt5.QtWidgets import (QWidget, QFileDialog, QListWidgetItem, QMessageBox, QGroupBox, QFormLayout,
+                             QVBoxLayout, QLineEdit)
 from PyQt5.QtGui import QPixmap, QIcon, QImage, QPainter, QColor, QFont
 
 from appcore import PROJECT_ROOT
@@ -21,8 +23,36 @@ from appcore.QProgressWheel import QProgressWheel
 from appcore.CSS_Styles import BUTTON_CSS_STEEL_BLUE
 from appcore.dialogs.ML_image_processing.roi_feature_extraction import (
     load_settings, save_settings, clustering_kwargs, cluster_count, extract_datetime_from_path,
-    RoiFeatureExtractor, masked_glcm, write_xlsx, run_prefix, STATUS_OK,
-    sister_data_folder, sensor_files_in, SENSOR_DATA_FOLDER_NAME)
+    RoiFeatureExtractor, texture_features, write_xlsx, run_prefix, STATUS_OK,
+    sister_data_folder, sensor_files_in, SENSOR_DATA_FOLDER_NAME, WAVELET_BANDS)
+from appcore.utils.zoomable_image_view import ZoomableImageView
+from appcore.utils.feature_bar_chart import FeatureBarChart
+
+# Mask overlay: the region tinted with this color at this weight, as in the Sandbar Analyzer.
+OVERLAY_TINT_RGB = (50, 120, 255)
+OVERLAY_TINT_WEIGHT = 0.45
+
+# Text size in the color swatch bar
+SWATCH_FONT_POINTS = 9
+
+# Region metrics, always shown: (CSV column, ROI_Analyzer attribute, decimals as in the CSV)
+REGION_METRICS = [
+    ("ROI Intensity",     "roi_intensity", 2),
+    ("ROI Entropy",       "roi_entropy",   4),
+    ("ROI Edge Strength", "roi_texture",   4),
+    ("Mean GLI",          "mean_gli",      6),
+    ("Mean GCC",          "mean_gcc",      6),
+]
+GLCM_METRICS = [("GLCM Contrast", "contrast"), ("GLCM Homogeneity", "homogeneity"),
+                ("GLCM Correlation", "correlation")]
+
+
+def tint_mask(rgb, mask, tint_rgb=OVERLAY_TINT_RGB, weight=OVERLAY_TINT_WEIGHT):
+    """Copy of rgb with the pixels inside mask blended toward tint_rgb."""
+    out = rgb.copy()
+    m = mask > 0
+    out[m] = ((1.0 - weight) * out[m] + weight * np.array(tint_rgb)).astype(np.uint8)
+    return out
 
 
 class ROIAnalyzerTab(QWidget):
@@ -37,12 +67,10 @@ class ROIAnalyzerTab(QWidget):
         # - self.pushButton_extract_ROI_features
         # - self.listWidget_filmstrip
         # - self.pushButton_feature_options
-        # - self.label_displayImages
-        # - self.lineEdit_intensity
-        # - self.lineEdit_entropy
-        # - self.lineEdit_Texture
-        # - self.lineEdit_GLI
-        # - self.lineEdit_GCC
+        # - self.radioButton_view_segmented / _original / _overlay   (Display)
+        # - self.widget_metrics, self.verticalLayoutMetrics          (Metrics, filled in code)
+        # - self.widget_image_view                                   (holds the zoomable view)
+        # - self.label_swatches
         # - self.buttonBox_close  (optional; used to close in original dialog)
 
         self._pairs = []
@@ -57,7 +85,10 @@ class ROIAnalyzerTab(QWidget):
         self._analyzer     = None
         self._capture_date = None
         self._capture_time = None
-        self._raw_pixmaps  = []
+        self._views        = {}     # Display choice -> RGB(A) array of that image
+        self.image_view    = None   # ZoomableImageView, made in wire_connections
+        self.metric_fields = {}     # CSV column -> read-only field in the Metrics panel
+        self.metric_charts = {}     # "LBP" / "Fourier" -> FeatureBarChart
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
@@ -86,22 +117,91 @@ class ROIAnalyzerTab(QWidget):
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
-    def _update_texture_fields(self, analyzer):
-        """Display GLCM metrics inside the mask, if GLCM is enabled in the feature options."""
-        self.lineEdit_glcm_contrast.clear()
-        self.lineEdit_glcm_homogeneity.clear()
-        self.lineEdit_glcm_correlation.clear()
+    def _clear_metrics(self):
+        layout = self.verticalLayoutMetrics
+        while layout.count():
+            item = layout.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        self.metric_fields = {}
+        self.metric_charts = {}
 
-        glcm = load_settings()["texture"]["glcm"]
-        if glcm["enabled"]:
-            try:
-                gray = cv2.cvtColor(analyzer.image, cv2.COLOR_BGR2GRAY)
-                features = masked_glcm(gray, analyzer.mask_bin > 0, glcm["distance"])
-                self.lineEdit_glcm_contrast.setText(f"{features['contrast']:.4f}")
-                self.lineEdit_glcm_homogeneity.setText(f"{features['homogeneity']:.4f}")
-                self.lineEdit_glcm_correlation.setText(f"{features['correlation']:.4f}")
-            except Exception as e:
-                print(f"[Texture] GLCM computation failed: {e}")
+    def _metric_group(self, title):
+        box = QGroupBox(title)
+        form = QFormLayout(box)
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.verticalLayoutMetrics.addWidget(box)
+        return form
+
+    def _add_field(self, form, column, text):
+        field = QLineEdit(text)
+        field.setReadOnly(True)
+        form.addRow(f"{column}:", field)
+        self.metric_fields[column] = field
+
+    def _add_chart(self, title, names, values, log_scale=False):
+        box = QGroupBox(title)
+        QVBoxLayout(box).addWidget(FeatureBarChart(names, values, log_scale=log_scale))
+        self.verticalLayoutMetrics.addWidget(box)
+        self.metric_charts[title] = box.findChild(FeatureBarChart)
+
+    @staticmethod
+    def _fmt(value, decimals):
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return ""
+        return "" if np.isnan(value) else f"{value:.{decimals}f}"
+
+    def _show_metrics(self, analyzer):
+        """
+        Rebuild the Metrics panel for this analysis. The region metrics are always
+        shown, since they are always exported; each texture method appears only when it
+        is selected in the Feature Extraction Options. Labels are the CSV column names.
+        """
+        self._clear_metrics()
+        settings = load_settings()
+        t = settings["texture"]
+
+        form = self._metric_group("Region")
+        for column, attr, decimals in REGION_METRICS:
+            self._add_field(form, column, self._fmt(getattr(analyzer, attr, None), decimals))
+
+        try:
+            gray = cv2.cvtColor(analyzer.image, cv2.COLOR_BGR2GRAY)
+            tex = texture_features(gray, analyzer.mask_bin > 0, settings)
+        except Exception as e:
+            print(f"[ROIAnalyzerTab] Texture features failed: {e}")
+            tex = {}
+
+        if t["glcm"]["enabled"]:
+            form = self._metric_group("GLCM")
+            glcm = tex.get("glcm", {})
+            for column, key in GLCM_METRICS:
+                self._add_field(form, column, self._fmt(glcm.get(key), 4))
+        if t["gabor"]["enabled"]:
+            form = self._metric_group("Gabor")
+            gabor = tex.get("gabor", {})
+            for f in t["gabor"]["frequencies"]:
+                mean, var = gabor.get(f, (None, None))
+                self._add_field(form, f"Gabor f={f} Mean", self._fmt(mean, 4))
+                self._add_field(form, f"Gabor f={f} Var", self._fmt(var, 4))
+        if t["wavelet"]["enabled"]:
+            form = self._metric_group("Wavelet")
+            wv = tex.get("wavelet", {})
+            for lvl in range(1, int(t["wavelet"]["levels"]) + 1):
+                for band in WAVELET_BANDS:
+                    self._add_field(form, f"Wavelet L{lvl} {band} Var", self._fmt(wv.get((lvl, band)), 4))
+        if t["lbp"]["enabled"]:
+            n_bins = int(t["lbp"]["points"]) + 2
+            self._add_chart("LBP", [f"LBP Bin {i}" for i in range(n_bins)],
+                            tex.get("lbp", [None] * n_bins))
+        if t["fourier"]["enabled"]:
+            rings = int(t["fourier"]["rings"])
+            # ring magnitudes fall by orders of magnitude from low to high frequency
+            self._add_chart("Fourier", [f"Fourier Ring {i}" for i in range(1, rings + 1)],
+                            tex.get("fourier", [None] * rings), log_scale=True)
+        self.verticalLayoutMetrics.addStretch(1)
 
     # ------------------------------------------------------------------------------------------------------------------
     # Signal wiring
@@ -147,12 +247,15 @@ class ROIAnalyzerTab(QWidget):
         if hasattr(self, "buttonBox_close") and self.buttonBox_close is not None:
             self.buttonBox_close.rejected.connect(self.reject)
 
-        # Splitter stretch factors and image label stretch
-        self.splitter_display.setStretchFactor(0, 4)
-        self.splitter_display.setStretchFactor(1, 1)
-        self.horizontalLayoutImages.setStretch(0, 1)
-        self.horizontalLayoutImages.setStretch(1, 1)
-        self.horizontalLayoutImages.setStretch(2, 1)
+        self.pushButton_sensor_options.setFont(QFont("Arial", 11))
+
+        # Zoomable image (wheel zooms, drag pans, double-click fits). The Display
+        # choice only changes which image is shown; the zoom and position stay.
+        self.image_view = ZoomableImageView(self.widget_image_view)
+        self.verticalLayoutImageView.addWidget(self.image_view)
+        for rb in (self.radioButton_view_segmented, self.radioButton_view_original,
+                   self.radioButton_view_overlay):
+            rb.toggled.connect(self._refresh_image)
 
         # Populate folder from config (matches original behavior)
         roi_analyzer_image_folder = JsonEditor().getValue("ROI_Analyzer_Images_Folder")
@@ -172,20 +275,22 @@ class ROIAnalyzerTab(QWidget):
     # ------------------------------------------------------------------------------------------------------------------
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self._refresh_images()
+        self._set_swatch_pixmap()
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
-    def _refresh_images(self, *args):
-        if not self._raw_pixmaps:
-            return
-        labels = [self.label_image_original,
-                  self.label_image_features,
-                  self.label_image_overlay]
-        for label, pix in zip(labels, self._raw_pixmaps):
-            w, h = label.width(), label.height()
-            if w > 0 and h > 0:
-                label.setPixmap(pix.scaled(w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+    def selected_view(self):
+        if self.radioButton_view_original.isChecked():
+            return "original"
+        if self.radioButton_view_overlay.isChecked():
+            return "overlay"
+        return "segmented"
+
+    def _refresh_image(self, *args):
+        """Show the selected Display view, keeping the current zoom and position."""
+        arr = self._views.get(self.selected_view())
+        if arr is not None and self.image_view is not None:
+            self.image_view.set_array(arr)
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
@@ -194,47 +299,29 @@ class ROIAnalyzerTab(QWidget):
         self._capture_date = capture_date
         self._capture_time = capture_time
 
-        def np_to_pixmap(arr):
-            c = arr if arr.flags['C_CONTIGUOUS'] else arr.copy()
-            h, w = c.shape[:2]
-            bpl = w * c.shape[2]
-            fmt = QImage.Format_RGBA8888 if c.shape[2] == 4 else QImage.Format_RGB888
-            return QPixmap.fromImage(QImage(c.data, w, h, bpl, fmt))
-
-        orig_rgb       = cv2.cvtColor(analyzer.image,     cv2.COLOR_BGR2RGB)
-        composite_rgba = cv2.cvtColor(analyzer.composite, cv2.COLOR_BGRA2RGBA)
-        pix_orig     = np_to_pixmap(orig_rgb)
-        pix_features = np_to_pixmap(composite_rgba)
-
-        base, _ = os.path.splitext(analyzer.image_filename)
-        pix_overlay = None
-        for ext in ('.png', '.jpg', '.jpeg'):
-            candidate = f"{base}_overlay{ext}"
-            if os.path.exists(candidate):
-                ov = cv2.imread(candidate)
-                pix_overlay = np_to_pixmap(cv2.cvtColor(ov, cv2.COLOR_BGR2RGB))
-                break
-
-        if pix_overlay:
-            self._raw_pixmaps = [pix_orig, pix_features, pix_overlay]
-            self.label_image_overlay.setVisible(True)
-        else:
-            self._raw_pixmaps = [pix_orig, pix_features]
-            self.label_image_overlay.setVisible(False)
-
-        self._refresh_images()
-        QTimer.singleShot(50, self._refresh_images)
+        rgb = cv2.cvtColor(analyzer.image, cv2.COLOR_BGR2RGB)
+        self._views = {
+            "segmented": cv2.cvtColor(analyzer.composite, cv2.COLOR_BGRA2RGBA),
+            "original":  rgb,
+            "overlay":   tint_mask(rgb, analyzer.mask_bin),
+        }
+        self._refresh_image()
         self._set_swatch_pixmap()
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
     def _set_swatch_pixmap(self):
-        if not self._analyzer or not self._analyzer.dominant_rgb_list:
+        """Dominant colors as one bar, each color's width its share of the region,
+        drawn at the bar's own size so the text stays sharp."""
+        if not self._analyzer or not getattr(self._analyzer, "dominant_rgb_list", None):
             return
-        W, H = 900, 60
+        W, H = self.label_swatches.width(), self.label_swatches.height()
+        if W < 1 or H < 1:
+            return
         canvas = QPixmap(W, H)
+        canvas.fill(QColor(255, 255, 255))
         painter = QPainter(canvas)
-        painter.setFont(QFont("Arial", 9))
+        painter.setFont(QFont("Arial", SWATCH_FONT_POINTS))
         rgb_list = self._analyzer.dominant_rgb_list
         pct_list = self._analyzer.percentages_list
         x, n = 0, len(rgb_list)
@@ -251,6 +338,14 @@ class ROIAnalyzerTab(QWidget):
             x += seg_w
         painter.end()
         self.label_swatches.setPixmap(canvas)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------------------------------------
+    def _show_analysis(self, analyzer, orig_path):
+        """Metrics, image and swatches for one analyzed pair."""
+        self._show_metrics(analyzer)
+        capture_date, capture_time = self._extract_datetime_from_path(orig_path)
+        self._display_analysis(analyzer, capture_date, capture_time)
 
 
     # ******************************************************************************************************************
@@ -340,7 +435,7 @@ class ROIAnalyzerTab(QWidget):
     def on_filmstrip_item_clicked(self, item: QListWidgetItem):
         """
         When a thumbnail is clicked, re-run ROI analysis on that image/mask pair
-        and update label_displayImages with the composite plot + top-3 swatches.
+        and update the metrics, the image and the color swatches.
         """
         # Retrieve the index we stored in populate_filmstrip
         idx = item.data(Qt.UserRole)
@@ -354,17 +449,7 @@ class ROIAnalyzerTab(QWidget):
             QMessageBox.warning(self, "ROI Analyzer", f"Could not analyze this image:\n{e}")
             return
 
-        # ─── populate metric fields ───
-        self.lineEdit_intensity.setText(f"{analyzer.roi_intensity:.2f}")
-        self.lineEdit_entropy.setText(f"{analyzer.roi_entropy:.4f}")
-        self.lineEdit_Texture.setText(f"{analyzer.roi_texture:.4f}")
-        self.lineEdit_GLI.setText(f"{analyzer.mean_gli:.6f}")
-        self.lineEdit_GCC.setText(f"{analyzer.mean_gcc:.6f}")
-
-        self._update_texture_fields(analyzer)
-
-        capture_date, capture_time = self._extract_datetime_from_path(orig_path)
-        self._display_analysis(analyzer, capture_date, capture_time)
+        self._show_analysis(analyzer, orig_path)
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
@@ -507,17 +592,7 @@ class ROIAnalyzerTab(QWidget):
             QMessageBox.warning(self, "ROI Analyzer", f"Could not analyze this image:\n{e}")
             return
 
-        # ─── populate metric fields ───
-        self.lineEdit_intensity.setText(f"{analyzer.roi_intensity:.2f}")
-        self.lineEdit_entropy.setText(f"{analyzer.roi_entropy:.4f}")
-        self.lineEdit_Texture.setText(f"{analyzer.roi_texture:.4f}")
-        self.lineEdit_GLI.setText(f"{analyzer.mean_gli:.6f}")
-        self.lineEdit_GCC.setText(f"{analyzer.mean_gcc:.6f}")
-
-        self._update_texture_fields(analyzer)
-
-        capture_date, capture_time = self._extract_datetime_from_path(orig_path)
-        self._display_analysis(analyzer, capture_date, capture_time)
+        self._show_analysis(analyzer, orig_path)
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
