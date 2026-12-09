@@ -18,7 +18,8 @@ from torch.utils.data import DataLoader
 from torch.optim.lr_scheduler import ReduceLROnPlateau
 from transformers import SegformerForSemanticSegmentation
 
-from appcore.ml_core.coco_segmentation_datasets import MultiCocoTargetDataset
+from appcore.ml_core.coco_segmentation_datasets import MultiCocoTargetDataset, SizeGroupedBatchSampler
+from appcore.ml_core import segformer_sizing
 from appcore.ml_core.lora_segmentation_losses import (BinaryDiceLoss, MultiClassDiceLoss,
                                                           FocalLoss, TverskyLoss)
 from appcore.QProgressWheel import QProgressWheel
@@ -29,6 +30,7 @@ import torchvision.transforms.functional as TF
 from appcore.ml_core.segformer_errors import SegFormerError
 from appcore.ml_core import device_utils
 from appcore.ml_core.segformer_inference_engine import ARGMAX_EQUIVALENT_THRESHOLD
+from appcore.ml_core.augmentation import AUGMENTATION_KEYS
 
 # ======================================================================================================================
 # ======================================================================================================================
@@ -104,7 +106,10 @@ class SegFormerConfig:
     ann_path: str = ""
     categories: Optional[List[str]] = field(default_factory=list)
     target_category_name: str = ""
-    image_size: int = 512
+    # Largest long side (px) an image is given to SegFormer at; the aspect ratio is
+    # kept and smaller images are not enlarged (segformer_sizing).
+    input_size: int = field(
+        default_factory=lambda: ModelConfigManager.get_default("segformer_input_size"))
     backbone_size: str = "b0"   # one of b0..b5; selects segformer-{size}-finetuned-cityscapes-1024-1024
     loss_function: str = "ce_dice"   # ce_dice | ce_focal | ce_tversky | focal | tversky | dice
     tversky_alpha: float = 0.5       # FP penalty (Tversky/Focal-Tversky)
@@ -163,13 +168,22 @@ class SegFormerConfig:
     # Multi-class support
     target_class_id: int = 1  # Which class to evaluate/visualize (for multi-class datasets)
     
-    # Data augmentation (for training only)
-    use_augmentation: bool = True
-    aug_horizontal_flip: float = 0.5  # Probability of horizontal flip
-    aug_vertical_flip: float = 0.5    # Probability of vertical flip
-    aug_rotation: float = 15.0        # Max rotation degrees (+/-)
-    aug_brightness: float = 0.2       # Brightness adjustment range
-    aug_contrast: float = 0.2         # Contrast adjustment range
+    # Data augmentation (for training only). Defaults from ModelConfigManager;
+    # augmentation_percent of the training images are augmented each epoch.
+    use_augmentation: bool = field(
+        default_factory=lambda: ModelConfigManager.get_default("use_augmentation"))
+    augmentation_percent: float = field(
+        default_factory=lambda: ModelConfigManager.get_default("augmentation_percent"))
+    aug_horizontal_flip: float = field(                   # Probability of horizontal flip
+        default_factory=lambda: ModelConfigManager.get_default("aug_horizontal_flip"))
+    aug_vertical_flip: float = field(                     # Probability of vertical flip
+        default_factory=lambda: ModelConfigManager.get_default("aug_vertical_flip"))
+    aug_rotation: float = field(                          # Max rotation degrees (+/-)
+        default_factory=lambda: ModelConfigManager.get_default("aug_rotation"))
+    aug_brightness: float = field(                        # Brightness adjustment range
+        default_factory=lambda: ModelConfigManager.get_default("aug_brightness"))
+    aug_contrast: float = field(                          # Contrast adjustment range
+        default_factory=lambda: ModelConfigManager.get_default("aug_contrast"))
 
     # Timestamp — passed in from ml_model_training so graph filenames match output folder
     formatted_time: str = ""
@@ -721,6 +735,8 @@ class SegFormerTrainer:
                 "lr_scheduler_enabled": bool(self.cfg.lr_scheduler_enabled),
                 "lr_scheduler_patience": int(self.cfg.lr_scheduler_patience),
                 "val_split": getattr(self.cfg, "val_split", None),
+                "segformer_input_size": int(self.cfg.input_size),
+                **{k: getattr(self.cfg, k) for k in AUGMENTATION_KEYS},
             },
             val_best_threshold=self._f1_optimal_threshold(),
             platform=device_utils.platform_info(
@@ -757,6 +773,8 @@ class SegFormerTrainer:
             "epochs": epochs,
             "num_classes": getattr(model.config, "num_labels", None),
             "backbone_size": str(getattr(self.cfg, "backbone_size", "b0")).lower(),
+            segformer_sizing.CKPT_INPUT_SIZE: int(self.cfg.input_size),
+            segformer_sizing.CKPT_SIZE_RULE: segformer_sizing.SIZE_RULE_KEEP_ASPECT,
             "lora_config": getattr(self, "_lora_config", None),
             "use_lora": bool(getattr(self, "_use_lora", False)),
             "val_loss": val_loss,
@@ -765,6 +783,7 @@ class SegFormerTrainer:
             "target_category_name": target_category_name,
             "base_model": "segformer",
             "val_best_threshold": val_best_threshold,
+            "augmentation": {k: getattr(self.cfg, k) for k in AUGMENTATION_KEYS},
         }
 
         # If this is a final save or no val_iou provided, use simple naming
@@ -882,11 +901,15 @@ class SegFormerTrainer:
               optimizer: Optional[torch.optim.Optimizer] = None,
               categories: Optional[List[str]] = None,
               site_name: str = "segformer",
-              lora_config: Optional[dict] = None):
+              lora_config: Optional[dict] = None,
+              split_images: Optional[dict] = None):
         """
         Train loop that accepts an externally provided model and optimizer.
         - If model is None, builds a plain binary SegFormer.
         - If optimizer is None, uses AdamW on all model params (no LoRA assumption).
+        - split_images: optional {"train": [paths], "val": [paths]}. When given, these
+          exact images are used instead of the dataset's own split (the SegFormer ->
+          SAM2 cascade passes the SAM2 split so both models use the same images).
 
         Raises SegFormerError when training cannot run or fails. The training
         graphs and report are produced only when at least one validation epoch
@@ -910,9 +933,13 @@ class SegFormerTrainer:
 
         try:
             train_ds = MultiCocoTargetDataset(image_dirs, ann_paths, self.cfg.target_category_name,
-                                              self.cfg.image_size, split="train", cfg=self.cfg)
+                                              self.cfg.input_size, split="train", cfg=self.cfg,
+                                              include_images=(split_images or {}).get("train"))
             val_ds = MultiCocoTargetDataset(image_dirs, ann_paths, self.cfg.target_category_name,
-                                            self.cfg.image_size, split="val")
+                                            self.cfg.input_size, split="val",
+                                            include_images=(split_images or {}).get("val"))
+            train_sizes = train_ds.model_input_sizes()
+            val_sizes = val_ds.model_input_sizes()
         except SegFormerError:
             raise
         except Exception as e:
@@ -927,15 +954,25 @@ class SegFormerTrainer:
                 f"{self.num_val_images} image(s) for category '{self.cfg.target_category_name}'. "
                 f"Both sets need at least one image.")
 
+        # Images keep their aspect ratio, so folders from different cameras can give
+        # different input sizes. Each batch holds images of one size.
+        for name, sizes in (("Training", train_sizes), ("Validation", val_sizes)):
+            counts = {}
+            for size in sizes:
+                counts[size] = counts.get(size, 0) + 1
+            listed = ", ".join(f"{w} x {h} ({n})" for (w, h), n in sorted(counts.items()))
+            print(f"[SegFormer] {name} input sizes: {listed}")
+
         g = torch.Generator().manual_seed(self.cfg.seed)
         train_loader = DataLoader(
-            train_ds, batch_size=self.cfg.batch_size, shuffle=True,
+            train_ds, batch_sampler=SizeGroupedBatchSampler(train_sizes, self.cfg.batch_size,
+                                                            shuffle=True, generator=g),
             num_workers=self.cfg.num_workers, pin_memory=device_utils.pin_memory_supported(self.cfg.device),
-            generator=g, worker_init_fn=_worker_init_fn,
+            worker_init_fn=_worker_init_fn,
             persistent_workers=(self.cfg.num_workers > 0),
         )
         val_loader = DataLoader(
-            val_ds, batch_size=self.cfg.batch_size, shuffle=False,
+            val_ds, batch_sampler=SizeGroupedBatchSampler(val_sizes, self.cfg.batch_size, shuffle=False),
             num_workers=self.cfg.num_workers, pin_memory=device_utils.pin_memory_supported(self.cfg.device),
             worker_init_fn=_worker_init_fn, persistent_workers=(self.cfg.num_workers > 0),
         )

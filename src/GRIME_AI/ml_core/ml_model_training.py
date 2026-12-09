@@ -124,8 +124,9 @@ class MLModelTraining:
     def Model_Training_Dispatcher(self, cfg=None, mode="sam2"):
         """
         Unified training entry point.
-        mode: "sam2" or "maskrcnn"
+        mode: "sam2", "segformer", "cascade", "yolo" or "maskrcnn"
         - "sam2": run SAM2 training (Hydra + predictor + train_sam loop)
+        - "cascade": train SegFormer and SAM2 on one split (cascade_trainer.py)
         - "maskrcnn": run Mask R-CNN training with graphs + checkpoints
         """
 
@@ -189,81 +190,27 @@ class MLModelTraining:
 
                 # BUILD CATEGORIES AND UPDATE CONFIG
                 self.categories = self.build_unique_categories(self.all_annotations)
-                target_category_name = self._segformer_target_category()
-                cfg = SegFormerConfig(
-                    images_dir="",
-                    ann_path="",
-                    num_epochs=self.num_epochs,
-                    batch_size=self.site_config.get(
-                        'batch_size', ModelConfigManager.get_default('batch_size')),
-                    backbone_size=self.site_config.get(
-                        'backbone_size', ModelConfigManager.get_default('backbone_size')),
-                    loss_function=self.site_config.get(
-                        'loss_function', ModelConfigManager.get_default('loss_function')),
-                    tversky_alpha=self.site_config.get('tversky_alpha', 0.5),
-                    tversky_beta=self.site_config.get('tversky_beta', 0.5),
-                    focal_gamma=self.site_config.get('focal_gamma', 2.0),
-                    use_augmentation=self.site_config.get('use_augmentation', False),
-                    aug_horizontal_flip=self.site_config.get('aug_horizontal_flip', 0.5),
-                    aug_vertical_flip=self.site_config.get('aug_vertical_flip', 0.0),
-                    aug_rotation=self.site_config.get('aug_rotation', 15.0),
-                    aug_brightness=self.site_config.get('aug_brightness', 0.2),
-                    aug_contrast=self.site_config.get('aug_contrast', 0.2),
-                    lr=(self.learning_rates[0] if self.learning_rates
-                        else ModelConfigManager.get_default('learningRates')[0]),
-                    weight_decay=self.weight_decay,
-                    num_workers=self.site_config.get('num_workers', SegFormerConfig.num_workers),
-                    early_stopping=self.early_stopping,
-                    patience=self.patience,
-                    improvement_threshold_sigmas=self.site_config.get(
-                        'improvement_threshold_sigmas',
-                        ModelConfigManager.get_default('improvement_threshold_sigmas')),
-                    max_best_checkpoints=self.max_best_checkpoints,
-                    lr_scheduler_enabled=self.site_config.get(
-                        'lr_scheduler_enabled', ModelConfigManager.get_default('lr_scheduler_enabled')),
-                    lr_scheduler_factor=self.site_config.get(
-                        'lr_scheduler_factor', ModelConfigManager.get_default('lr_scheduler_factor')),
-                    lr_scheduler_patience=self.site_config.get(
-                        'lr_scheduler_patience', ModelConfigManager.get_default('lr_scheduler_patience')),
-                    lr_scheduler_min_lr=self.site_config.get(
-                        'lr_scheduler_min_lr', ModelConfigManager.get_default('lr_scheduler_min_lr')),
-                    num_val_overlays=self.site_config.get(
-                        'validation_overlay_samples',
-                        ModelConfigManager.get_default('validation_overlay_samples')),
-                    validation_overlay_mode=self.site_config.get(
-                        'validation_overlay_mode',
-                        ModelConfigManager.get_default('validation_overlay_mode')),
-                    validation_overlay_interval=self.site_config.get(
-                        'validation_overlay_interval',
-                        ModelConfigManager.get_default('validation_overlay_interval')),
-                    categories=self.categories,
-                    target_category_name=target_category_name,
-                    output_dir=self.model_output_folder,
-                    formatted_time=self.formatted_time,
-                    site_name=self.site_name,
-                )
-
-                # LoRA settings saved by the Training tab (or set in the Site
-                # Config Editor / CLI), defaulting through the schema.
-                _D = ModelConfigManager.get_default
-                use_lora = bool(self.site_config.get('use_lora', _D('use_lora')))
-                lora_target_modules = list(
-                    self.site_config.get('lora_target_modules', _D('lora_target_modules')) or [])
-                if use_lora and not lora_target_modules:
-                    raise SegFormerError("Use LoRA is on, but no LoRA target modules are selected. "
-                                         "Select at least one of Query, Key or Value.")
+                cfg, lora_kwargs = self.build_segformer_setup()
 
                 print("Begin SegFormer Training...")
-                self.run_segformer(self.all_folders, self.all_annotations, cfg,
-                              use_lora=use_lora,
-                              lora_target_modules=lora_target_modules,
-                              modules_to_save=["decode_head.classifier"],
-                              lora_rank=self.site_config.get('lora_rank', _D('lora_rank')),
-                              lora_alpha=self.site_config.get('lora_alpha', _D('lora_alpha')),
-                              lora_dropout=self.site_config.get('lora_dropout', _D('lora_dropout')))
+                self.run_segformer(self.all_folders, self.all_annotations, cfg, **lora_kwargs)
                 print("Completed SegFormer Training...")
             except Exception as e:
                 return self._segformer_failed(e)
+
+        # --------------------------------------------------------------------
+        #   SegFormer -> SAM2 cascade   ---   SegFormer -> SAM2 cascade
+        # --------------------------------------------------------------------
+        elif mode.lower() == "cascade":
+            from appcore.ml_core.cascade_trainer import CascadeTrainer
+            try:
+                trainer = CascadeTrainer(self.cfg, parent_widget=self.parent_widget,
+                                         site_config=self.site_config)
+                trainer.run_training_pipeline()
+            except Exception as e:
+                return self._cascade_failed(e)
+            # The cascade does not use the blob filter, so main.py shows no blob prompt for it.
+            return trainer
 
         # -------------------------------
         # Mask R-CNN BRANCH
@@ -334,6 +281,86 @@ class MLModelTraining:
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
+    def build_segformer_setup(self):
+        """
+        SegFormerConfig and LoRA keyword arguments for run_segformer(), from
+        self.site_config. Needs self.categories and self.model_output_folder.
+        Used by the SegFormer branch of the dispatcher and by the SegFormer -> SAM2
+        cascade, so both train SegFormer with the same settings.
+        """
+        from appcore.ml_core.segformer_trainer import SegFormerConfig
+        from appcore.ml_core.augmentation import augmentation_settings
+        target_category_name = self._segformer_target_category()
+        cfg = SegFormerConfig(
+            images_dir="",
+            ann_path="",
+            num_epochs=self.num_epochs,
+            batch_size=self.site_config.get(
+                'batch_size', ModelConfigManager.get_default('batch_size')),
+            backbone_size=self.site_config.get(
+                'backbone_size', ModelConfigManager.get_default('backbone_size')),
+            input_size=int(self.site_config.get(
+                'segformer_input_size', ModelConfigManager.get_default('segformer_input_size'))),
+            loss_function=self.site_config.get(
+                'loss_function', ModelConfigManager.get_default('loss_function')),
+            tversky_alpha=self.site_config.get('tversky_alpha', 0.5),
+            tversky_beta=self.site_config.get('tversky_beta', 0.5),
+            focal_gamma=self.site_config.get('focal_gamma', 2.0),
+            **augmentation_settings(self.site_config),
+            lr=(self.learning_rates[0] if self.learning_rates
+                else ModelConfigManager.get_default('learningRates')[0]),
+            weight_decay=self.weight_decay,
+            num_workers=self.site_config.get('num_workers', SegFormerConfig.num_workers),
+            early_stopping=self.early_stopping,
+            patience=self.patience,
+            improvement_threshold_sigmas=self.site_config.get(
+                'improvement_threshold_sigmas',
+                ModelConfigManager.get_default('improvement_threshold_sigmas')),
+            max_best_checkpoints=self.max_best_checkpoints,
+            lr_scheduler_enabled=self.site_config.get(
+                'lr_scheduler_enabled', ModelConfigManager.get_default('lr_scheduler_enabled')),
+            lr_scheduler_factor=self.site_config.get(
+                'lr_scheduler_factor', ModelConfigManager.get_default('lr_scheduler_factor')),
+            lr_scheduler_patience=self.site_config.get(
+                'lr_scheduler_patience', ModelConfigManager.get_default('lr_scheduler_patience')),
+            lr_scheduler_min_lr=self.site_config.get(
+                'lr_scheduler_min_lr', ModelConfigManager.get_default('lr_scheduler_min_lr')),
+            num_val_overlays=self.site_config.get(
+                'validation_overlay_samples',
+                ModelConfigManager.get_default('validation_overlay_samples')),
+            validation_overlay_mode=self.site_config.get(
+                'validation_overlay_mode',
+                ModelConfigManager.get_default('validation_overlay_mode')),
+            validation_overlay_interval=self.site_config.get(
+                'validation_overlay_interval',
+                ModelConfigManager.get_default('validation_overlay_interval')),
+            categories=self.categories,
+            target_category_name=target_category_name,
+            output_dir=self.model_output_folder,
+            formatted_time=self.formatted_time,
+            site_name=self.site_name,
+        )
+
+        # LoRA settings saved by the Training tab (or set in the Site
+        # Config Editor / CLI), defaulting through the schema.
+        _D = ModelConfigManager.get_default
+        use_lora = bool(self.site_config.get('use_lora', _D('use_lora')))
+        lora_target_modules = list(
+            self.site_config.get('lora_target_modules', _D('lora_target_modules')) or [])
+        if use_lora and not lora_target_modules:
+            raise SegFormerError("Use LoRA is on, but no LoRA target modules are selected. "
+                                 "Select at least one of Query, Key or Value.")
+
+        lora_kwargs = dict(use_lora=use_lora,
+                           lora_target_modules=lora_target_modules,
+                           modules_to_save=["decode_head.classifier"],
+                           lora_rank=self.site_config.get('lora_rank', _D('lora_rank')),
+                           lora_alpha=self.site_config.get('lora_alpha', _D('lora_alpha')),
+                           lora_dropout=self.site_config.get('lora_dropout', _D('lora_dropout')))
+        return cfg, lora_kwargs
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
     def _create_model_output_folder(self, mode):
         """<Models>/<mode>/<training start time>_<site> (under the active recipe's Models folder, if set)."""
         try:
@@ -388,6 +415,22 @@ class MLModelTraining:
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
+    def _cascade_failed(self, error):
+        """Report why cascade training stopped. In the GUI this shows a dialog; from the CLI the error is raised."""
+        import traceback
+        traceback.print_exception(type(error), error, error.__traceback__)
+        msg = f"SegFormer -> SAM2 training stopped.\n\n{type(error).__name__}: {error}"
+        print(f"[{self.className}] {msg}")
+        device_utils.empty_cache()
+
+        from PyQt5.QtWidgets import QApplication, QMessageBox
+        if QApplication.instance() is None:
+            raise error
+        QMessageBox.critical(None, "SegFormer -> SAM2 Training Error", msg)
+        return None
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
     def run_segformer(self, image_dirs, ann_paths, cfg: "SegFormerConfig",
                       use_lora: bool = False,
                       lora_target_modules=None,
@@ -396,15 +439,20 @@ class MLModelTraining:
                       site_name_lora=None,
                       lora_rank=None,
                       lora_alpha=None,
-                      lora_dropout=None):
+                      lora_dropout=None,
+                      split_images=None):
         """
         Compose SegFormer training with optional LoRA wrapping.
         - Builds base SegFormer via SegFormerTrainer.
         - Optionally wraps with GeneralLoRAWrapper.
         - Trains using SegFormerTrainer with the correct optimizer.
+        - split_images: optional {"train": [...], "val": [...]} image paths to use
+          instead of the dataset's own split (SegFormer -> SAM2 cascade).
+        The trainer is kept in self.segformer_trainer for its checkpoint list.
         """
         from appcore.ml_core.segformer_trainer import SegFormerTrainer
         trainer = SegFormerTrainer(cfg, parent_widget=self.parent_widget)
+        self.segformer_trainer = trainer
 
         # Graphs, report and checkpoints are named for the site being trained.
         site_name_plain = site_name_plain or cfg.site_name
@@ -434,7 +482,7 @@ class MLModelTraining:
                 image_dirs, ann_paths,
                 model=model, optimizer=optimizer,
                 categories=cfg.categories, site_name=site_name_lora,
-                lora_config=lora_config
+                lora_config=lora_config, split_images=split_images
             )
             # Optionally save adapters: lora.save_adapters(cfg.output_dir)
             return trained
@@ -442,7 +490,8 @@ class MLModelTraining:
         trained = trainer.train(
             image_dirs, ann_paths,
             model=base_model, optimizer=None,
-            categories=cfg.categories, site_name=site_name_plain
+            categories=cfg.categories, site_name=site_name_plain,
+            split_images=split_images
         )
 
         return trained

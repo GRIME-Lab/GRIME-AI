@@ -7229,14 +7229,19 @@ class MainWindow(QMainWindow):
         CONFIG_FILENAME = "site_config.json"
         site_configuration_file = os.path.normpath(os.path.join(settings_folder, CONFIG_FILENAME))
 
-        # Show the GRIME AI logo splash (the startup splash, with its glowing
-        # border) while the ML dialog loads. It runs in its own process, so the
-        # glow keeps animating while this process is busy building the dialog.
-        from appcore.SplashScreen import FADE_NONE
-        _splash_dir = Path(__file__).resolve().parent / "resources" / "splash_screens"
-        _splash = SplashScreen(image_path=os.path.join(_splash_dir, APP_LOGO_FILENAME),
+        # Show the ML Image Processing splash (Deep Learning brain icon, GRIME AI
+        # logo, title and a moving progress bar) while the ML dialog loads. It runs
+        # in its own process, so it keeps animating while this process is busy
+        # building the dialog.
+        from appcore.SplashScreen import FADE_NONE, LAYOUT_CARD
+        _resources = Path(__file__).resolve().parent / "resources"
+        _splash = SplashScreen(image_path=os.path.join(_resources, "splash_screens", APP_LOGO_FILENAME),
+                               icon_path=os.path.join(_resources, "toolbar_icons", "Green Brain Icon.png"),
+                               title="ML Image Processing",
+                               message="Starting AI training, segmentation, and AI-based image analysis\u2026",
+                               strVersion=f"{APP_DISPLAY_NAME} {SW_VERSION}",
                                fade_mode=FADE_NONE,
-                               message="Loading ML Image Processing...")
+                               layout=LAYOUT_CARD)
         _splash.show()
 
         try:
@@ -10105,8 +10110,8 @@ def my_main():
     segment_parser.add_argument('--folder',         required=False, default=None,
                                 help='Path to a folder of images')
     segment_parser.add_argument('--output',         required=True,  help='Output folder for results')
-    segment_parser.add_argument('--mode',           required=True,  choices=['sam2', 'segformer'],
-                                help='Segmentation model type: sam2 or segformer')
+    segment_parser.add_argument('--mode',           required=True,  choices=['sam2', 'segformer', 'cascade'],
+                                help='Segmentation model type: sam2, segformer, or cascade (SegFormer -> SAM2)')
     segment_parser.add_argument('--category-id',   type=int, default=1,
                                 help='Label category ID to segment (default: 1)')
     segment_parser.add_argument('--category-name', default='Vegetation',
@@ -10176,8 +10181,8 @@ def my_main():
                                    "train_model.TRAINING_CATEGORIES. Accepts 'id - name' "
                                    "(e.g. '1 - water'), a bare name, or a bare id. "
                                    "Required when the config does not already specify one.")
-    train_parser.add_argument('--mode',   required=True, choices=['sam2', 'segformer'],
-                              help='Model type to train: sam2 or segformer')
+    train_parser.add_argument('--mode',   required=True, choices=['sam2', 'segformer', 'cascade'],
+                              help='Model type to train: sam2, segformer, or cascade (SegFormer -> SAM2)')
     train_parser.add_argument('--validation-overlay-mode',
                               dest='validation_overlay_mode',
                               required=False, default=None,
@@ -10619,7 +10624,7 @@ def run_cli(args):
         generator.generate_annotations()
 
     elif args.command == 'segment':
-        from appcore.cli_segment import run_sam2, run_segformer
+        from appcore.cli_segment import run_sam2, run_segformer, run_cascade
 
         # Validate inputs
         if not os.path.isfile(args.model):
@@ -10666,6 +10671,8 @@ def run_cli(args):
             run_sam2(args, device, category, progressBar=None)
         elif args.mode == 'segformer':
             run_segformer(args, device, category, progressBar=None)
+        elif args.mode == 'cascade':
+            run_cascade(args, device, category, progressBar=None)
 
         print(f"[{APP_DISPLAY_NAME}] Segmentation complete.")
 
@@ -10758,9 +10765,10 @@ def run_cli(args):
             print(f"[{APP_DISPLAY_NAME}] Label:         {current_label}")
 
         # Build the SAM2 model config headlessly (the GUI path uses
-        # @hydra.main); SegFormer does not need a Hydra cfg.
+        # @hydra.main); SegFormer does not need a Hydra cfg. The cascade
+        # trains SAM2 too, so it gets the same cfg.
         cfg = None
-        if args.mode == 'sam2':
+        if args.mode in ('sam2', 'cascade'):
             import importlib.util
             from hydra import compose, initialize_config_dir
             from hydra.core.global_hydra import GlobalHydra
@@ -11338,8 +11346,8 @@ def train_main(cfg: DictConfig) -> None:
         # FETCH ANY DATA WE NEED FROM THE MACHINE LEARNING DIALOG
         selected_training_model = hyperparameterDlg.get_selected_training_model()
 
-        # WE ONLY USE HYDRA WITH SEGMENT ANYTHING MODEL (SAM, SAM2)
-        if selected_training_model.lower() in ("sam", "sam2"):
+        # WE ONLY USE HYDRA WITH SEGMENT ANYTHING MODEL (SAM, SAM2, and the SegFormer -> SAM2 cascade)
+        if selected_training_model.lower() in ("sam", "sam2", "cascade"):
             print("Config path:", myconfig_path)
             print("Config name:", myconfig_name)
 
@@ -11370,7 +11378,8 @@ def train_main(cfg: DictConfig) -> None:
             pass
 
         # Prompt user about suggested blob radius if available
-        # Blob-radius prompt applies to SAM2 only.
+        # Blob-radius prompt applies to SAM2 only. The SegFormer -> SAM2 cascade
+        # does not use the blob filter (it keeps SAM2 regions inside the SegFormer mask).
         if trainer is not None and selected_training_model.lower() in ("sam", "sam2"):
             try:
                 hyperparameterDlg.training_tab.prompt_blob_radius_update(trainer)

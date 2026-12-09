@@ -288,13 +288,38 @@ def masked_fourier(gray, mask, rings):
     return list(fft_radial_profile(region, num_bins=int(rings)))
 
 
+def texture_features(gray, mask, settings=None) -> dict:
+    """
+    The texture features enabled in the settings, computed inside mask. Keys are
+    the enabled methods only:
+        "glcm"    {property: value}
+        "gabor"   {frequency: (mean, variance)}
+        "lbp"     [bin values]
+        "wavelet" {(level, band): variance}
+        "fourier" [ring values]
+    """
+    t = merged_settings(settings)["texture"]
+    out = {}
+    if t["glcm"]["enabled"]:
+        out["glcm"] = masked_glcm(gray, mask, t["glcm"]["distance"])
+    if t["gabor"]["enabled"]:
+        out["gabor"] = masked_gabor(gray, mask, t["gabor"]["frequencies"])
+    if t["lbp"]["enabled"]:
+        out["lbp"] = masked_lbp(gray, mask, t["lbp"]["points"], t["lbp"]["radius"])
+    if t["wavelet"]["enabled"]:
+        out["wavelet"] = masked_wavelet(gray, mask, t["wavelet"]["wavelet"], t["wavelet"]["levels"])
+    if t["fourier"]["enabled"]:
+        out["fourier"] = masked_fourier(gray, mask, t["fourier"]["rings"])
+    return out
+
+
 # ======================================================================================================================
 # Extractor
 # ======================================================================================================================
 BASE_COLUMNS = [
     "Image Path", "Mask Path", "Capture Date", "Capture Time",
     "Clustering Method", "Clustering Params",
-    "ROI Intensity", "ROI Entropy", "ROI Texture", "Mean GLI", "Mean GCC",
+    "ROI Intensity", "ROI Entropy", "ROI Edge Strength", "Mean GLI", "Mean GCC",
     "GLCM Contrast", "GLCM Homogeneity", "GLCM Correlation",
     "ROI Pixel Count", "ROI Area", "Image Height", "Image Width",
     "Image Total Pixels", "ROI Area Percentage",
@@ -365,9 +390,9 @@ class RoiFeatureExtractor:
         gray = cv2.cvtColor(a.image, cv2.COLOR_BGR2GRAY)
         mask = a.mask_bin > 0
         t = self.settings["texture"]
+        tex = texture_features(gray, mask, self.settings)
 
-        glcm = (masked_glcm(gray, mask, t["glcm"]["distance"]) if t["glcm"]["enabled"]
-                else {p: None for p in GLCM_PROPERTIES})
+        glcm = tex.get("glcm", {p: None for p in GLCM_PROPERTIES})
 
         row = [
             _fmt(a.roi_intensity, 2), _fmt(a.roi_entropy, 4), _fmt(a.roi_texture, 4),
@@ -384,17 +409,16 @@ class RoiFeatureExtractor:
         for triple in fixed(a.dominant_hsv_list) + fixed(a.dominant_rgb_list):
             row += [_fmt(v, 4) for v in triple]
 
-        if t["gabor"]["enabled"]:
-            for f, (mean, var) in masked_gabor(gray, mask, t["gabor"]["frequencies"]).items():
+        if "gabor" in tex:
+            for f, (mean, var) in tex["gabor"].items():
                 row += [_fmt(mean, 4), _fmt(var, 4)]
-        if t["lbp"]["enabled"]:
-            row += [_fmt(v, 6) for v in masked_lbp(gray, mask, t["lbp"]["points"], t["lbp"]["radius"])]
-        if t["wavelet"]["enabled"]:
-            wv = masked_wavelet(gray, mask, t["wavelet"]["wavelet"], t["wavelet"]["levels"])
-            row += [_fmt(wv[(lvl, b)], 4)
+        if "lbp" in tex:
+            row += [_fmt(v, 6) for v in tex["lbp"]]
+        if "wavelet" in tex:
+            row += [_fmt(tex["wavelet"][(lvl, b)], 4)
                     for lvl in range(1, int(t["wavelet"]["levels"]) + 1) for b in WAVELET_BANDS]
-        if t["fourier"]["enabled"]:
-            row += [_fmt(v, 6) for v in masked_fourier(gray, mask, t["fourier"]["rings"])]
+        if "fourier" in tex:
+            row += [_fmt(v, 6) for v in tex["fourier"]]
         return row
 
 

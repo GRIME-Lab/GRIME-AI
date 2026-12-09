@@ -8,9 +8,10 @@
 # License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
 
 """dialogs/ML_image_processing/roi_analyzer_tab.py: the ROI Analyzer tab. The images folder (typed, browsed or
-saved), image and mask pairs in the filmstrip, thumbnails loaded in batches, analyzing a pair (metric fields,
-GLCM texture, images, overlay, color swatches), the feature options, and exporting ROI features to CSV and Excel with
-optional NWIS sensor correlation and the sensor analysis report.
+saved), image and mask pairs in the filmstrip, thumbnails loaded in batches, analyzing a pair (the metrics shown
+follow the feature options, the zoomable image and its Display choice, the tinted mask overlay, the color swatches),
+the feature options, and exporting ROI features to CSV and Excel with optional NWIS sensor correlation and the sensor
+analysis report.
 
 Runs offscreen in a temporary GRIME-AI folder with the real ROI analyzer on small generated image and mask pairs. The
 progress wheel, message boxes, file pickers, the sensor correlator and the option dialogs are stand-ins.
@@ -201,37 +202,86 @@ def test_thumbnails_load_in_batches(make_tab, tmp_path):
 # ----------------------------------------------------------------------------------------------------------------------
 # Analyzing a pair
 # ----------------------------------------------------------------------------------------------------------------------
+def metric_texts(tab):
+    return {k: f.text() for k, f in tab.metric_fields.items()}
+
+
 def test_analyze_fills_metrics_and_images(make_tab, tmp_path):
-    folder = pair_folder(tmp_path / "imgs", overlay=True)
+    folder = pair_folder(tmp_path / "imgs")
     tab = make_tab()
     tab.lineEdit_ROI_images_folder.setText(folder)
     tab.resize(900, 700)
+    tab.show()
     tab.pushButton_analyze.click()
-    for field in ("lineEdit_intensity", "lineEdit_entropy", "lineEdit_Texture", "lineEdit_GLI", "lineEdit_GCC",
-                  "lineEdit_glcm_contrast", "lineEdit_glcm_homogeneity", "lineEdit_glcm_correlation"):
-        assert getattr(tab, field).text() != "", field
-    assert len(tab._raw_pixmaps) == 3 and not tab.label_image_overlay.isHidden()
-    assert tab._capture_date is not None and tab.label_swatches.pixmap() is not None
-    assert tab.listWidget_filmstrip.count() == 2
+    texts = metric_texts(tab)
+    assert list(texts) == ["ROI Intensity", "ROI Entropy", "ROI Edge Strength", "Mean GLI", "Mean GCC",
+                           "GLCM Contrast", "GLCM Homogeneity", "GLCM Correlation"]
+    assert all(texts.values()) and tab.metric_charts == {}
+    assert sorted(tab._views) == ["original", "overlay", "segmented"] and tab.image_view.has_image()
+    assert tab._capture_date is not None and tab.listWidget_filmstrip.count() == 2
+    swatch = tab.label_swatches.pixmap()
+    assert swatch is not None and swatch.width() == tab.label_swatches.width() and swatch.height() == 40
+    tab.hide()
 
 
-def test_analyze_without_overlay_or_glcm(make_tab, tmp_path):
+def test_metrics_follow_the_feature_options(make_tab, tmp_path):
     change_settings(texture__glcm__enabled=False)
     folder = pair_folder(tmp_path / "imgs")
     tab = make_tab()
     tab.lineEdit_ROI_images_folder.setText(folder)
     tab.analyze_roi()
-    assert len(tab._raw_pixmaps) == 2 and tab.label_image_overlay.isHidden()
-    assert tab.lineEdit_glcm_contrast.text() == ""
+    assert list(metric_texts(tab)) == ["ROI Intensity", "ROI Entropy", "ROI Edge Strength", "Mean GLI", "Mean GCC"]
+    for method in ("glcm", "gabor", "lbp", "wavelet", "fourier"):
+        change_settings(**{f"texture__{method}__enabled": True})
+    change_settings(texture__fourier__rings=8)
+    tab.on_filmstrip_item_clicked(tab.listWidget_filmstrip.item(0))
+    texts = metric_texts(tab)
+    assert {"GLCM Contrast", "Gabor f=0.1 Mean", "Gabor f=0.3 Var", "Wavelet L2 cD Var"} <= set(texts)
+    assert all(texts.values())
+    lbp, fourier = tab.metric_charts["LBP"], tab.metric_charts["Fourier"]
+    assert lbp.names[0] == "LBP Bin 0" and len(lbp.values) == 10 and not lbp.log_scale
+    assert fourier.names[-1] == "Fourier Ring 8" and len(fourier.values) == 8 and fourier.log_scale
 
 
-def test_glcm_failure_leaves_fields_empty(make_tab, tmp_path, monkeypatch, capsys):
+def test_texture_failure_leaves_fields_empty(make_tab, tmp_path, monkeypatch, capsys):
     folder = pair_folder(tmp_path / "imgs")
     tab = make_tab()
-    monkeypatch.setattr(rt, "masked_glcm", lambda *a: (_ for _ in ()).throw(ValueError("empty")))
+    monkeypatch.setattr(rt, "texture_features", lambda *a: (_ for _ in ()).throw(ValueError("empty")))
     tab.lineEdit_ROI_images_folder.setText(folder)
     tab.analyze_roi()
-    assert tab.lineEdit_glcm_contrast.text() == "" and "GLCM computation failed: empty" in capsys.readouterr().out
+    texts = metric_texts(tab)
+    assert texts["GLCM Contrast"] == "" and texts["ROI Intensity"] != ""
+    assert "Texture features failed: empty" in capsys.readouterr().out
+
+
+def test_display_choice_keeps_zoom(make_tab, tmp_path):
+    folder = pair_folder(tmp_path / "imgs")
+    tab = make_tab()
+    tab.resize(900, 700)
+    tab.show()
+    tab.lineEdit_ROI_images_folder.setText(folder)
+    tab.analyze_roi()
+    assert tab.selected_view() == "segmented"
+    tab.image_view.zoom_by(2.0)
+    scale = tab.image_view.zoom_factor()
+    tab.radioButton_view_overlay.setChecked(True)
+    assert tab.selected_view() == "overlay" and tab.image_view.zoom_factor() == scale
+    tab.radioButton_view_original.setChecked(True)
+    assert tab.selected_view() == "original" and tab.image_view.zoom_factor() == scale
+    tab.listWidget_filmstrip.itemClicked.emit(tab.listWidget_filmstrip.item(1))
+    assert tab.image_view.zoom_factor() == scale and tab.image_view.is_zoomed()
+    tab.hide()
+
+
+def test_overlay_is_tinted_inside_the_mask_only():
+    rgb = np.full((4, 6, 3), 100, np.uint8)
+    mask = np.zeros((4, 6), np.uint8)
+    mask[:, :3] = 255
+    out = rt.tint_mask(rgb, mask)
+    assert (out[:, 3:] == 100).all() and not (out[:, :3] == 100).all()
+    assert tuple(out[0, 0]) == tuple(((1 - rt.OVERLAY_TINT_WEIGHT) * 100
+                                      + rt.OVERLAY_TINT_WEIGHT * np.array(rt.OVERLAY_TINT_RGB)).astype(np.uint8))
+    assert (rgb == 100).all()
 
 
 @pytest.mark.parametrize("folder, title, text", [("", "ROI Analyzer", "Please specify a folder path."),
@@ -298,7 +348,7 @@ def test_sensor_options_open_with_the_images_folder(make_tab, monkeypatch):
 def test_swatches_without_analysis(make_tab):
     tab = make_tab()
     tab._set_swatch_pixmap()
-    tab._refresh_images()
+    tab._refresh_image()
     tab.reject()
     assert tab.label_swatches.pixmap() is None or tab.label_swatches.pixmap().isNull()
 
