@@ -27,6 +27,43 @@ FADE_SNOW   = 'snow'    # random pixel blocks revealed gradually, then glow star
 ENV_FADE_MODE = 'APP_SPLASH_FADE_MODE'
 ENV_DONE_FILE = 'APP_SPLASH_DONE_FILE'
 ENV_MESSAGE   = 'APP_SPLASH_MESSAGE'
+ENV_LAYOUT    = 'APP_SPLASH_LAYOUT'
+ENV_ICON      = 'APP_SPLASH_ICON'
+ENV_TITLE     = 'APP_SPLASH_TITLE'
+
+# ======================================================================================================================
+# LAYOUTS
+#   LAYOUT_IMAGE: the startup splash (one image with a glowing border).
+#   LAYOUT_CARD:  a feature splash, e.g. ML Image Processing: icon on the left;
+#                 logo, title, message and a moving progress bar on the right;
+#                 the version line along the bottom.
+# ======================================================================================================================
+LAYOUT_IMAGE = 'image'
+LAYOUT_CARD  = 'card'
+
+# Card layout (pixels)
+CARD_WIDTH         = 640
+CARD_HEIGHT        = 360
+CARD_FONT          = 'Arial'
+CARD_TEXT_COLOR    = '#111111'
+CARD_ACCENT_COLOR  = '#2F6FA3'   # top band and progress bar
+CARD_BORDER_COLOR  = '#1F4F7A'
+CARD_TRACK_COLOR   = '#D5E2EE'   # progress bar track
+CARD_BAND_HEIGHT   = 6
+CARD_MARGIN_X      = 36
+CARD_MARGIN_TOP    = 28
+CARD_ICON_SIZE     = 150
+CARD_COLUMN_GAP    = 32
+CARD_ROW_GAP       = 12
+CARD_LOGO_HEIGHT   = 64
+CARD_TITLE_PX      = 26
+CARD_MESSAGE_PX    = 15
+CARD_FOOTER_PX     = 12
+CARD_FOOTER_MARGIN = 14
+CARD_BAR_HEIGHT    = 6
+CARD_BAR_FRACTION  = 0.4         # moving segment, as a share of the track
+CARD_BAR_PERIOD_MS = 1600        # one sweep across the track
+CARD_FRAME_MS      = 30          # animation timer
 
 # Optional message (e.g. "Loading ML Image Processing..."), drawn in black on a
 # strip added below the image, so it never covers the logo.
@@ -41,6 +78,136 @@ MESSAGE_PADDING_PX = 8
 # fade_mode and done_file communicated via environment variables — nothing extra in argv
 # so Qt never renders stray text on the splash image.
 # ======================================================================================================================
+def _build_card_splash(logo_path, icon_path, title, message, footer, done_file='', on_done=None):
+    """
+    The LAYOUT_CARD splash window (a QApplication must exist). A missing icon or
+    logo file leaves its space empty. When done_file appears the window closes
+    and on_done() is called.
+    """
+    from PyQt5.QtWidgets import QApplication, QWidget
+    from PyQt5.QtGui import QPixmap, QPainter, QFont, QColor, QPen
+    from PyQt5.QtCore import Qt, QTimer, QRect, QRectF, QElapsedTimer
+
+    icon = QPixmap(icon_path) if icon_path and os.path.exists(icon_path) else QPixmap()
+    logo = QPixmap(logo_path) if logo_path and os.path.exists(logo_path) else QPixmap()
+
+    def font(px, bold=False):
+        f = QFont(CARD_FONT)
+        f.setPixelSize(px)
+        f.setBold(bold)
+        return f
+
+    class CardSplash(QWidget):
+        def __init__(self):
+            super().__init__()
+            self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.SplashScreen)
+            self.resize(CARD_WIDTH, CARD_HEIGHT)
+            screen = QApplication.primaryScreen().geometry()
+            self.move(screen.x() + (screen.width() - CARD_WIDTH) // 2,
+                      screen.y() + (screen.height() - CARD_HEIGHT) // 2)
+            self._clock = QElapsedTimer()
+            self._clock.start()
+            self._anim = QTimer(self)
+            self._anim.timeout.connect(self.update)
+            self._anim.start(CARD_FRAME_MS)
+            self._done = QTimer(self)
+            self._done.timeout.connect(self._check_done)
+            self._done.start(100)
+
+        def _check_done(self):
+            if done_file and os.path.exists(done_file):
+                self.close()
+                if on_done:
+                    on_done()
+
+        def paintEvent(self, event):
+            p = QPainter(self)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            text = QColor(CARD_TEXT_COLOR)
+
+            p.fillRect(self.rect(), Qt.white)
+            p.fillRect(QRect(0, 0, CARD_WIDTH, CARD_BAND_HEIGHT), QColor(CARD_ACCENT_COLOR))
+            p.setPen(QPen(QColor(CARD_BORDER_COLOR), 1))
+            p.drawRect(QRect(0, 0, CARD_WIDTH - 1, CARD_HEIGHT - 1))
+
+            # Footer (version line) along the bottom
+            p.setFont(font(CARD_FOOTER_PX))
+            footer_h = p.fontMetrics().height()
+            footer_top = CARD_HEIGHT - CARD_FOOTER_MARGIN - footer_h
+            if footer:
+                p.setPen(text)
+                p.drawText(QRect(CARD_MARGIN_X, footer_top, CARD_WIDTH - 2 * CARD_MARGIN_X, footer_h),
+                           Qt.AlignLeft | Qt.AlignVCenter, footer)
+
+            # Body: icon left, text column right, centered vertically
+            body_top = CARD_BAND_HEIGHT + CARD_MARGIN_TOP
+            body_h = footer_top - body_top
+            col_x = CARD_MARGIN_X + CARD_ICON_SIZE + CARD_COLUMN_GAP
+            col_w = CARD_WIDTH - CARD_MARGIN_X - col_x
+
+            p.setFont(font(CARD_TITLE_PX, bold=True))
+            title_h = p.fontMetrics().height()
+            p.setFont(font(CARD_MESSAGE_PX))
+            msg_rect = p.fontMetrics().boundingRect(QRect(0, 0, col_w, 1000), Qt.TextWordWrap, message or "")
+            msg_h = msg_rect.height() if message else 0
+            col_h = (CARD_LOGO_HEIGHT + CARD_ROW_GAP + title_h + CARD_ROW_GAP + msg_h
+                     + CARD_ROW_GAP + CARD_BAR_HEIGHT)
+            y = body_top + max(0, (body_h - col_h) // 2)
+
+            if not icon.isNull():
+                scaled = icon.scaled(CARD_ICON_SIZE, CARD_ICON_SIZE, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                p.drawPixmap(CARD_MARGIN_X + (CARD_ICON_SIZE - scaled.width()) // 2,
+                             body_top + (body_h - scaled.height()) // 2, scaled)
+
+            if not logo.isNull():
+                scaled = logo.scaledToHeight(CARD_LOGO_HEIGHT, Qt.SmoothTransformation)
+                p.drawPixmap(col_x, y, scaled)
+            y += CARD_LOGO_HEIGHT + CARD_ROW_GAP
+
+            p.setPen(text)
+            p.setFont(font(CARD_TITLE_PX, bold=True))
+            p.drawText(QRect(col_x, y, col_w, title_h), Qt.AlignLeft | Qt.AlignVCenter, title or "")
+            y += title_h + CARD_ROW_GAP
+
+            if message:
+                p.setFont(font(CARD_MESSAGE_PX))
+                p.drawText(QRect(col_x, y, col_w, msg_h), Qt.AlignLeft | Qt.TextWordWrap, message)
+                y += msg_h + CARD_ROW_GAP
+
+            # Indeterminate progress bar: a segment sweeping across the track
+            radius = CARD_BAR_HEIGHT / 2.0
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(CARD_TRACK_COLOR))
+            p.drawRoundedRect(QRectF(col_x, y, col_w, CARD_BAR_HEIGHT), radius, radius)
+            seg_w = col_w * CARD_BAR_FRACTION
+            phase = (self._clock.elapsed() % CARD_BAR_PERIOD_MS) / CARD_BAR_PERIOD_MS
+            seg_x = col_x - seg_w + phase * (col_w + seg_w)
+            p.setClipRect(QRectF(col_x, y, col_w, CARD_BAR_HEIGHT))
+            p.setBrush(QColor(CARD_ACCENT_COLOR))
+            p.drawRoundedRect(QRectF(seg_x, y, seg_w, CARD_BAR_HEIGHT), radius, radius)
+            p.end()
+
+    return CardSplash()
+
+
+if __name__ == '__main__' and os.environ.get(ENV_LAYOUT) == LAYOUT_CARD:
+    _done_file = os.environ.get(ENV_DONE_FILE, '')
+    if _done_file and os.path.exists(_done_file):
+        sys.exit(0)
+    from PyQt5.QtWidgets import QApplication
+    _app = QApplication([sys.argv[0]])   # only script name — Qt sees no extra args
+    _card = _build_card_splash(logo_path=sys.argv[1],
+                               icon_path=os.environ.get(ENV_ICON, ''),
+                               title=os.environ.get(ENV_TITLE, ''),
+                               message=os.environ.get(ENV_MESSAGE, ''),
+                               footer=sys.argv[2] if len(sys.argv) > 2 else '',
+                               done_file=_done_file,
+                               on_done=_app.quit)
+    _card.show()
+    _app.processEvents()
+    sys.exit(_app.exec_())
+
 if __name__ == '__main__':
     import math
     import random
@@ -232,15 +399,24 @@ class SplashScreen:
     strVersion : Optional version string painted onto the image.
     fade_mode  : FADE_SMOOTH (default), FADE_NONE, or FADE_SNOW.
     message    : Optional message shown below the image.
+    layout     : LAYOUT_IMAGE (default, the startup splash) or LAYOUT_CARD.
+    icon_path  : LAYOUT_CARD only: icon shown on the left.
+    title      : LAYOUT_CARD only: title above the message.
+                 With LAYOUT_CARD, image_path is the logo and strVersion is
+                 the line along the bottom.
     """
 
     def __init__(self, image_path: str = '', strVersion: str = '',
                  fade_mode: str = FADE_SMOOTH, delay: float = 2, pixmap=None,
-                 message: str = ''):
+                 message: str = '', layout: str = LAYOUT_IMAGE,
+                 icon_path: str = '', title: str = ''):
         self._image_path  = image_path
         self._version_str = strVersion
         self._fade_mode   = fade_mode
         self._message     = message
+        self._layout      = layout
+        self._icon_path   = icon_path
+        self._title       = title
         self._process     = None
         self._done_file   = None
 
@@ -255,6 +431,9 @@ class SplashScreen:
         env[ENV_FADE_MODE] = self._fade_mode
         env[ENV_DONE_FILE] = done_file
         env[ENV_MESSAGE]   = self._message
+        env[ENV_LAYOUT]    = self._layout
+        env[ENV_ICON]      = self._icon_path
+        env[ENV_TITLE]     = self._title
 
         script = os.path.abspath(__file__)
         self._process = subprocess.Popen(

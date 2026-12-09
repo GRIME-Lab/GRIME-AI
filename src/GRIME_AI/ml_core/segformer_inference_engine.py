@@ -29,6 +29,7 @@ from peft import LoraConfig, get_peft_model
 from appcore.ml_core.ml_helpers import (init_coco_structure, add_coco_entries, save_coco_json,
                                         record_skipped_images)
 from appcore.ml_core.segformer_errors import SegFormerError
+from appcore.ml_core import segformer_sizing
 
 
 class UnreadableImageError(SegFormerError):
@@ -54,17 +55,20 @@ ARGMAX_EQUIVALENT_THRESHOLD = 0.5
 # ======================================================================================================================
 class SegFormerInferenceEngine:
     def __init__(self, device, segformer_model, input_dir, output_dir,
-                 image_size: int = 512, threshold: float = None, class_index = 1,
-                 use_tta: bool = False):
+                 threshold: float = None, class_index = 1,
+                 use_tta: bool = False, checkpoint: dict = None):
         # `threshold`: None means use the F1-optimal threshold saved in the
         # checkpoint (the same threshold used for the training-report metrics).
+        # `checkpoint`: an already-loaded checkpoint dict to use instead of reading
+        # segformer_model from disk (the SegFormer -> SAM2 cascade file holds one).
         self.device = device
         self.SEGFORMER_MODEL = segformer_model
+        self._checkpoint = checkpoint
         self.segmentation_images_path = input_dir
         self.predictions_output_path = self._output_dir_for(output_dir)
 
-        # Parameters
-        self.image_size = image_size
+        # Parameters. The input size comes from the checkpoint (_load_model).
+        self.input_size = None
         self.threshold = threshold
         self.class_index = class_index
         self.use_tta = bool(use_tta)
@@ -98,13 +102,20 @@ class SegFormerInferenceEngine:
     # ------------------------------------------------------------------------------------------------------------------
     def _load_model(self):
         path = self.SEGFORMER_MODEL
-        if not path or not os.path.isfile(path):
-            raise SegFormerError(f"The SegFormer model file was not found:\n{path}")
+        if self._checkpoint is not None:
+            ckpt = self._checkpoint
+        else:
+            if not path or not os.path.isfile(path):
+                raise SegFormerError(f"The SegFormer model file was not found:\n{path}")
 
-        try:
-            ckpt = torch.load(path, map_location="cpu", weights_only=False)
-        except Exception as e:
-            raise SegFormerError(f"The SegFormer model file could not be read:\n{path}\n\n{e}") from e
+            try:
+                ckpt = torch.load(path, map_location="cpu", weights_only=False)
+            except Exception as e:
+                raise SegFormerError(f"The SegFormer model file could not be read:\n{path}\n\n{e}") from e
+
+            if isinstance(ckpt, dict) and ckpt.get("base_model") == "cascade":
+                raise SegFormerError(f"The selected file is a SegFormer -> SAM2 model. "
+                                     f"Select SegFormer -> SAM2 to segment with it:\n{path}")
 
         if not isinstance(ckpt, dict) or "model_state_dict" not in ckpt:
             raise SegFormerError(f"The selected file is not a SegFormer model (it contains no model weights):\n{path}")
@@ -146,8 +157,14 @@ class SegFormerInferenceEngine:
             use_lora = any("lora_A" in k for k in state)
         use_lora = bool(use_lora)
 
+        # Input size the model was trained with: the largest long side, aspect
+        # ratio kept. None for checkpoints saved before the setting existed, which
+        # were trained on square images (segformer_sizing.LEGACY_SQUARE_SIZE).
+        self.input_size = segformer_sizing.checkpoint_input_size(ckpt)
+
         print(f"[SegFormer] Model: {path}")
-        print(f"[SegFormer] Backbone: {size} | classes: {num_classes} | LoRA: {use_lora}")
+        print(f"[SegFormer] Backbone: {size} | classes: {num_classes} | LoRA: {use_lora} | "
+              f"input: {segformer_sizing.describe(self.input_size)}")
 
         pretrained = f"nvidia/segformer-{size}-finetuned-cityscapes-1024-1024"
         try:
@@ -215,17 +232,19 @@ class SegFormerInferenceEngine:
     # ------------------------------------------------------------------------------------------------------------------
     @torch.no_grad()
     def _class_probability(self, x):
-        """Target-class probability map for a normalized [1,C,H,W] input, with optional flip TTA."""
+        """Target-class probability map for a normalized [1,C,H,W] input, at the
+        input's size, with optional flip TTA."""
+        size = tuple(x.shape[-2:])
         logits = self.model(pixel_values=x).logits
         logits = torch.nn.functional.interpolate(
-            logits, size=(self.image_size, self.image_size), mode="bilinear", align_corners=False)
+            logits, size=size, mode="bilinear", align_corners=False)
         probs = torch.softmax(logits, dim=1)[0, self.class_index]
 
         if self.use_tta:
             x_flip = torch.flip(x, dims=[3])
             logits_f = self.model(pixel_values=x_flip).logits
             logits_f = torch.nn.functional.interpolate(
-                logits_f, size=(self.image_size, self.image_size), mode="bilinear", align_corners=False)
+                logits_f, size=size, mode="bilinear", align_corners=False)
             probs_f = torch.flip(torch.softmax(logits_f, dim=1)[0, self.class_index], dims=[1])
             probs = (probs + probs_f) / 2.0
 
@@ -234,18 +253,17 @@ class SegFormerInferenceEngine:
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
     @torch.no_grad()
-    def segment_image(self, image_path: str, out_path: str, gt_mask_path: str = None,
-                      save_masks: bool = True, save_probability_maps: bool = True,
-                      save_diagnostic_panels: bool = True):
-        # --- Load original image ---
-        img_bgr = cv2.imread(image_path, cv2.IMREAD_COLOR)
-        if img_bgr is None:
-            raise UnreadableImageError(f"The image could not be read (missing or corrupt):\n{image_path}")
-        img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+    def predict_mask(self, img):
+        """
+        Target mask and target-class probability for an RGB image array, both at
+        the image's size. segment_image() and the SegFormer -> SAM2 cascade use it,
+        so both apply the same decision rule.
+        """
         h, w = img.shape[:2]
 
-        # --- Resize for model input ---
-        img_resized = cv2.resize(img, (self.image_size, self.image_size), interpolation=cv2.INTER_LINEAR)
+        # --- Resize for model input: the size the model was trained at ---
+        tw, th = segformer_sizing.input_size(w, h, self.input_size)
+        img_resized = cv2.resize(img, (tw, th), interpolation=cv2.INTER_LINEAR)
         x = self.to_tensor(img_resized)
         x = self.normalize(x).unsqueeze(0).to(self.device)
 
@@ -260,6 +278,21 @@ class SegFormerInferenceEngine:
         # --- Map predictions back to original image size ---
         pred = cv2.resize(pred_resized, (w, h), interpolation=cv2.INTER_NEAREST)
         class_prob = cv2.resize(class_prob_resized, (w, h), interpolation=cv2.INTER_LINEAR)
+        return pred, class_prob
+
+    # ------------------------------------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------------------------------------
+    @torch.no_grad()
+    def segment_image(self, image_path: str, out_path: str, gt_mask_path: str = None,
+                      save_masks: bool = True, save_probability_maps: bool = True,
+                      save_diagnostic_panels: bool = True):
+        # --- Load original image ---
+        img_bgr = cv2.imread(image_path, cv2.IMREAD_COLOR)
+        if img_bgr is None:
+            raise UnreadableImageError(f"The image could not be read (missing or corrupt):\n{image_path}")
+        img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+
+        pred, class_prob = self.predict_mask(img)
 
         # --- Prepare output paths ---
         base = os.path.splitext(os.path.basename(image_path))[0]

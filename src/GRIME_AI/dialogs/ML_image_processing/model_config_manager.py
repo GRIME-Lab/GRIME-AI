@@ -9,7 +9,7 @@ import copy
 # Training and inference settings that set_defaults() fills in. Site, folder and
 # selection keys (siteName, folder_path, selected_folders, ...) are never reset.
 DEFAULTED_KEYS = (
-    "learningRates", "weight_decay", "number_of_epochs", "batch_size", "backbone_size",
+    "learningRates", "weight_decay", "number_of_epochs", "batch_size", "backbone_size", "segformer_input_size",
     "loss_function", "use_lora", "lora_rank", "lora_alpha", "lora_dropout", "lora_bias",
     "lora_target_modules", "max_best_checkpoints", "early_stopping", "patience",
     "improvement_threshold_sigmas", "lr_scheduler_enabled", "lr_scheduler_factor",
@@ -18,6 +18,12 @@ DEFAULTED_KEYS = (
     "num_clusters", "validation_overlay_samples", "validation_overlay_mode",
     "validation_overlay_interval", "val_split", "yolo_base_weights",
     "blob_filter_radius", "blob_radius_mode",
+    "cascade_num_positive_points", "cascade_negative_balance", "cascade_erosion_fraction",
+    "cascade_min_region_fraction", "cascade_point_spacing_fraction", "cascade_prompt_work_size",
+    "cascade_degrade_max_fraction", "cascade_degrade_drop_probability",
+    "cascade_min_overlap_fraction", "cascade_flag_iou",
+    "use_augmentation", "augmentation_percent", "aug_horizontal_flip", "aug_vertical_flip",
+    "aug_flip_probability", "aug_rotation", "aug_brightness", "aug_contrast",
 )
 
 # ======================================================================================================================
@@ -134,6 +140,7 @@ class ModelConfigManager:
             "number_of_epochs": 30,
             "batch_size": 32,
             "backbone_size": "b0",
+            "segformer_input_size": 1024,               # largest long side (px) SegFormer sees; aspect kept, never enlarged
             "loss_function": "ce_dice",
             "use_lora": False,
             "lora_rank": 16,
@@ -166,6 +173,29 @@ class ModelConfigManager:
             "holdout_seasons": [],
             "blob_filter_radius": 0.0,
             "blob_radius_mode": "Manual",
+            # SegFormer -> SAM2 cascade: point prompts made from the SegFormer mask
+            # (cascade_prompts.py). Fractions are of the image diagonal or area, so
+            # they hold at any image size.
+            "cascade_num_positive_points": 8,          # same cap as SAM2 pooled prompts
+            "cascade_negative_balance": 3,             # same ratio as SAM2 pooled prompts
+            "cascade_erosion_fraction": 0.005,         # points at least this far inside the mask edge
+            "cascade_min_region_fraction": 0.001,      # smaller regions get no points
+            "cascade_point_spacing_fraction": 0.03,    # minimum distance between points
+            "cascade_prompt_work_size": 1024,          # longest side (px) for the point search
+            "cascade_degrade_max_fraction": 0.01,      # training: max erosion/dilation of the GT mask
+            "cascade_degrade_drop_probability": 0.2,   # training: chance a smaller GT region is dropped
+            "cascade_min_overlap_fraction": 0.5,       # keep a SAM2 region when half or more is inside the SegFormer mask
+            "cascade_flag_iou": 0.7,                   # list images whose SegFormer and final masks agree less
+            # Training augmentation (SegFormer and SAM2; augmentation.py). Off by default:
+            # each augmented SAM2 image must be encoded again, which lengthens training.
+            "use_augmentation": False,
+            "augmentation_percent": 25,                # percent of training images augmented each epoch
+            "aug_horizontal_flip": 0.0,                # chance an augmented image is mirrored left-right
+            "aug_vertical_flip": 0.0,                  # chance an augmented image is flipped upside down
+            "aug_flip_probability": 0.5,               # flip chance used when a flip is switched on in the GUI
+            "aug_rotation": 15.0,                      # largest rotation, degrees either way
+            "aug_brightness": 0.2,                     # largest brightness change, fraction either way
+            "aug_contrast": 0.2,                       # largest contrast change, fraction either way
             "segmentation_images_path": "",
             "load_model": {
                 "SAM2_CHECKPOINT": "checkpoints/sam2.1_hiera_large.pt",
@@ -180,6 +210,7 @@ class ModelConfigManager:
                 "SAM3_MODEL": "",
                 "SEGFORMER_MODEL": "",
                 "YOLO_MODEL": "",
+                "CASCADE_MODEL": "",
                 "SEGMENTATION_CATEGORIES": []
             },
             "train_model": {

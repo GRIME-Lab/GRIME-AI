@@ -17,8 +17,11 @@ Install with:
     from appcore.dialogs.ML_image_processing.training_params_panel import install_guided_panel
     install_guided_panel(self)   # self = TrainingTab, at the end of __init__
 
-Model-specific controls (backbone, loss function, LoRA, blob filter, YOLO
-weights) intentionally stay Advanced-only to keep the guided path simple.
+Sections 1-4 apply to every model. The model sections after them follow the
+model selected on the Training tab (set_model): SAM2 shows the blob filter,
+SegFormer its backbone, loss and LoRA settings, SegFormer -> SAM2 the
+SegFormer section plus its prompt settings, YOLO its base weights. LoRA bias
+and target modules stay Advanced-only.
 """
 
 from PyQt5 import QtCore, QtWidgets
@@ -27,7 +30,7 @@ from appcore.utils import theme
 from PyQt5.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QGroupBox, QLabel, QLineEdit,
     QScrollArea, QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget,
-    QGridLayout, QTabWidget, QHBoxLayout,
+    QGridLayout, QTabWidget, QHBoxLayout, QRadioButton,
 )
 
 
@@ -62,6 +65,40 @@ SECTION_BLURBS = {
         "snapshots; only the best-scoring ones are kept and the rest are "
         "deleted to save disk."
     ),
+    "blob": (
+        "SAM2 can return small stray regions away from the target, such as "
+        "glare or a wet rock. The blob filter removes regions that are far from "
+        "where the target appeared in the training images. Computed measures that "
+        "distance from your training images; Manual uses the radius you set."
+    ),
+    "segformer": (
+        "SegFormer labels every pixel. A larger backbone is more accurate but "
+        "slower and needs more GPU memory; b0 is a good start. Input size is the "
+        "largest long side an image is given to SegFormer at; the aspect ratio is "
+        "kept. Larger keeps more detail but uses more GPU memory. The loss function "
+        "is what training minimizes; ce_dice suits most targets. LoRA trains a "
+        "small set of added weights instead of the whole model: faster, smaller "
+        "files, and less prone to overfitting a small training set."
+    ),
+    "cascade": (
+        "SegFormer finds the target; points are then placed inside its mask, and "
+        "SAM2 draws the boundary from those points. These settings control where "
+        "the points go and which SAM2 regions are kept. They are saved in the "
+        "model file and used unchanged when you segment. The two training settings "
+        "make the training masks look like SegFormer's, so SAM2 learns from the "
+        "kind of points it will get."
+    ),
+    "augmentation": (
+        "Augmentation trains on altered copies of some images each epoch: mirrored, "
+        "rotated, brighter or darker. It helps the model with conditions that are rare "
+        "in the training images, such as shadows. The original images are still used. "
+        "It is off by default because it lengthens SAM2 training: each augmented image "
+        "is encoded again."
+    ),
+    "yolo": (
+        "YOLO starts from pretrained base weights and is fine-tuned on your "
+        "images. Press Refresh on the Advanced tab after adding weights files."
+    ),
 }
 
 FIELD_HINTS = {
@@ -80,7 +117,49 @@ FIELD_HINTS = {
     "spinBox_validationOverlayInterval": "Only used in \"Every N epochs\" mode.",
     "spinBox_validationOverlaySamples": "How many example images per overlay pass.",
     "spinBox_maxBestCheckpoints": "Best snapshots to keep; older/worse are deleted.",
+    "spinBox_blobFilterRadius": "Distance in pixels; used when Manual is selected.",
+    "comboBox_backboneSize": "b0 (smallest) to b5 (largest).",
+    "spinBox_segformerInputSize": "Largest long side in pixels; aspect ratio kept, never enlarged.",
+    "comboBox_lossFunction": "What training minimizes. ce_dice suits most targets.",
+    "checkBox_useLoRA": "Off trains the whole model (full fine-tune).",
+    "spinBox_loraRank": "Size of the added weights. 16 is a good start.",
+    "spinBox_loraAlpha": "Strength of the added weights; usually 2 x rank.",
+    "doubleSpinBox_loraDropout": "Regularization for the added weights.",
+    "spinBox_cascadePositivePoints": "Most points placed inside the SegFormer mask.",
+    "spinBox_cascadeNegativeBalance": "Points outside the mask for each point inside.",
+    "doubleSpinBox_cascadeEdgeDistance": "How far inside the mask edge points must be.",
+    "doubleSpinBox_cascadePointSpacing": "Smallest distance between two points.",
+    "doubleSpinBox_cascadeMinRegion": "Smaller SegFormer regions get no points.",
+    "spinBox_cascadeMinOverlap": "Keep a SAM2 region when this much is inside the SegFormer mask.",
+    "doubleSpinBox_cascadeFlagIoU": "Images where SegFormer and SAM2 agree less are flagged for review.",
+    "doubleSpinBox_cascadeDegradeAmount": "Training only: random shrink/grow of the training masks.",
+    "spinBox_cascadeDropChance": "Training only: chance a smaller training region is removed.",
+    "comboBox_yoloWeights": "Pretrained weights the fine-tune starts from.",
+    "checkBox_useAugmentation": "Off by default; lengthens SAM2 training.",
+    "spinBox_augmentationPercent": "Share of training images augmented, drawn anew each epoch.",
+    "checkBox_augHorizontalFlip": "Mirror left to right, so channels are seen running both ways.",
+    "checkBox_augVerticalFlip": "Upside down; a fixed camera never sees this.",
+    "doubleSpinBox_augRotation": "Largest rotation, degrees either way.",
+    "spinBox_augBrightness": "Largest brightness change either way; helps with shadows.",
+    "spinBox_augContrast": "Largest contrast change either way.",
 }
+
+# Guided model sections shown for each training model (see set_model).
+MODEL_SECTIONS = {
+    "sam2": ("blob", "augmentation"),
+    "segformer": ("segformer", "augmentation"),
+    "cascade": ("segformer", "cascade", "augmentation"),
+    "yolo": ("yolo",),
+}
+# Section titles without numbers; set_model numbers the model sections from 5.
+MODEL_SECTION_TITLES = {
+    "blob": "Blob filter",
+    "segformer": "SegFormer",
+    "cascade": "SegFormer \u2192 SAM2 prompts",
+    "augmentation": "Augmentation",
+    "yolo": "YOLO",
+}
+FIRST_MODEL_SECTION_NUMBER = 5
 
 
 # ============================================================================
@@ -110,10 +189,13 @@ class _Mirror(QtCore.QObject):
             w.setDecimals(adv.decimals())
             w.setRange(adv.minimum(), adv.maximum())
             w.setSingleStep(adv.singleStep())
+            w.setSuffix(adv.suffix())
             w.setValue(adv.value())
         elif isinstance(adv, QSpinBox):
             w = QSpinBox()
             w.setRange(adv.minimum(), adv.maximum())
+            w.setSingleStep(adv.singleStep())
+            w.setSuffix(adv.suffix())
             w.setValue(adv.value())
         elif isinstance(adv, QComboBox):
             w = QComboBox()
@@ -122,6 +204,9 @@ class _Mirror(QtCore.QObject):
             w.setCurrentIndex(adv.currentIndex())
         elif isinstance(adv, QCheckBox):
             w = QCheckBox()
+            w.setChecked(adv.isChecked())
+        elif isinstance(adv, QRadioButton):
+            w = QRadioButton(adv.text())
             w.setChecked(adv.isChecked())
         elif isinstance(adv, QLineEdit):
             w = QLineEdit()
@@ -138,7 +223,7 @@ class _Mirror(QtCore.QObject):
             w.valueChanged.connect(slot)
         elif isinstance(w, QComboBox):
             w.currentIndexChanged.connect(slot)
-        elif isinstance(w, QCheckBox):
+        elif isinstance(w, (QCheckBox, QRadioButton)):
             w.toggled.connect(slot)
         elif isinstance(w, QLineEdit):
             w.textChanged.connect(slot)
@@ -149,7 +234,7 @@ class _Mirror(QtCore.QObject):
             return w.value()
         if isinstance(w, QComboBox):
             return w.currentIndex()
-        if isinstance(w, QCheckBox):
+        if isinstance(w, (QCheckBox, QRadioButton)):
             return w.isChecked()
         if isinstance(w, QLineEdit):
             return w.text()
@@ -160,7 +245,7 @@ class _Mirror(QtCore.QObject):
             w.setValue(v)
         elif isinstance(w, QComboBox):
             w.setCurrentIndex(v)
-        elif isinstance(w, QCheckBox):
+        elif isinstance(w, (QCheckBox, QRadioButton)):
             w.setChecked(v)
         elif isinstance(w, QLineEdit):
             w.setText(v)
@@ -172,6 +257,16 @@ class _Mirror(QtCore.QObject):
         # Advanced widget's own handlers (enabling the scheduler fields and the overlay interval).
         self._guard = True
         try:
+            # A combo's items can change after the clone is made (the YOLO
+            # weights list is refilled by Refresh); copy them before the index.
+            if isinstance(src, QComboBox) and isinstance(dst, QComboBox):
+                items = [src.itemText(i) for i in range(src.count())]
+                if items != [dst.itemText(i) for i in range(dst.count())]:
+                    dst.blockSignals(True)
+                    dst.clear()
+                    dst.addItems(items)
+                    dst.blockSignals(False)
+                dst.setEnabled(src.isEnabled() if src is self.adv else dst.isEnabled())
             self._set(dst, self._get(src))
         finally:
             self._guard = False
@@ -304,6 +399,62 @@ class GuidedTrainingParamsPanel(QWidget):
                 ("Checkpoints to keep", "spinBox_maxBestCheckpoints"),
             ]))
 
+        # ---- Model sections: shown for the selected model only (set_model) ----
+        self.sec_blob = self.accordion.add_section(
+            "5.  Blob filter",
+            self._build_section("blob", [
+                ("Radius", "spinBox_blobFilterRadius"),
+                ("Radius from", ("radioButton_blobRadiusManual", "radioButton_blobRadiusComputed")),
+            ]))
+
+        self.sec_segformer = self.accordion.add_section(
+            "5.  SegFormer",
+            self._build_section("segformer", [
+                ("Backbone size", "comboBox_backboneSize"),
+                ("Input size (long side)", "spinBox_segformerInputSize"),
+                ("Loss function", "comboBox_lossFunction"),
+                ("Use LoRA", "checkBox_useLoRA"),
+                ("LoRA rank", "spinBox_loraRank"),
+                ("LoRA alpha", "spinBox_loraAlpha"),
+                ("LoRA dropout", "doubleSpinBox_loraDropout"),
+            ]))
+
+        self.sec_cascade = self.accordion.add_section(
+            "6.  SegFormer \u2192 SAM2 prompts",
+            self._build_section("cascade", [
+                ("Positive points", "spinBox_cascadePositivePoints"),
+                ("Negatives per positive", "spinBox_cascadeNegativeBalance"),
+                ("Distance from edge", "doubleSpinBox_cascadeEdgeDistance"),
+                ("Point spacing", "doubleSpinBox_cascadePointSpacing"),
+                ("Smallest region", "doubleSpinBox_cascadeMinRegion"),
+                ("Keep SAM2 region if inside", "spinBox_cascadeMinOverlap"),
+                ("Flag below agreement", "doubleSpinBox_cascadeFlagIoU"),
+                ("Training mask shrink/grow", "doubleSpinBox_cascadeDegradeAmount"),
+                ("Training region drop chance", "spinBox_cascadeDropChance"),
+            ]))
+
+        self.sec_yolo = self.accordion.add_section(
+            "5.  YOLO",
+            self._build_section("yolo", [
+                ("Base weights", "comboBox_yoloWeights"),
+            ]))
+
+        self.sec_augmentation = self.accordion.add_section(
+            "Augmentation",
+            self._build_section("augmentation", [
+                ("Use augmentation", "checkBox_useAugmentation"),
+                ("Images augmented per epoch", "spinBox_augmentationPercent"),
+                ("Horizontal flip", "checkBox_augHorizontalFlip"),
+                ("Vertical flip", "checkBox_augVerticalFlip"),
+                ("Rotation (\u00b1)", "doubleSpinBox_augRotation"),
+                ("Brightness (\u00b1)", "spinBox_augBrightness"),
+                ("Contrast (\u00b1)", "spinBox_augContrast"),
+            ]))
+
+        self._model_sections = {"blob": self.sec_blob, "segformer": self.sec_segformer,
+                                "cascade": self.sec_cascade, "yolo": self.sec_yolo,
+                                "augmentation": self.sec_augmentation}
+
         note = QLabel("Changes apply immediately and appear in the Advanced tab.")
         note.setStyleSheet("color: gray; font-size: 8pt;")
 
@@ -327,8 +478,28 @@ class GuidedTrainingParamsPanel(QWidget):
         self._wire_conditionals()
         self._refresh_summaries()
 
+        # Show the sections for the model selected now
+        self.set_model(getattr(tab, "selected_training_model", "sam2"))
+
         # Open the first section by default
         self.sec_basics.toggle.setChecked(True)
+
+    # ------------------------------------------------------------------------
+    def set_model(self, model: str):
+        """Show the model sections for `model` (Training tab selection); hide the rest."""
+        order = MODEL_SECTIONS.get(str(model).lower(), ())
+        shown = set(order)
+        for key, section in self._model_sections.items():
+            visible = key in shown
+            if not visible:
+                section.toggle.setChecked(False)
+            section.setVisible(visible)
+        # Number the shown model sections in order, after the four common ones.
+        for n, key in enumerate(order, start=FIRST_MODEL_SECTION_NUMBER):
+            section = self._model_sections.get(key)
+            if section is not None:
+                section.toggle.setText(f"{n}.  {MODEL_SECTION_TITLES[key]}")
+        self._refresh_summaries()
 
     # ------------------------------------------------------------------------
     def _gpu_status_row(self) -> QWidget:
@@ -370,6 +541,23 @@ class GuidedTrainingParamsPanel(QWidget):
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(4)
         for r, (label_text, adv_name) in enumerate(rows):
+            if isinstance(adv_name, tuple):
+                # A set of radio buttons on one row (same parent, so exclusive)
+                holder = QWidget()
+                hl = QHBoxLayout(holder)
+                hl.setContentsMargins(0, 0, 0, 0)
+                for name in adv_name:
+                    adv = getattr(self.tab, name, None)
+                    if adv is None:
+                        continue
+                    mirror = _Mirror(adv, parent=self)
+                    mirror.changed.connect(self._refresh_summaries)
+                    self._mirrors[name] = mirror
+                    hl.addWidget(mirror.clone)
+                hl.addStretch()
+                grid.addWidget(QLabel(label_text + ":"), r, 0)
+                grid.addWidget(holder, r, 1)
+                continue
             adv = getattr(self.tab, adv_name, None)
             if adv is None:
                 continue
@@ -413,6 +601,24 @@ class GuidedTrainingParamsPanel(QWidget):
             if "checkBox_earlyStopping" in m and "spinBox_patience" in m:
                 m["spinBox_patience"].clone.setEnabled(
                     m["checkBox_earlyStopping"].clone.isChecked())
+            # LoRA rank/alpha/dropout track Use LoRA (off = full fine-tune)
+            if "checkBox_useLoRA" in m:
+                on = m["checkBox_useLoRA"].clone.isChecked()
+                for name in ("spinBox_loraRank", "spinBox_loraAlpha", "doubleSpinBox_loraDropout"):
+                    if name in m:
+                        m[name].clone.setEnabled(on)
+            # Augmentation settings track Use augmentation
+            if "checkBox_useAugmentation" in m:
+                on = m["checkBox_useAugmentation"].clone.isChecked()
+                for name in ("spinBox_augmentationPercent", "checkBox_augHorizontalFlip",
+                             "checkBox_augVerticalFlip", "doubleSpinBox_augRotation",
+                             "spinBox_augBrightness", "spinBox_augContrast"):
+                    if name in m:
+                        m[name].clone.setEnabled(on)
+            # Blob radius is used only in Manual mode
+            if "radioButton_blobRadiusManual" in m and "spinBox_blobFilterRadius" in m:
+                m["spinBox_blobFilterRadius"].clone.setEnabled(
+                    m["radioButton_blobRadiusManual"].clone.isChecked())
 
         for mirror in m.values():
             mirror.changed.connect(sync_enables)
@@ -436,6 +642,22 @@ class GuidedTrainingParamsPanel(QWidget):
             self.sec_out.set_summary(
                 f"{t.comboBox_validationOverlayMode.currentText()} \u00b7 "
                 f"keep {t.spinBox_maxBestCheckpoints.value()}")
+            self.sec_blob.set_summary(
+                "computed" if t.radioButton_blobRadiusComputed.isChecked()
+                else f"manual \u00b7 {t.spinBox_blobFilterRadius.value()} px")
+            lora = (f"LoRA r{t.spinBox_loraRank.value()}" if t.checkBox_useLoRA.isChecked()
+                    else "full fine-tune")
+            self.sec_segformer.set_summary(
+                f"{t.comboBox_backboneSize.currentText()} \u00b7 "
+                f"{t.spinBox_segformerInputSize.value()} px \u00b7 "
+                f"{t.comboBox_lossFunction.currentText()} \u00b7 {lora}")
+            self.sec_cascade.set_summary(
+                f"{t.spinBox_cascadePositivePoints.value()} points \u00b7 "
+                f"keep if {t.spinBox_cascadeMinOverlap.value()}% inside")
+            self.sec_yolo.set_summary(t.comboBox_yoloWeights.currentText())
+            self.sec_augmentation.set_summary(
+                f"on \u00b7 {t.spinBox_augmentationPercent.value()}% of images"
+                if t.checkBox_useAugmentation.isChecked() else "off")
         except Exception:
             pass
 
@@ -519,13 +741,34 @@ def install_guided_panel(tab) -> QTabWidget:
     adv_lay.setSpacing(4)
     adv_lay.addWidget(gb)
 
-    blob = getattr(tab, "groupBox_blobFilter", None)
-    if blob is not None:
-        _blay, _bidx = tab._find_container_layout_and_index(blob)
+    # Below the parameters form, one row: Blob Filter (SAM2) or SegFormer -> SAM2
+    # Prompts on the left (the training tab shows whichever applies to the
+    # selected model), Augmentation on the right.
+    lower_row = QHBoxLayout()
+    lower_row.setContentsMargins(0, 0, 0, 0)
+    lower_row.setSpacing(8)
+    left_col = QVBoxLayout()
+    left_col.setContentsMargins(0, 0, 0, 0)
+    left_col.setSpacing(4)
+    for _name in ("groupBox_blobFilter", "groupBox_cascadePrompts"):
+        _gb = getattr(tab, _name, None)
+        if _gb is None:
+            continue
+        _blay, _bidx = tab._find_container_layout_and_index(_gb)
         if _blay is not None:
             _blay.takeAt(_bidx)
-            blob.setParent(None)
-            adv_lay.addWidget(blob)
+            _gb.setParent(None)
+            left_col.addWidget(_gb)
+    left_col.addStretch()
+    lower_row.addLayout(left_col, 1)
+    _aug = getattr(tab, "groupBox_augmentation", None)
+    if _aug is not None:
+        _alay, _aidx = tab._find_container_layout_and_index(_aug)
+        if _alay is not None:
+            _alay.takeAt(_aidx)
+            _aug.setParent(None)
+            lower_row.addWidget(_aug, 1, Qt.AlignTop)
+    adv_lay.addLayout(lower_row)
     adv_lay.addStretch()
 
     adv_scroll = QScrollArea()
@@ -533,7 +776,7 @@ def install_guided_panel(tab) -> QTabWidget:
     adv_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
     adv_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     adv_scroll.setWidget(adv_body)
-    # Request enough height for the full content (form + blob filter) so the
+    # Request enough height for the full content (form + lower row) so the
     # dialog's size hint accounts for it and nothing is clipped. Bounded at
     # 430px so small screens can still open the dialog; beyond that the
     # scrollbar takes over.

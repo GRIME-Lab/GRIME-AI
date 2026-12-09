@@ -1522,6 +1522,23 @@ class ModelTrainingVisualization:
             meta_rows.append(("Weight Decay", str(weight_decay)))
         if batch_size is not None:
             meta_rows.append(("Batch Size", str(batch_size)))
+        if config is not None:
+            # Short rows: the value column does not wrap.
+            from appcore.ml_core.augmentation import augmentation_settings
+            _aug = augmentation_settings(config)
+            if _aug["use_augmentation"]:
+                _flips = [n for n, k in (("horizontal", "aug_horizontal_flip"), ("vertical", "aug_vertical_flip"))
+                          if _aug[k] > 0]
+                meta_rows.append(("Augmentation", f"On, {_aug['augmentation_percent']:g}% of images per epoch"))
+                meta_rows.append(("Augmentation flips", ", ".join(_flips) if _flips else "none"))
+                meta_rows.append(("Rotation / brightness / contrast",
+                                  f"\u00b1{_aug['aug_rotation']:g}\u00b0 / \u00b1{100 * _aug['aug_brightness']:g}% / "
+                                  f"\u00b1{100 * _aug['aug_contrast']:g}%"))
+            else:
+                meta_rows.append(("Augmentation", "Off"))
+            if config.get("segformer_input_size") is not None:
+                from appcore.ml_core import segformer_sizing
+                meta_rows.append(("Input size", segformer_sizing.describe(config["segformer_input_size"])))
         if best_epoch is not None:
             meta_rows.append(("Best Checkpoint Epoch", str(best_epoch)))
         if best_val_acc is not None and not best_eval:

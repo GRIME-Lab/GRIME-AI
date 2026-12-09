@@ -13,7 +13,7 @@ cli_segment.py
 Command-line interface for segmentation using a trained model.
 Accepts a single image (--image) or a folder of images (--folder). Use one, not both.
 
-Supports SAM2 and SegFormer-LoRA models.
+Supports SAM2, SegFormer-LoRA and SegFormer -> SAM2 (cascade) models.
 
 Usage
 -----
@@ -25,6 +25,15 @@ SAM2:
         --mode   sam2 \\
         --category-id   1 \\
         --category-name Vegetation
+
+SegFormer -> SAM2 (cascade):
+    python cli_segment.py \\
+        --model  path/to/model_cascade.torch \\
+        --folder path/to/images \\
+        --output path/to/output_folder \\
+        --mode   cascade \\
+        --category-id   1 \\
+        --category-name water
 
 SegFormer:
     python cli_segment.py \\
@@ -68,7 +77,7 @@ def parse_args():
     parser.add_argument("--image",         required=False, default=None, help="Path to a single input image")
     parser.add_argument("--folder",        required=False, default=None, help="Path to a folder of images")
     parser.add_argument("--output",        required=True,  help="Output folder for results")
-    parser.add_argument("--mode",          required=True,  choices=["sam2", "segformer"],
+    parser.add_argument("--mode",          required=True,  choices=["sam2", "segformer", "cascade"],
                         help="Segmentation model type")
     parser.add_argument("--category-id",   type=int, default=1,
                         help="Label category ID to segment (default: 1)")
@@ -77,7 +86,7 @@ def parse_args():
     parser.add_argument("--model-cfg",     default="sam2.1_hiera_l.yaml",
                         help="SAM2 model config YAML (default: sam2.1_hiera_l.yaml)")
     parser.add_argument("--threshold",     type=float, default=None,
-                        help="(Deprecated, ignored) SegFormer uses argmax over classes.")
+                        help="(Deprecated, ignored) SegFormer uses the decision threshold saved in the model.")
     parser.add_argument("--no-mask",       action="store_true",
                         help="Skip saving binary mask PNG")
     parser.add_argument("--use-tta",       action="store_true",
@@ -253,78 +262,114 @@ def run_sam2(args, device, category, progressBar, image_list=None):
 # SegFormer segmentation
 # ──────────────────────────────────────────────────────────────────────────────
 def run_segformer(args, device, category, progressBar, image_list=None):
+    """
+    Segment with a SegFormer checkpoint through the engine's own segment_image(),
+    the same code path the GUI uses: the same decision threshold (the F1-optimal
+    value saved in the checkpoint), the same TTA, and the same output files.
+    """
     from appcore.ml_core.segformer_inference_engine import SegFormerInferenceEngine
-    from torchvision import transforms as T
+    from appcore.ml_core.segformer_errors import SegFormerError
     import shutil
-    import cv2
 
     if image_list is None:
         image_list = collect_images(args)
 
     input_dir = os.path.dirname(os.path.abspath(image_list[0]))
 
-    engine = SegFormerInferenceEngine(
-        device=device,
-        model_path=args.model,
-        input_dir=input_dir,
-        output_dir=args.output,
-        class_index=args.category_id,
-        use_tta=getattr(args, "use_tta", False),
-    )
-
-    normalize = T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-    to_tensor = T.ToTensor()
+    # The model is binary (background + one target), so the target is always
+    # class 1, as in the GUI. --category-id is a COCO category ID, not a class index.
+    try:
+        engine = SegFormerInferenceEngine(
+            device,
+            args.model,
+            input_dir,
+            args.output,
+            use_tta=getattr(args, "use_tta", False),
+        )
+    except SegFormerError as e:
+        print(f"[ERROR] {e}", file=sys.stderr)
+        sys.exit(1)
 
     os.makedirs(args.output, exist_ok=True)
     save_masks = not args.no_mask
     copy_original = not args.no_copy
     save_prob = getattr(args, "save_probability_maps", True)
+    save_panels = getattr(args, "save_diagnostic_panels", False)
     n = len(image_list)
 
     for i, image_path in enumerate(image_list, 1):
         print(f"[SegFormer] Processing {i}/{n}: {os.path.basename(image_path)}")
-        pil_image = Image.open(image_path).convert("RGB")
-        image_array = np.array(pil_image)
-
-        x = to_tensor(pil_image.resize((512, 512)))
-        x = normalize(x).unsqueeze(0).to(device)
-
-        with torch.no_grad():
-            # Route through the engine's TTA-aware path so CLI matches GUI
-            # (single forward pass when use_tta is off; flip-average when on).
-            probs = engine.predict_probs(x)
-        target_prob = probs[0, args.category_id]
-        # argmax decision rule -- identical to segformer_trainer and the engine
-        mask = (torch.argmax(probs, dim=1)[0] == args.category_id).cpu().numpy().astype(np.uint8)
-        prob_map = target_prob.cpu().numpy()
-        score = float(target_prob.mean().item())
-
-        h, w = image_array.shape[:2]
-        mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
-        prob_map = cv2.resize(prob_map, (w, h), interpolation=cv2.INTER_LINEAR)
-
-        print(f"[SegFormer] Score: {score:.4f}")
-
         base = os.path.splitext(os.path.basename(image_path))[0]
+        overlay_path = os.path.join(args.output, f"{base}_overlay.png")
+        try:
+            pred, class_prob = engine.segment_image(
+                image_path, overlay_path,
+                save_masks=save_masks,
+                save_probability_maps=save_prob,
+                save_diagnostic_panels=save_panels,
+            )
+        except SegFormerError as e:
+            print(f"[SegFormer] WARNING: skipped {os.path.basename(image_path)}: {e}")
+            continue
 
-        prob_vis = (prob_map * 255).astype(np.uint8)
-        if save_prob:
-            cv2.imwrite(os.path.join(args.output, f"{base}_prob.png"), prob_vis)
-
-        if save_masks:
-            mask_clean = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-            cv2.imwrite(os.path.join(args.output, f"{base}_mask.png"), mask_clean * 255)
-
-        overlay_color = cv2.applyColorMap(prob_vis, cv2.COLORMAP_JET)
-        overlay_color_rgb = cv2.cvtColor(overlay_color, cv2.COLOR_BGR2RGB)
-        blended = cv2.addWeighted(image_array, 0.6, overlay_color_rgb, 0.4, 0)
-        cv2.imwrite(os.path.join(args.output, f"{base}_overlay.png"),
-                    cv2.cvtColor(blended, cv2.COLOR_RGB2BGR))
+        print(f"[SegFormer] Score: {float(np.mean(class_prob)):.4f}  "
+              f"target pixels: {int(pred.sum())}")
 
         if copy_original:
             shutil.copy(image_path, os.path.join(args.output, os.path.basename(image_path)))
 
     print(f"[SegFormer] Outputs saved to: {args.output}")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# SegFormer -> SAM2 (cascade) segmentation
+# ──────────────────────────────────────────────────────────────────────────────
+def run_cascade(args, device, category, progressBar, image_list=None):
+    """
+    Segment with a cascade model through CascadeInferenceEngine.segment_file(),
+    the same per-image path the GUI uses. Settings come from the model file.
+    """
+    from appcore.ml_core.cascade_inference_engine import CascadeInferenceEngine, CascadeError
+
+    if image_list is None:
+        image_list = collect_images(args)
+    input_dir = os.path.dirname(os.path.abspath(image_list[0]))
+
+    try:
+        engine = CascadeInferenceEngine(device, args.model, input_dir, args.output,
+                                        use_tta=getattr(args, "use_tta", False))
+    except CascadeError as e:
+        print(f"[ERROR] {e}", file=sys.stderr)
+        sys.exit(1)
+    problem = engine.check_category([category])
+    if problem:
+        print(f"[ERROR] {problem}", file=sys.stderr)
+        sys.exit(1)
+
+    os.makedirs(args.output, exist_ok=True)
+    flag_iou = float(engine.settings["cascade_flag_iou"])
+    flagged = []
+    n = len(image_list)
+    for i, image_path in enumerate(image_list, 1):
+        name = os.path.basename(image_path)
+        print(f"[Cascade] Processing {i}/{n}: {name}")
+        try:
+            result = engine.segment_file(
+                image_path, args.output, args.category_id, args.category_name,
+                save_masks=not args.no_mask, copy_original_image=not args.no_copy,
+                save_probability_maps=getattr(args, "save_probability_maps", True),
+                save_diagnostic_panels=getattr(args, "save_diagnostic_panels", False))
+        except OSError as e:
+            print(f"[Cascade] WARNING: skipped {name}: could not be read ({e})")
+            continue
+        print(f"[Cascade] target pixels: {int(result['mask'].sum())}  "
+              f"SegFormer/final IoU: {result['agreement_iou']:.4f}")
+        if result["agreement_iou"] < flag_iou:
+            flagged.append((name, f"{result['agreement_iou']:.4f}",
+                            int(result["segformer_mask"].sum()), int(result["mask"].sum())))
+
+    engine._record_flagged(args.output, flagged, flag_iou)
+    print(f"[Cascade] Outputs saved to: {args.output}")
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -349,6 +394,8 @@ def main():
         run_sam2(args, device, category, progressBar=None, image_list=image_list)
     elif args.mode == "segformer":
         run_segformer(args, device, category, progressBar=None, image_list=image_list)
+    elif args.mode == "cascade":
+        run_cascade(args, device, category, progressBar=None, image_list=image_list)
 
     print(f"[{APP_DISPLAY_NAME}] Segmentation complete.")
 

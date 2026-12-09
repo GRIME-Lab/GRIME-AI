@@ -55,8 +55,10 @@ class ML_ImageProcessingDlg(QDialog):
         self.buttonBox_close.rejected.connect(self.reject)
 
         # Request the title-bar close button explicitly. On macOS the red X is
-        # only enabled when this hint is set.
-        self.setWindowFlags(self.windowFlags() | Qt.WindowCloseButtonHint)
+        # only enabled when this hint is set. The maximize hint lets the dialog
+        # maximize and restore like a window, from the button or by
+        # double-clicking the title bar.
+        self.setWindowFlags(self.windowFlags() | Qt.WindowCloseButtonHint | Qt.WindowMaximizeButtonHint)
 
         # --------------------------------------------------------------------------------------------------------------
         # RESIZE DIALOG: 50% wider
@@ -550,11 +552,12 @@ class ML_ImageProcessingDlg(QDialog):
         return self.segment_tab.checkBox_save_diagnostic_panels.isChecked()
 
     def get_use_tta(self):
-        # SegFormer-only test-time augmentation. Falls back to False if the
-        # checkbox is absent (older UI) or a non-SegFormer model is selected.
+        # Test-time augmentation for SegFormer, alone or within SegFormer -> SAM2.
+        # Falls back to False if the checkbox is absent (older UI) or another
+        # model is selected.
         if not hasattr(self.segment_tab, "checkBox_use_tta"):
             return False
-        if getattr(self.segment_tab, "selected_segment_model", "") != "segformer":
+        if getattr(self.segment_tab, "selected_segment_model", "") not in ("segformer", "cascade"):
             return False
         return self.segment_tab.checkBox_use_tta.isChecked()
 

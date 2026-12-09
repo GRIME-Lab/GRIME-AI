@@ -97,7 +97,7 @@ def dataset(tmp_path):
 
 
 def config(tmp_path, **kw):
-    base = dict(image_size=SIZE, batch_size=4, num_workers=0, num_epochs=2, device="cpu", amp=False,
+    base = dict(input_size=SIZE, batch_size=4, num_workers=0, num_epochs=2, device="cpu", amp=False,
                 output_dir=str(tmp_path / "out"), categories=CATEGORIES, target_category_name="Water",
                 formatted_time="20261205_120000", site_name="Hermann", use_augmentation=False,
                 lr_scheduler_enabled=False, max_best_checkpoints=3, num_val_overlays=1,
@@ -302,6 +302,7 @@ def test_full_training_run(tmp_path, dataset, qapp, gpu, no_download):
     ckpt = torch.load(out / ckpts[0], map_location="cpu", weights_only=False)
     assert ckpt["categories"] == CATEGORIES and ckpt["target_category_name"] == "Water"
     assert ckpt["backbone_size"] == "b0" and 0.0 <= ckpt["val_best_threshold"] <= 1.0
+    assert ckpt["segformer_input_size"] == SIZE and ckpt["segformer_size_rule"] == "long_side_keep_aspect"
     assert ckpt["val_best_threshold"] == trainer._f1_optimal_threshold()
 
     log = (out / "20261205_120000_Hermann_metrics_lr0.00100.json").read_text().splitlines()

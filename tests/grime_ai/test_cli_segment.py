@@ -9,6 +9,7 @@
 
 """Segmentation command line: arguments, input checks, category checks and the SAM2 and SegFormer
 loops. The models are replaced by small stand-ins with known output, so no checkpoints are needed."""
+import os
 import sys
 import types
 from argparse import Namespace
@@ -123,24 +124,46 @@ def test_validate_sam2_category_ok():
 # SegFormer loop
 # ----------------------------------------------------------------------------------------------------------------------
 class FakeSegFormer:
-    """Class 1 wins on the left half of the 512 x 512 input, class 0 on the right."""
+    """Stand-in SegFormerInferenceEngine with the real engine's interface. The CLI hands each image to
+    segment_image(), which writes the outputs it is asked for (the real engine's own outputs and decision rule are
+    tested in test_segformer_inference_engine.py). Images named bad_* raise SegFormerError, as an unreadable image
+    does."""
     created = []
+    calls = []
 
-    def __init__(self, **kw):
-        FakeSegFormer.created.append(kw)
+    def __init__(self, device, segformer_model, input_dir, output_dir, threshold=None, class_index=1,
+                 use_tta=False, checkpoint=None):
+        FakeSegFormer.created.append(dict(device=device, model=segformer_model, input_dir=input_dir,
+                                          output_dir=output_dir, class_index=class_index, use_tta=use_tta))
 
-    def predict_probs(self, x):
-        probs = torch.zeros(1, 2, 512, 512)
-        probs[0, 1, :, :256] = 0.9
-        probs[0, 0, :, :256] = 0.1
-        probs[0, 0, :, 256:] = 0.8
-        probs[0, 1, :, 256:] = 0.2
-        return probs
+    def segment_image(self, image_path, out_path, gt_mask_path=None, save_masks=True, save_probability_maps=True,
+                      save_diagnostic_panels=True):
+        from appcore.ml_core.segformer_errors import SegFormerError
+        FakeSegFormer.calls.append(dict(image_path=image_path, out_path=out_path, save_masks=save_masks,
+                                        save_probability_maps=save_probability_maps,
+                                        save_diagnostic_panels=save_diagnostic_panels))
+        name = os.path.basename(image_path)
+        if name.startswith("bad_"):
+            raise SegFormerError(f"The image could not be read (missing or corrupt):\n{image_path}")
+        img = cv2.imread(image_path)
+        h, w = img.shape[:2]
+        pred = np.zeros((h, w), np.uint8)
+        pred[:, : w // 2] = 1
+        out_dir = os.path.dirname(out_path)
+        base = os.path.splitext(name)[0]
+        os.makedirs(out_dir, exist_ok=True)
+        cv2.imwrite(out_path, img)
+        if save_masks:
+            cv2.imwrite(os.path.join(out_dir, f"{base}_mask.png"), pred * 255)
+        if save_probability_maps:
+            os.makedirs(os.path.join(out_dir, "probability maps"), exist_ok=True)
+            cv2.imwrite(os.path.join(out_dir, "probability maps", f"{base}_prob_gray.png"), pred * 230)
+        return pred, pred.astype(np.float32) * 0.9
 
 
 @pytest.fixture
 def fake_segformer(monkeypatch):
-    FakeSegFormer.created = []
+    FakeSegFormer.created, FakeSegFormer.calls = [], []
     mod = types.ModuleType("appcore.ml_core.segformer_inference_engine")
     mod.SegFormerInferenceEngine = FakeSegFormer
     monkeypatch.setitem(sys.modules, "appcore.ml_core.segformer_inference_engine", mod)
@@ -152,14 +175,14 @@ def test_run_segformer_outputs(tmp_path, fake_segformer):
     args = make_args(tmp_path, image=img, use_tta=True)
     cli.run_segformer(args, "cpu", {}, None)
     out = tmp_path / "out"
-    assert sorted(p.name for p in out.iterdir()) == ["site_001.jpg", "site_001_mask.png", "site_001_overlay.png",
-                                                     "site_001_prob.png"]
-    mask = cv2.imread(str(out / "site_001_mask.png"), cv2.IMREAD_GRAYSCALE)
-    assert mask.shape == (40, 60)
-    assert (mask[:, :28] == 255).all() and (mask[:, 32:] == 0).all()
-    prob = cv2.imread(str(out / "site_001_prob.png"), cv2.IMREAD_GRAYSCALE)
-    assert prob[0, 0] == int(0.9 * 255) and prob[0, -1] == int(0.2 * 255)
-    assert fake_segformer.created[0]["class_index"] == 1 and fake_segformer.created[0]["use_tta"] is True
+    assert sorted(p.name for p in out.iterdir()) == ["probability maps", "site_001.jpg", "site_001_mask.png",
+                                                     "site_001_overlay.png"]
+    made = fake_segformer.created[0]
+    assert (made["device"], made["model"], made["output_dir"]) == ("cpu", args.model, args.output)
+    assert made["input_dir"] == str(tmp_path) and made["use_tta"] is True and made["class_index"] == 1
+    call = fake_segformer.calls[0]
+    assert call["image_path"] == img and call["out_path"] == str(out / "site_001_overlay.png")
+    assert call["save_masks"] and call["save_probability_maps"] and not call["save_diagnostic_panels"]
 
 
 def test_run_segformer_skips_mask_copy_and_prob(tmp_path, fake_segformer):
@@ -168,6 +191,27 @@ def test_run_segformer_skips_mask_copy_and_prob(tmp_path, fake_segformer):
     args.save_probability_maps = False
     cli.run_segformer(args, "cpu", {}, None)
     assert [p.name for p in (tmp_path / "out").iterdir()] == ["a_overlay.png"]
+    call = fake_segformer.calls[0]
+    assert not call["save_masks"] and not call["save_probability_maps"]
+
+
+def test_run_segformer_skips_unreadable_images(tmp_path, fake_segformer, capsys):
+    imgs = [write_image(tmp_path / "a.jpg"), str(tmp_path / "bad_b.jpg"), write_image(tmp_path / "c.jpg")]
+    cli.run_segformer(make_args(tmp_path, no_copy=True), "cpu", {}, None, image_list=imgs)
+    assert [c["image_path"] for c in fake_segformer.calls] == imgs
+    assert "skipped bad_b.jpg" in capsys.readouterr().out
+    assert sorted(p.name for p in (tmp_path / "out").glob("*_mask.png")) == ["a_mask.png", "c_mask.png"]
+
+
+def test_run_segformer_model_that_cannot_be_loaded(tmp_path, fake_segformer, monkeypatch, capsys):
+    from appcore.ml_core.segformer_errors import SegFormerError
+
+    def refuse(self, *a, **kw):
+        raise SegFormerError("The selected file is not a SegFormer model")
+    monkeypatch.setattr(fake_segformer, "__init__", refuse)
+    with pytest.raises(SystemExit) as e:
+        cli.run_segformer(make_args(tmp_path, image=write_image(tmp_path / "a.jpg")), "cpu", {}, None)
+    assert e.value.code == 1 and "not a SegFormer model" in capsys.readouterr().err
 
 
 # ----------------------------------------------------------------------------------------------------------------------
