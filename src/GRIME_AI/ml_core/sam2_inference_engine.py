@@ -45,7 +45,7 @@ from PyQt5.QtWidgets import QMessageBox
 # ======================================================================================================================
 class SAM2InferenceEngine:
 
-    def __init__(self, device, model_cfg, trained_checkpoint_path, input_dir, output_dir):
+    def __init__(self, device, model_cfg, trained_checkpoint_path, input_dir, output_dir, checkpoint=None):
         # =========================================================================
         # TEST MODE CONFIGURATION
         # Set self.TEST_MODE = True to run inference on hardcoded water + sky with colors
@@ -73,7 +73,10 @@ class SAM2InferenceEngine:
             trained_checkpoint_path: path to YOUR TRAINED checkpoint (.torch file)
             input_dir: directory with input images
             output_dir: directory for output predictions
+            checkpoint: an already-loaded checkpoint dict to use instead of reading
+                trained_checkpoint_path (the SegFormer -> SAM2 cascade file holds one)
         """
+        self._checkpoint = checkpoint
         self.device = device
         self.MODEL_CFG = model_cfg
         self.TRAINED_CHECKPOINT = trained_checkpoint_path  # ← Your trained model
@@ -116,15 +119,27 @@ class SAM2InferenceEngine:
 
         # 4. Load trained checkpoint with metadata
         # Safe loading with proper error handling
-        try:
-            checkpoint = torch.load(
-                self.TRAINED_CHECKPOINT,
-                map_location=device,
-                weights_only=False  # Required for checkpoints with metadata
-            )
-        except Exception as e:
-            print(f"Failed to load checkpoint: {e}")
-            raise
+        if self._checkpoint is not None:
+            checkpoint = self._checkpoint
+        else:
+            try:
+                checkpoint = torch.load(
+                    self.TRAINED_CHECKPOINT,
+                    map_location=device,
+                    weights_only=False  # Required for checkpoints with metadata
+                )
+            except Exception as e:
+                print(f"Failed to load checkpoint: {e}")
+                raise
+
+            # A SAM2 model trained inside the SegFormer -> SAM2 cascade expects
+            # prompts from a SegFormer mask; on its own it would get the pooled
+            # centroids it was never trained with.
+            if checkpoint.get("base_model") == "cascade" or \
+                    (checkpoint.get("prompt_protocol") or {}).get("mode") == "cascade":
+                raise ValueError(f"{os.path.basename(str(self.TRAINED_CHECKPOINT))} belongs to a "
+                                 f"SegFormer -> SAM2 model. Select SegFormer -> SAM2 and its cascade "
+                                 f"model file to segment with it.")
 
         # 5. Display checkpoint info
         print("\n=== Checkpoint Information ===")
@@ -405,10 +420,12 @@ class SAM2InferenceEngine:
         alpha = float(rgba[3]) if len(rgba) > 3 else 0.45  # blend strength
 
         # Blend category colour into masked region
+        # Blend only the masked pixels; pixels outside the mask keep the original image.
         overlay = bgr.copy()
         colour_layer = np.zeros_like(bgr)
         colour_layer[mask_u8 == 1] = (b, g, r)
-        overlay = cv2.addWeighted(overlay, 1.0 - alpha, colour_layer, alpha, 0)
+        blended = cv2.addWeighted(bgr, 1.0 - alpha, colour_layer, alpha, 0)
+        overlay[mask_u8 == 1] = blended[mask_u8 == 1]
 
         # Contours
         if borders:
@@ -1002,10 +1019,12 @@ class SAM2InferenceEngine:
             img_bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
 
             # [0,1] Overlay
+            # Blend only the masked pixels; pixels outside the mask keep the original image.
             overlay = img_bgr.copy()
             colour_layer = np.zeros_like(img_bgr)
             colour_layer[pred == 1] = (255, 150, 0)   # BGR: same blue-orange as original
-            overlay = cv2.addWeighted(overlay, 0.6, colour_layer, 0.4, 0)
+            blended = cv2.addWeighted(img_bgr, 0.6, colour_layer, 0.4, 0)
+            overlay[pred == 1] = blended[pred == 1]
 
             # [1,0] Binary mask — convert to 3-channel grey
             mask_vis = (pred.astype(np.uint8) * 255)

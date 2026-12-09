@@ -76,6 +76,7 @@ class MLImageSegmentation:
         self.SAM3_MODEL = os.path.normpath(self.config.get("SAM3_MODEL", ""))
         self.SEGFORMER_MODEL = os.path.normpath(self.config.get("SEGFORMER_MODEL", ""))
         self.YOLO_MODEL = os.path.normpath(self.config.get("YOLO_MODEL", ""))
+        self.CASCADE_MODEL = os.path.normpath(self.config.get("CASCADE_MODEL", ""))
 
         if self.SAM2_CHECKPOINT == "" or self.MODEL_CFG == "" or self.segmentation_images_path == "" or self.predictions_output_path == "" or (self.SAM2_MODEL == "" and self.SEGFORMER_MODEL == ""):
             print("ERROR: Configuration file missing items.")
@@ -93,7 +94,7 @@ class MLImageSegmentation:
         nError = 0
         paths_to_check = [("Input directory", self.segmentation_images_path)]
         model_attr = {"sam2": "SAM2_MODEL", "segformer": "SEGFORMER_MODEL",
-                      "yolo": "YOLO_MODEL"}.get(str(mode).lower()) if mode else None
+                      "yolo": "YOLO_MODEL", "cascade": "CASCADE_MODEL"}.get(str(mode).lower()) if mode else None
         if model_attr:
             paths_to_check.append(("Trained model file", getattr(self, model_attr, "")))
 
@@ -128,6 +129,22 @@ class MLImageSegmentation:
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
+    def _abort_cascade(self, progressBar, error):
+        """Close the progress wheel, report why SegFormer -> SAM2 segmentation stopped, and release GPU memory."""
+        try:
+            if progressBar is not None and progressBar.isVisible():
+                progressBar.close()
+        except Exception:
+            pass
+        import traceback
+        traceback.print_exception(type(error), error, error.__traceback__)
+        msg = f"SegFormer -> SAM2 segmentation stopped.\n\n{error}"
+        print(f"[{self.className}] {msg}")
+        device_utils.empty_cache()
+        QMessageBox.critical(None, "SegFormer -> SAM2 Segmentation Error", msg)
+
+    # ------------------------------------------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------------------------------------------
     def show_missing_files_dialog(self, missing_items):
         lines = [f"{name}: {path}" for name, path in missing_items]
         full_msg = "The following files or directories are missing or have been moved:\n\n" + "\n".join(lines) + "\n"
@@ -143,7 +160,7 @@ class MLImageSegmentation:
         if self.missing_items:
             return
         # Checked before the progress wheel opens, so an unknown mode cannot leave it open.
-        if str(mode).lower() not in ("sam2", "segformer", "yolo", "maskrcnn"):
+        if str(mode).lower() not in ("sam2", "segformer", "yolo", "maskrcnn", "cascade"):
             raise ValueError(f"Unknown mode: {mode}")
         if self._check_for_required_files(mode) != 0:
             return
@@ -163,6 +180,7 @@ class MLImageSegmentation:
         total_not_found = 0
         total_processed = 0
         total_skipped = 0
+        total_flagged = 0       # SegFormer -> SAM2 only: images whose two masks disagree
         target_category_name = "unknown"
         final_predictor = None
         user_cancelled = False
@@ -205,6 +223,20 @@ class MLImageSegmentation:
                 )
             except Exception as e:
                 self._abort_segformer(progressBar, e)
+                return None
+
+        elif mode.lower() == "cascade":
+            # SegFormer -> SAM2: both models load once from the cascade file.
+            try:
+                from appcore.ml_core.cascade_inference_engine import CascadeInferenceEngine
+                engine = CascadeInferenceEngine(device, self.CASCADE_MODEL,
+                                                self.segmentation_images_path,
+                                                self.predictions_output_path, use_tta=use_tta)
+                problem = engine.check_category(selected_label_categories)
+                if problem:
+                    raise ValueError(problem)
+            except Exception as e:
+                self._abort_cascade(progressBar, e)
                 return None
 
         # ── Season filter ─────────────────────────────────────────────────────
@@ -281,6 +313,22 @@ class MLImageSegmentation:
                     return None
                 # The engine writes to its own folder; record it for the ROI feature pass.
                 segmented_folders[-1] = (input_dir, result["output_dir"], image_filter)
+
+            elif mode.lower() == "cascade":
+                try:
+                    result = engine.run_inference_on_folder(
+                        input_dir, output_dir,
+                        copy_original_image, save_masks, selected_label_categories, progressBar,
+                        save_probability_maps=save_probability_maps,
+                        save_diagnostic_panels=save_diagnostic_panels,
+                        image_filter=image_filter,
+                        cancel_check=lambda: self.progress_bar_closed,
+                    )
+                except Exception as e:
+                    del engine
+                    self._abort_cascade(progressBar, e)
+                    return None
+                total_flagged += result.get("images_flagged", 0)
 
             elif mode.lower() == "yolo":
                 if importlib.util.find_spec("ultralytics") is None:
@@ -379,6 +427,11 @@ class MLImageSegmentation:
             from appcore.ml_core.ml_helpers import SKIPPED_IMAGES_FILE
             skipped_note = (f"\n\n{total_skipped} image(s) could not be read and were skipped. "
                             f"They are listed in {SKIPPED_IMAGES_FILE} in the output folder.")
+
+        if total_flagged:
+            from appcore.ml_core.cascade_inference_engine import FLAGGED_IMAGES_FILE
+            skipped_note += (f"\n\n{total_flagged} image(s) where SegFormer and the final mask disagree "
+                             f"are listed in {FLAGGED_IMAGES_FILE} in the output folder for review.")
 
         # Show one combined summary dialog
         if user_cancelled:

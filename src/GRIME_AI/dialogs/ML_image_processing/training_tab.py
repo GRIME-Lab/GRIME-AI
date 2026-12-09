@@ -316,11 +316,18 @@ class TrainingTab(QtWidgets.QWidget):
         # Start with LoRA controls disabled; they will be enabled only when LoRA is selected
         self._set_lora_enabled(False)
 
-        # --- Augmentation UI: SegFormer-only for now; grayed out for SAM2/YOLO ---
+        # --- Augmentation UI: SAM2, SegFormer and SegFormer -> SAM2; grayed out for YOLO ---
         self._augmentation_widgets = []
         if hasattr(self, "groupBox_augmentation"):
             self._augmentation_widgets.append(self.groupBox_augmentation)
         self._set_augmentation_enabled(False)
+        # Augmentation settings are grayed out while "Use augmentation" is off.
+        if hasattr(self, "checkBox_useAugmentation"):
+            self.checkBox_useAugmentation.toggled.connect(self._set_augmentation_params_enabled)
+            self._set_augmentation_params_enabled(self.checkBox_useAugmentation.isChecked())
+
+        # --- SegFormer -> SAM2 prompt settings: enabled only for that model ---
+        self._set_cascade_enabled(False)
 
         # Default selection — must be set before _populate_ui_from_config
         # so _update_context_sensitive_ui knows which model is active
@@ -408,6 +415,7 @@ class TrainingTab(QtWidgets.QWidget):
                 "spinBox_batchSize",
                 "spinBox_patience",
                 "comboBox_backboneSize",
+                "spinBox_segformerInputSize",
                 "comboBox_lossFunction",
                 "spinBox_validationOverlayInterval",
                 "spinBox_validationOverlaySamples",
@@ -416,6 +424,19 @@ class TrainingTab(QtWidgets.QWidget):
                 "lineEdit_lrSchedulerMinLR",
                 "spinBox_maxBestCheckpoints",
                 "comboBox_yoloWeights",
+                "spinBox_cascadePositivePoints",
+                "spinBox_cascadeNegativeBalance",
+                "doubleSpinBox_cascadeEdgeDistance",
+                "doubleSpinBox_cascadePointSpacing",
+                "doubleSpinBox_cascadeMinRegion",
+                "spinBox_cascadeMinOverlap",
+                "doubleSpinBox_cascadeFlagIoU",
+                "doubleSpinBox_cascadeDegradeAmount",
+                "spinBox_cascadeDropChance",
+                "spinBox_augmentationPercent",
+                "doubleSpinBox_augRotation",
+                "spinBox_augBrightness",
+                "spinBox_augContrast",
             ):
                 _widget = getattr(self, _name, None)
                 if _widget is not None:
@@ -743,6 +764,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         # Connect signals
         self.radioButton_train_model_SAM2.toggled.connect(lambda checked: self.set_training_model("sam2", checked))
         self.radioButton_train_model_segformer.toggled.connect(lambda checked: self.set_training_model("segformer", checked))
+        self.radioButton_train_model_cascade.toggled.connect(lambda checked: self.set_training_model("cascade", checked))
         # [MASKRCNN] self.radioButton_train_model_MaskRCNN.toggled.connect(lambda checked: self.set_training_model("maskrcnn", checked))
         self.radioButton_train_model_YOLO.toggled.connect(lambda checked: self.set_training_model("yolo", checked))
 
@@ -755,6 +777,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         # before). This makes the initial UI match the initially-selected model.
         self._update_lora_ui_for_model()
         self._update_augmentation_ui_for_model()
+        self._update_cascade_ui_for_model()
 
         #self.buttonBox_close.rejected.connect(self.reject)
 
@@ -816,6 +839,8 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         self.checkBox_earlyStopping.setChecked(self.site_config.get("early_stopping", False))
         self.spinBox_patience.setValue(self.site_config.get("patience", 0))
         self._load_model_specific_ui(self.site_config)
+        self._load_cascade_ui(self.site_config)
+        self._load_augmentation_ui(self.site_config)
 
         self.current_path = self.site_config.get("Path", None)
 
@@ -923,7 +948,11 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
             print(f"Selected training model: {self.selected_training_model}")
             self._update_lora_ui_for_model()
             self._update_augmentation_ui_for_model()
+            self._update_cascade_ui_for_model()
             self._update_context_sensitive_ui()
+            # The Guided tab shows the sections for the selected model.
+            if getattr(self, "guided_params_panel", None) is not None:
+                self.guided_params_panel.set_model(model_name)
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
@@ -944,10 +973,10 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
     # ------------------------------------------------------------------------
     def _update_lora_ui_for_model(self):
         """
-        Turn LoRA section on only when the LoRA/SegFormer training model
-        is selected; keep it greyed out for SAM2 and Mask R-CNN.
+        Turn LoRA section on only when SegFormer is trained (SegFormer alone, or
+        within SegFormer -> SAM2); keep it greyed out for SAM2 and Mask R-CNN.
         """
-        is_lora = (getattr(self, "selected_training_model", "") == "segformer")
+        is_lora = (getattr(self, "selected_training_model", "") in ("segformer", "cascade"))
         self._set_lora_enabled(is_lora)
 
     # ------------------------------------------------------------------------
@@ -959,9 +988,125 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
 
     # ------------------------------------------------------------------------
     def _update_augmentation_ui_for_model(self):
-        """Augmentation is wired for SegFormer only; gray it out for SAM2/YOLO."""
-        is_seg = (getattr(self, "selected_training_model", "") == "segformer")
-        self._set_augmentation_enabled(is_seg)
+        """Augmentation applies to SAM2, SegFormer and SegFormer -> SAM2; gray it out for YOLO."""
+        is_aug = (getattr(self, "selected_training_model", "") in ("sam2", "segformer", "cascade"))
+        self._set_augmentation_enabled(is_aug)
+
+    # ------------------------------------------------------------------------
+    # Augmentation settings: (config key, widget name, UI scale). Brightness and
+    # contrast are fractions in the config, shown as percentages (scale 100).
+    # Flips are check boxes: on saves aug_flip_probability, off saves 0.
+    # ------------------------------------------------------------------------
+    _AUG_FIELDS = (
+        ("augmentation_percent", "spinBox_augmentationPercent", 1),
+        ("aug_rotation",         "doubleSpinBox_augRotation",   1),
+        ("aug_brightness",       "spinBox_augBrightness",       100),
+        ("aug_contrast",         "spinBox_augContrast",         100),
+    )
+    _AUG_PARAM_WIDGETS = ("spinBox_augmentationPercent", "checkBox_augHorizontalFlip",
+                          "checkBox_augVerticalFlip", "doubleSpinBox_augRotation",
+                          "spinBox_augBrightness", "spinBox_augContrast")
+
+    def _set_augmentation_params_enabled(self, enabled: bool):
+        """Gray out the augmentation settings when 'Use augmentation' is off."""
+        for name in self._AUG_PARAM_WIDGETS:
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setEnabled(enabled)
+
+    def _load_augmentation_ui(self, cfg: Dict[str, Any]) -> None:
+        _D = ModelConfigManager.get_default
+        if hasattr(self, "checkBox_useAugmentation"):
+            self.checkBox_useAugmentation.setChecked(bool(cfg.get("use_augmentation", _D("use_augmentation"))))
+        for key, box in (("aug_horizontal_flip", "checkBox_augHorizontalFlip"),
+                         ("aug_vertical_flip", "checkBox_augVerticalFlip")):
+            w = getattr(self, box, None)
+            if w is not None:
+                w.setChecked(float(cfg.get(key, _D(key)) or 0) > 0)
+        for key, name, scale in self._AUG_FIELDS:
+            w = getattr(self, name, None)
+            if w is None:
+                continue
+            value = cfg.get(key, _D(key))
+            if value is None:
+                continue
+            value = float(value) * scale
+            w.setValue(int(round(value)) if isinstance(w, QtWidgets.QSpinBox) else value)
+
+    def _augmentation_values_from_ui(self) -> Dict[str, Any]:
+        if not hasattr(self, "checkBox_useAugmentation"):
+            return {}
+        flip_p = float(ModelConfigManager.get_default("aug_flip_probability"))
+        out = {
+            "use_augmentation": bool(self.checkBox_useAugmentation.isChecked()),
+            "aug_horizontal_flip": flip_p if self.checkBox_augHorizontalFlip.isChecked() else 0.0,
+            "aug_vertical_flip": flip_p if self.checkBox_augVerticalFlip.isChecked() else 0.0,
+        }
+        for key, name, scale in self._AUG_FIELDS:
+            w = getattr(self, name, None)
+            if w is not None:
+                out[key] = float(w.value()) / scale
+        return out
+
+    # ------------------------------------------------------------------------
+    # SegFormer -> SAM2 prompt settings: (config key, widget name, UI scale).
+    # Fractions are shown as percentages (scale 100); the config and the model
+    # file keep fractions.
+    # ------------------------------------------------------------------------
+    _CASCADE_FIELDS = (
+        ("cascade_num_positive_points",      "spinBox_cascadePositivePoints",      1),
+        ("cascade_negative_balance",         "spinBox_cascadeNegativeBalance",     1),
+        ("cascade_erosion_fraction",         "doubleSpinBox_cascadeEdgeDistance",  100),
+        ("cascade_point_spacing_fraction",   "doubleSpinBox_cascadePointSpacing",  100),
+        ("cascade_min_region_fraction",      "doubleSpinBox_cascadeMinRegion",     100),
+        ("cascade_min_overlap_fraction",     "spinBox_cascadeMinOverlap",          100),
+        ("cascade_flag_iou",                 "doubleSpinBox_cascadeFlagIoU",       1),
+        ("cascade_degrade_max_fraction",     "doubleSpinBox_cascadeDegradeAmount", 100),
+        ("cascade_degrade_drop_probability", "spinBox_cascadeDropChance",          100),
+    )
+    # cascade_prompt_work_size is not shown; it is read from the site configuration
+    # (default in ModelConfigManager). The training masks are reduced to SegFormer's
+    # output size, which follows Input Size (segformer_input_size).
+
+    def _set_cascade_enabled(self, enabled: bool):
+        gb = getattr(self, "groupBox_cascadePrompts", None)
+        if gb is not None:
+            gb.setVisible(enabled)
+
+    def _update_cascade_ui_for_model(self):
+        """
+        Prompt settings apply only to SegFormer -> SAM2. That model does not use the
+        blob filter (it keeps SAM2 regions inside the SegFormer mask), so its prompt
+        settings are shown in the Blob Filter's place, as the YOLO weights row and
+        Label Selection are shown or hidden by model.
+        """
+        is_cascade = (getattr(self, "selected_training_model", "") == "cascade")
+        self._set_cascade_enabled(is_cascade)
+        blob = getattr(self, "groupBox_blobFilter", None)
+        if blob is not None:
+            blob.setVisible(not is_cascade)
+
+    def _load_cascade_ui(self, cfg: Dict[str, Any]) -> None:
+        _D = ModelConfigManager.get_default
+        for key, name, scale in self._CASCADE_FIELDS:
+            w = getattr(self, name, None)
+            if w is None:
+                continue
+            value = cfg.get(key, _D(key))
+            if value is None:
+                continue
+            value = float(value) * scale
+            w.setValue(int(round(value)) if isinstance(w, QtWidgets.QSpinBox) else value)
+
+    def _cascade_values_from_ui(self) -> Dict[str, Any]:
+        out = {}
+        for key, name, scale in self._CASCADE_FIELDS:
+            w = getattr(self, name, None)
+            if w is None:
+                continue
+            value = w.value() / scale
+            out[key] = int(value) if (scale == 1 and isinstance(w, QtWidgets.QSpinBox)) else float(value)
+        return out
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
@@ -1164,7 +1309,8 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
     def _add_folder_to_tree(self, tree: QTreeWidget, folder_name: str) -> QTreeWidgetItem:
         """
         Add a folder as a top-level parent node to a tree widget, with its
-        annotation labels and image count as non-selectable child nodes beneath it.
+        annotation labels, image count and image size(s) as non-selectable child
+        nodes beneath it.
         Returns the created parent item.
         """
         from PyQt5.QtGui import QFont
@@ -1178,21 +1324,27 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         child_font = QFont()
         child_font.setItalic(True)
 
-        # Image count child
+        # Image count and image size children, from the annotation file's image entries
         annotation_file = os.path.join(folder_path, "instances_default.json")
+        images = []
         if os.path.exists(annotation_file):
             try:
                 with open(annotation_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                image_count = len(data.get("images", []))
+                images = data.get("images", []) or []
             except Exception:
-                image_count = 0
-        else:
-            image_count = 0
+                images = []
+        image_count = len(images)
 
         count_item = QTreeWidgetItem(parent_item, [f"Image count: {image_count}"])
         count_item.setFlags(QtCore.Qt.ItemIsEnabled)
         count_item.setFont(0, child_font)
+
+        size_text = self._image_size_text(images)
+        if size_text:
+            size_item = QTreeWidgetItem(parent_item, [size_text])
+            size_item.setFlags(QtCore.Qt.ItemIsEnabled)
+            size_item.setFont(0, child_font)
 
         # Label children
         cats = self._load_categories(folder_path)
@@ -1205,6 +1357,31 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
 
         tree.collapseItem(parent_item)
         return parent_item
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    @staticmethod
+    def _image_size_text(images) -> str:
+        """
+        "Image size: 960 x 624" for a folder whose annotated images share one
+        size; with mixed sizes, each size and how many images have it, most
+        common first. Sizes are the width and height in the COCO image entries.
+        Empty when no entry records a size.
+        """
+        counts = {}
+        for img in images:
+            w, h = img.get("width"), img.get("height")
+            if w and h:
+                key = (int(w), int(h))
+                counts[key] = counts.get(key, 0) + 1
+        if not counts:
+            return ""
+        if len(counts) == 1:
+            (w, h), = counts
+            return f"Image size: {w} x {h}"
+        listed = ", ".join(f"{w} x {h} ({n})" for (w, h), n in
+                           sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+        return f"Image sizes: {listed}"
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
@@ -1273,11 +1450,12 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
 
         # Model selection radio buttons
         model = cfg.get("load_model", {}).get("MODEL", "sam2").lower()
-        if model not in ("sam2", "segformer", "yolo"):
+        if model not in ("sam2", "segformer", "yolo", "cascade"):
             model = "sam2"  # e.g. old configs saved with "sam3" (inference-only now)
         self.selected_training_model = model
         self.radioButton_train_model_SAM2.setChecked(model == "sam2")
         self.radioButton_train_model_segformer.setChecked(model == "segformer")
+        self.radioButton_train_model_cascade.setChecked(model == "cascade")
         # [MASKRCNN] self.radioButton_train_model_MaskRCNN.setChecked(model == "maskrcnn")
         self.radioButton_train_model_YOLO.setChecked(model == "yolo")
 
@@ -1315,6 +1493,8 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         self.checkBox_earlyStopping.setChecked(bool(cfg.get("early_stopping", False)))
         self.spinBox_patience.setValue(int(cfg.get("patience", 3) or 3))
         self._load_model_specific_ui(cfg)
+        self._load_cascade_ui(cfg)
+        self._load_augmentation_ui(cfg)
 
         # Blob filter radius — stored as fraction, displayed as pixels
         blob_fraction = float(cfg.get("blob_filter_radius", 0.0))
@@ -1375,6 +1555,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         button_map = {
             self.radioButton_train_model_SAM2: "sam2",
             self.radioButton_train_model_segformer: "segformer",
+            self.radioButton_train_model_cascade: "cascade",
             # [MASKRCNN] self.radioButton_train_model_MaskRCNN: "maskrcnn",
             self.radioButton_train_model_YOLO: "yolo",
         }
@@ -1422,6 +1603,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
             "early_stopping": bool(self.checkBox_earlyStopping.isChecked()),
             "patience": int(self.spinBox_patience.value()),
             "backbone_size": self.comboBox_backboneSize.currentText(),
+            "segformer_input_size": int(self.spinBox_segformerInputSize.value()),
             "loss_function": self.comboBox_lossFunction.currentText(),
             "use_lora": bool(self.checkBox_useLoRA.isChecked()),
             "lora_rank": int(self.spinBox_loraRank.value()),
@@ -1438,6 +1620,8 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
                 if self.comboBox_yoloWeights.isEnabled() else ""
             ),
             "holdout_seasons": self._get_holdout_seasons(),
+            **self._cascade_values_from_ui(),
+            **self._augmentation_values_from_ui(),
             "segmentation_images_path": self.lineEdit_model_training_images_path.text().strip(),
             "available_folders": [
                 self.listWidget_availableFolders.invisibleRootItem().child(i).text(0).lstrip('★ ')
@@ -2247,6 +2431,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
         if not (
                 self.radioButton_train_model_SAM2.isChecked()
                 or self.radioButton_train_model_segformer.isChecked()
+                or self.radioButton_train_model_cascade.isChecked()
                 # [MASKRCNN] or self.radioButton_train_model_MaskRCNN.isChecked()
                 or self.radioButton_train_model_YOLO.isChecked()
         ):
@@ -2390,7 +2575,7 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
                                ("value", "checkBox_loraValue"))
 
     def _load_model_specific_ui(self, cfg) -> None:
-        """Populate Backbone Size, Loss Function and the LoRA hyperparameters,
+        """Populate Backbone Size, Input Size, Loss Function and the LoRA hyperparameters,
         defaulting through the schema. A stored value the combo does not list
         (e.g. a stale loss name) selects the first entry."""
         _D = ModelConfigManager.get_default
@@ -2400,6 +2585,8 @@ QToolButton:checked { background: rgba(128,128,128,0.10); }
             combo.setCurrentIndex(idx if idx >= 0 else 0)
 
         _select(self.comboBox_backboneSize, cfg.get("backbone_size", _D("backbone_size")))
+        self.spinBox_segformerInputSize.setValue(
+            int(cfg.get("segformer_input_size", _D("segformer_input_size"))))
         _select(self.comboBox_lossFunction, cfg.get("loss_function", _D("loss_function")))
 
         self.checkBox_useLoRA.setChecked(bool(cfg.get("use_lora", _D("use_lora"))))

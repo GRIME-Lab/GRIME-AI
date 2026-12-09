@@ -23,6 +23,8 @@ import re
 from collections import Counter
 from datetime import datetime
 
+from appcore.ml_core import segformer_sizing
+
 # Base checkpoint file -> Hugging Face model id (lookup table, not tuning values)
 BASE_MODEL_IDS = {
     "sam2.1_hiera_large.pt": "facebook/sam2.1-hiera-large",
@@ -129,6 +131,12 @@ def _metrics_table(best, final):
     body = [f"| {label} | {_fmt((best or {}).get(key))} | {_fmt((final or {}).get(key))} |"
             for label, key in rows]
     return "\n".join(head + body)
+
+
+def _augmentation_text(settings):
+    """Augmentation settings saved in a checkpoint, as one line ('Not recorded' for older models)."""
+    from appcore.ml_core.augmentation import augmentation_summary
+    return augmentation_summary(settings)
 
 
 def build_model_card(info):
@@ -256,6 +264,7 @@ def build_model_card(info):
             f"| Epochs configured / completed | {info.get('epochs_configured')} / {info.get('epochs_completed')} |",
             f"| Early stopping | {'triggered at epoch ' + str(info.get('early_stop_epoch')) if info.get('early_stopped') else 'not triggered'} |",
             f"| LR scheduler | {'ReduceLROnPlateau' if info.get('lr_scheduler_enabled') else 'none'} |",
+            f"| Augmentation | {_augmentation_text(info.get('augmentation'))} |",
             f"| Checkpoint selection | {best.get('selection_rule', 'lowest validation loss')} |",
             ""]
 
@@ -548,6 +557,273 @@ def write_model_card(path, info, write_pdf=True, style=None):
                   f"Site: {info.get('site_name', '')}")
         try:
             write_model_card_pdf(text, pdf_path, footer_text=footer, style=style)
+        except Exception as e:
+            print(f"[model_card] PDF not written: {e}")
+    return path
+
+
+# ======================================================================================================================
+# SegFormer -> SAM2 cascade model card
+# ======================================================================================================================
+SEGFORMER_CITATION = """@inproceedings{xie2021segformer,
+  title={SegFormer: Simple and Efficient Design for Semantic Segmentation with Transformers},
+  author={Xie, Enze and Wang, Wenhai and Yu, Zhiding and Anandkumar, Anima and Alvarez, Jose M. and Luo, Ping},
+  booktitle={Advances in Neural Information Processing Systems (NeurIPS)},
+  url={https://arxiv.org/abs/2105.15203},
+  year={2021}
+}"""
+
+# Display names and units for the cascade prompt settings (keys as saved in the model file).
+# Fractions are shown as percentages, as on the Training tab.
+CASCADE_SETTING_ROWS = [
+    ("cascade_num_positive_points", "Positive points", "{:g}"),
+    ("cascade_negative_balance", "Negatives per positive", "{:g}"),
+    ("cascade_erosion_fraction", "Distance from edge (% of image diagonal)", "pct"),
+    ("cascade_point_spacing_fraction", "Point spacing (% of image diagonal)", "pct"),
+    ("cascade_min_region_fraction", "Smallest region (% of image)", "pct"),
+    ("cascade_prompt_work_size", "Point search size (px, longest side)", "{:g}"),
+    ("cascade_min_overlap_fraction", "Keep SAM2 region if inside the SegFormer mask (%)", "pct"),
+    ("cascade_flag_iou", "Flag images below SegFormer/final agreement (IoU)", "{:.2f}"),
+    ("cascade_degrade_max_fraction", "Training: mask shrink/grow (% of image diagonal)", "pct"),
+    ("cascade_degrade_drop_probability", "Training: region drop chance (%)", "pct"),
+    ("segformer_input_size", "Training: SegFormer input size (px, long side)", "{:g}"),
+    ("cascade_degrade_coarse_size", "Training: coarse size (px)", "{:g}"),   # files before segformer_input_size
+]
+
+# Keys of the cascade .torch file (cascade_trainer._write_cascade_checkpoint).
+CASCADE_CHECKPOINT_KEYS = [
+    ("base_model", "Always \"cascade\""),
+    ("cascade_format_version", "Layout version of this file"),
+    ("run_id", "Training run (time and site); both models come from this run"),
+    ("creation_UTC", "Time the file was written (UTC)"),
+    ("site_name", "Site the model was trained for"),
+    ("target_category_name", "Category the model segments"),
+    ("categories", "All annotation categories (id and name)"),
+    ("prompt_settings", "Point and region settings, used unchanged at segmentation"),
+    ("validation", "Scores on the validation images, segmented as at segmentation time"),
+    ("training_split_manifest", "File name of the split manifest (sam2/diagnostics)"),
+    ("split_manifest", "Every training and validation image, with SHA-256 hashes"),
+    ("sam2_checkpoint_file", "The SAM2 checkpoint bundled here (in sam2/)"),
+    ("segformer_checkpoint_file", "The SegFormer checkpoint bundled here (in segformer/)"),
+    ("sam2", "The complete SAM2 checkpoint"),
+    ("segformer", "The complete SegFormer checkpoint (optimizer state removed)"),
+]
+
+
+def _setting_value(value, fmt):
+    if value is None:
+        return "N/A"
+    if fmt == "pct":
+        return f"{float(value) * 100:g}"
+    return fmt.format(value)
+
+
+def build_cascade_model_card(info):
+    site = info.get("site_name") or "unknown_site"
+    target = info.get("target_label") or "target"
+    run_id = info.get("run_id") or "N/A"
+    sam2 = info.get("sam2") or {}
+    seg = info.get("segformer") or {}
+    settings = info.get("prompt_settings") or {}
+    validation = info.get("validation") or {}
+    means = validation.get("mean") or {}
+    manifest = info.get("split_manifest") or {}
+    cats = info.get("categories") or []
+
+    sam2_id = BASE_MODEL_IDS.get(sam2.get("base_checkpoint") or "")
+    backbone = str(seg.get("backbone_size") or "b0").lower()
+    seg_id = f"nvidia/segformer-{backbone}-finetuned-cityscapes-1024-1024"
+    lora = seg.get("lora_config") if seg.get("use_lora") else None
+
+    train_entries = manifest.get("train", [])
+    val_entries = manifest.get("val", [])
+    cov_all = _coverage(train_entries + val_entries)
+    cov_train = _coverage(train_entries)
+
+    # ---------------- YAML metadata ----------------
+    yaml = ["---", "license: other", "pipeline_tag: image-segmentation", "library_name: pytorch",
+            "base_model:"]
+    if sam2_id:
+        yaml.append(f"  - {sam2_id}")
+    yaml += [f"  - {seg_id}", "tags:", "  - grime-ai", "  - sam2", "  - segformer", "  - cascade",
+             "  - image-segmentation", "  - environmental-monitoring", "  - time-lapse-imagery",
+             f"  - {re.sub(r'[^a-z0-9-]+', '-', target.lower()).strip('-') or 'target'}",
+             "metrics:", "  - dice", "  - iou", "---"]
+    out = ["\n".join(yaml), ""]
+
+    # ---------------- Title / intro ----------------
+    out += [f"# GRIME AI SegFormer → SAM2 model: {target} ({site})", "",
+            f"Segmentation model for **{target}** in fixed-camera imagery from site **{site}**, trained in "
+            f"GRIME AI (GaugeCam Remote Image Manager Educational, Artificial Intelligence). Two models "
+            f"work in sequence: SegFormer finds the {target}, points are placed inside its mask, and SAM2 "
+            f"draws the boundary from those points. Both models were trained in run `{run_id}` on the same "
+            f"training and validation images and are stored together in one file.", ""]
+
+    # ---------------- How segmentation works ----------------
+    out += ["## How segmentation works", "",
+            "- 1. SegFormer labels each pixel as target or background, using the decision threshold saved "
+            "at training.",
+            "- 2. Positive points are placed inside the SegFormer mask, away from its edge, and negative "
+            "points outside it. Every separate region gets at least one point. The same image always "
+            "gets the same points.",
+            "- 3. SAM2 segments the image from those points.",
+            "- 4. A SAM2 region is kept when enough of it lies inside the SegFormer mask. This uses only "
+            "the current image, so it does not depend on where the target sat in the training images "
+            "(the SAM2 blob filter is not used).",
+            "- 5. Images where the SegFormer mask and the final mask agree below the flag setting are listed "
+            "in `flagged_images.csv` for review.", ""]
+
+    # ---------------- Model details ----------------
+    cat_text = ", ".join(f"{c.get('name')} (id {c.get('id')})" for c in cats) or "N/A"
+    lora_text = (f"LoRA r={lora.get('r')}, alpha={lora.get('lora_alpha')}, dropout={lora.get('lora_dropout')}, "
+                 f"modules {', '.join(lora.get('target_modules') or [])}") if lora else "full fine-tune"
+    thr = seg.get("val_best_threshold")
+    out += ["## Model details", "",
+            "| Field | Value |", "|---|---|",
+            f"| Training run | {run_id} |",
+            f"| Target category | {target} |",
+            f"| Annotation categories | {cat_text} |",
+            f"| SegFormer base model | {seg_id} |",
+            f"| SegFormer fine-tuning | {lora_text} |",
+            f"| SegFormer input size | {segformer_sizing.describe(segformer_sizing.checkpoint_input_size(seg))} |",
+            f"| SegFormer decision threshold | {_fmt(thr, '{:.4f}') if thr is not None else '0.5 (none saved)'} |",
+            f"| SAM2 base model | {sam2_id or sam2.get('base_checkpoint') or 'N/A'} |",
+            f"| SAM2 fine-tuned modules | Prompt encoder and mask decoder (image encoder frozen) |",
+            f"| SAM2 training prompts | Points from ground-truth masks degraded to look like SegFormer masks |",
+            f"| Training augmentation (both models) | "
+            f"{_augmentation_text(seg.get('augmentation') or sam2.get('augmentation'))} |",
+            f"| Created | {info.get('formatted_time', 'N/A')} |",
+            f"| Developed by | {TODO} |",
+            f"| License | GRIME AI code: Apache 2.0. SAM 2 base weights: Apache 2.0. SegFormer base weights: "
+            f"see the license on the {seg_id} model page. Source imagery: {TODO} |",
+            ""]
+
+    out += ["### Prompt settings", "",
+            "Saved in the model file and used unchanged at segmentation.", "",
+            "| Setting | Value |", "|---|---|"]
+    out += [f"| {label} | {_setting_value(settings.get(key), fmt)} |"
+            for key, label, fmt in CASCADE_SETTING_ROWS if key in settings]
+    out.append("")
+
+    # ---------------- Usage ----------------
+    model_file = info.get("cascade_file") or "<model>_cascade.torch"
+    out += ["## Usage", "",
+            "In GRIME AI, select **SegFormer → SAM2** on the Segment Images tab and choose this file. "
+            "From the command line:", "",
+            "```",
+            f"python main.py segment --mode cascade --model {model_file} \\",
+            "    --folder <images> --output <output folder> \\",
+            f"    --category-name {target}",
+            "```", "",
+            "The SAM2 checkpoint inside this file was trained for these prompts and is refused if loaded "
+            "on its own as a SAM2 model.", "",
+            "To list what the file holds outside GRIME AI:", "",
+            "```python",
+            "import torch",
+            "",
+            f'ckpt = torch.load("{model_file}", map_location="cpu", weights_only=False)',
+            "for key, value in ckpt.items():",
+            '    if key in ("sam2", "segformer"):',
+            '        print(f"{key}: checkpoint with keys {sorted(value)}")',
+            "    else:",
+            '        print(f"{key}: {value}")',
+            "```", "",
+            "### File contents", "",
+            "| Key | Contents |", "|---|---|"]
+    out += [f"| `{k}` | {d} |" for k, d in CASCADE_CHECKPOINT_KEYS] + [""]
+
+    # ---------------- Training data ----------------
+    out += ["## Training data", "",
+            f"- Training images: {len(train_entries) or 'N/A'}",
+            f"- Validation images: {len(val_entries) or 'N/A'}",
+            "- Both models used exactly these images."]
+    if cov_all:
+        out.append(f"- Date range: {cov_all['first']} to {cov_all['last']}")
+        out.append("- Months represented: " + ", ".join(f"{m} ({n})" for m, n in cov_all["months"].items()))
+        out.append("- Times of day represented (from image file names): " + ", ".join(cov_all["hours"]))
+    if info.get("split_manifest_file"):
+        out.append(f"- Exact images: `sam2/diagnostics/{info['split_manifest_file']}` lists every training "
+                   f"and validation image by root-relative path and SHA-256 hash.")
+    out.append("")
+
+    # ---------------- Evaluation ----------------
+    out += ["## Evaluation", "",
+            "### The full model on the validation images", "",
+            "Each validation image was segmented exactly as at segmentation time, from SegFormer through "
+            "the region filter, and scored against the ground truth. SegFormer alone is scored on the "
+            "same images for comparison. Scores are means of per-image values; per-image scores are in "
+            f"`{info.get('validation_file') or '<run>_cascade_validation.csv'}`. The validation images "
+            "also chose each model's saved checkpoint, so these numbers are somewhat optimistic.", ""]
+    if means:
+        out += [f"Validation images scored: {validation.get('images', 'N/A')}", "",
+                "| Metric | SegFormer → SAM2 | SegFormer alone |", "|---|---|---|",
+                f"| Dice ({target}) | {_fmt(means.get('cascade_dice'))} | {_fmt(means.get('segformer_dice'))} |",
+                f"| IoU ({target}) | {_fmt(means.get('cascade_iou'))} | {_fmt(means.get('segformer_iou'))} |",
+                "",
+                f"Mean agreement (IoU) between the SegFormer mask and the final mask: "
+                f"{_fmt(means.get('segformer_final_iou'))}.", ""]
+    else:
+        out += ["The validation images could not be scored in this run (see the training log).", ""]
+
+    best = info.get("sam2_best_eval") or {}
+    out += ["### Each model during training", "",
+            "From each model's own validation at its saved checkpoint. The SAM2 numbers use prompts from "
+            "degraded ground-truth masks, an approximation of SegFormer's masks; the table above is the "
+            "number to report.", "",
+            "| Metric | SAM2 | SegFormer |", "|---|---|---|",
+            f"| Epoch saved | {best.get('epoch', sam2.get('epochs', 'N/A'))} | {seg.get('epochs', 'N/A')} |",
+            f"| Validation loss | {_fmt(best.get('val_loss', sam2.get('val_loss')))} | {_fmt(seg.get('val_loss'))} |",
+            f"| Dice ({target}) | {_fmt(best.get('dice'))} | N/A |",
+            f"| IoU ({target}) | {_fmt(best.get('iou', sam2.get('pooled_target_iou')))} | {_fmt(seg.get('miou'))} |",
+            "",
+            "Each model's training report (PDF) is in its subfolder.", ""]
+
+    # ---------------- Limitations ----------------
+    out += ["## Limitations", ""]
+    lim = [f"Trained and validated at one site ({site}); performance at other sites and camera views is "
+           f"untested. The prompts and the region filter do not depend on where the target sits in the "
+           f"frame, but both models can still fail on conditions missing from the training images."]
+    if cov_train:
+        missing = [m for m in ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
+                               "Sep", "Oct", "Nov", "Dec") if m not in cov_train["months"]]
+        if missing:
+            lim.append(f"Months absent from training: {', '.join(missing)}.")
+        if len(cov_train["hours"]) <= 2:
+            lim.append(f"Training images cover only {', '.join(cov_train['hours'])} (time in the image "
+                       f"file names); other lighting conditions are not represented.")
+    lim.append("If SegFormer misses a region entirely, SAM2 gets no points there and the region is missed.")
+    lim.append(f"Out-of-scope uses: {TODO}")
+    out += [f"- {x}" for x in lim] + [""]
+
+    # ---------------- Files ----------------
+    out += ["## Files in the model folder", "",
+            "- `*_cascade.torch`: the model (both checkpoints, prompt settings, split, validation scores)",
+            "- `*_cascade_validation.csv`: per-image validation scores",
+            "- `*_cascade_model_card.md` / `.pdf`: this card",
+            "- `sam2/`: SAM2 checkpoints, training report, graphs, overlays, split manifest",
+            "- `segformer/`: SegFormer checkpoints, training report, graphs, overlays", ""]
+
+    # ---------------- Citation ----------------
+    out += ["## Citation", "",
+            f"GRIME AI citation: {TODO}", "",
+            "Base models:", "", "```", SAM2_CITATION, "", SEGFORMER_CITATION, "```", ""]
+    return "\n".join(out)
+
+
+def write_cascade_model_card(path, info, write_pdf=True, style=None):
+    """Write the cascade Markdown card to `path` and, by default, a PDF beside it."""
+    text = build_cascade_model_card(info)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(f"[model_card] written: {path}")
+    if write_pdf:
+        pdf_path = os.path.splitext(path)[0] + ".pdf"
+        footer = (f"GRIME AI SegFormer -> SAM2 model card  |  {info.get('formatted_time', '')}  |  "
+                  f"Site: {info.get('site_name', '')}")
+        try:
+            # The PDF fonts are Latin-1 only; write the arrow as "->".
+            write_model_card_pdf(text.replace("\u2192", "->"), pdf_path, footer_text=footer, style=style)
         except Exception as e:
             print(f"[model_card] PDF not written: {e}")
     return path

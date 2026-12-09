@@ -80,6 +80,25 @@
               </widget>
              </item>
              <item>
+              <widget class="QRadioButton" name="radioButton_segment_model_cascade">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
+               <property name="font">
+                <font>
+                 <family>Arial</family>
+                 <pointsize>11</pointsize>
+                <bold>false</bold></font>
+               </property>
+               <property name="toolTip">
+                <string>Segment with a SegFormer → SAM2 model. Its settings come from the model file.</string>
+               </property>
+               <property name="text">
+                <string>SegFormer → SAM2</string>
+               </property>
+              </widget>
+             </item>
+             <item>
               <widget class="QRadioButton" name="radioButton_segment_model_yolo">
                <property name="enabled">
                 <bool>true</bool>

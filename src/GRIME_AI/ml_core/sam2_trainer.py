@@ -53,6 +53,8 @@ from appcore.App_QMessageBox import App_QMessageBox
 from appcore.dialogs.ML_image_processing.model_config_manager import ModelConfigManager
 
 from appcore.utils.datasetutils import DatasetUtils
+from appcore.ml_core.augmentation import (augmentation_settings, pick_images_to_augment, draw_params,
+                                          augment_image_mask, transform_points, mask_region_centers)
 from appcore.ml_core import device_utils
 from appcore.ml_core.ml_helpers import (build_centroid_point_prompts, sample_pooled_prompts,
                                          DEFAULT_MAX_POSITIVES as _DEFAULT_MAX_POSITIVES,
@@ -164,7 +166,11 @@ def unwrap_mask(m):
 class SAM2Trainer:
 
 
-    def __init__(self, cfg: DictConfig = None, parent_widget=None, site_config: dict = None):
+    def __init__(self, cfg: DictConfig = None, parent_widget=None, site_config: dict = None,
+                 model_output_folder: str = None):
+        # model_output_folder: where checkpoints, graphs and reports go. None (the
+        # default) creates <Models>/sam2/<time>_<site>; the SegFormer -> SAM2
+        # cascade passes a folder inside its own run folder.
         self.parent_widget = parent_widget
         # =========================================================================
         # TEST MODE CONFIGURATION
@@ -319,13 +325,23 @@ class SAM2Trainer:
         self.categories = []
         self.annotation_index = []
 
+        # The images that trained and validated the model, set by run_training_pipeline().
+        self.train_images = []
+        self.val_images = []
+
+        # Cascade prompt settings (cascade_prompts.py), read when a prompt mode is "cascade".
+        self._cascade_settings = None
+
         # create output folder (under the active recipe's Models folder, if set)
         try:
-            from appcore.recipe_manager.recipe_manager import get_models_root
-            self.model_output_folder = os.path.join(
-                get_models_root(), 'sam2',
-                f"{self.formatted_time}_{self.site_name}"
-            )
+            if model_output_folder:
+                self.model_output_folder = model_output_folder
+            else:
+                from appcore.recipe_manager.recipe_manager import get_models_root
+                self.model_output_folder = os.path.join(
+                    get_models_root(), 'sam2',
+                    f"{self.formatted_time}_{self.site_name}"
+                )
             os.makedirs(self.model_output_folder, exist_ok=True)
         except OSError as e:
             self.model_output_folder = None
@@ -505,6 +521,7 @@ class SAM2Trainer:
         train_images, val_images = self.dataset_util.split_dataset(
             self.dataset, train_split=train_split, val_split=val_split
         )
+        self.train_images, self.val_images = list(train_images), list(val_images)
         _diag_folder = os.path.join(self.model_output_folder, "diagnostics")
         os.makedirs(_diag_folder, exist_ok=True)
         split_dataset_filename = os.path.join(
@@ -1740,6 +1757,22 @@ class SAM2Trainer:
         # PHASE 2: BATCHED TRAINING from cache
         # ================================================================
         samples = [f for f in train_images if isinstance(self._train_cache.get(f), dict)]
+
+        # ---- Training augmentation (augmentation.py; off by default) ----
+        # augmentation_percent of the training images are augmented this epoch,
+        # drawn anew each epoch. An augmented image gets flips/rotation applied
+        # to the image and its mask together, brightness/contrast to the image,
+        # and is encoded again (its cached embedding belongs to the original).
+        _aug = augmentation_settings(self.site_config)
+        _aug_rng = random.Random()  # unseeded: new draw every epoch
+        _aug_files = pick_images_to_augment(samples, _aug, _aug_rng)
+        _aug_params = {}
+        _aug_seconds = 0.0
+        if epoch == 0:
+            print(f"[SAM2Trainer] Augmentation: "
+                  f"{'on, ' + format(_aug['augmentation_percent'], 'g') + '% of images per epoch' if _aug['use_augmentation'] else 'off'}")
+        if _aug_files:
+            print(f"[SAM2Trainer] Augmenting {len(_aug_files)} of {len(samples)} training images this epoch.")
         num_steps = 0
         _since_cache_clear = 0
 
@@ -1750,6 +1783,13 @@ class SAM2Trainer:
 
             chunk_files = samples[start:start + batch_size]
             entries = [self._train_cache[f] for f in chunk_files]
+            if _aug_files:
+                _t_aug = _time.perf_counter()
+                for i, f in enumerate(chunk_files):
+                    if f in _aug_files:
+                        _aug_params[f] = draw_params(_aug, _aug_rng)
+                        entries[i] = self._augmented_entry(f, entries[i], _aug_params[f], predictor)
+                _aug_seconds += _time.perf_counter() - _t_aug
             B = len(entries)
 
             # ---- Stack cached embeddings into batch tensors ----
@@ -1776,6 +1816,21 @@ class SAM2Trainer:
                         negative_balance=int(self.site_config.get("negative_balance", _DEFAULT_NEGATIVE_BALANCE)),
                         rng=_prompt_rng)
                     if c is None:  # cannot happen once preflight recorded >=1 target blob
+                        c, l = e["positive_coords"], [1] * len(e["positive_coords"])
+                    elif e.get("augmented"):
+                        # The pooled points are fixed positions; move them with the image.
+                        c, kept = transform_points(c, _aug_params[chunk_files[i]], ww, hh)
+                        l = [l[k] for k in kept]
+                        if 1 not in l:  # every positive point rotated out of the frame
+                            c, l = e["positive_coords"], [1] * len(e["positive_coords"])
+                    coords_list.append(c)
+                    labels_list.append(l)
+                    pos, neg = [p for p, lab in zip(c, l) if lab == 1], [p for p, lab in zip(c, l) if lab == 0]
+                elif train_prompt_mode == "cascade":
+                    # SegFormer -> SAM2 cascade: prompts from this image's mask after it
+                    # is degraded to look like a SegFormer prediction (new draw every epoch).
+                    c, l = self._cascade_prompts(e["true_mask"], _prompt_rng)
+                    if c is None:  # no region left to prompt; fall back to this image's GT centroids
                         c, l = e["positive_coords"], [1] * len(e["positive_coords"])
                     coords_list.append(c)
                     labels_list.append(l)
@@ -2005,6 +2060,11 @@ class SAM2Trainer:
         print(f"[SAM2Trainer] Epoch {epoch + 1}: {processed_count} samples in {num_steps} steps "
               f"(batch_size={batch_size}, {newly_encoded} newly encoded, "
               f"{processed_count - newly_encoded if processed_count >= newly_encoded else 0} pre-cached).")
+        if _aug_files:
+            # Augmented images are encoded again; that time counts as encode time.
+            self._last_encode_seconds = getattr(self, "_last_encode_seconds", 0.0) + _aug_seconds
+            print(f"[SAM2Trainer] Epoch {epoch + 1}: {len(_aug_files)} images augmented "
+                  f"({_aug_seconds:.0f}s to augment and encode).")
 
         avg_epoch_loss = epoch_loss / processed_count if processed_count > 0 else 0.0
         train_accuracy = train_correct / train_total if train_total > 0 else 0.0
@@ -2012,6 +2072,39 @@ class SAM2Trainer:
         avg_iou = iou_sum / processed_count if processed_count > 0 else 0.0
 
         return avg_epoch_loss, train_accuracy, avg_dice, avg_iou
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    def _augmented_entry(self, image_file, entry, params, predictor):
+        """
+        A training-cache entry for an augmented copy of image_file: the image and
+        its ground-truth mask transformed by `params` (augmentation.py), encoded
+        again, with this image's prompt centers taken from the transformed mask and
+        its negative points moved with the image. Falls back to the cached entry
+        if the image cannot be read or the transform leaves no target region.
+        Nothing is cached: a new augmentation is drawn every epoch.
+        """
+        try:
+            img = np.array(Image.open(image_file).convert("RGB"))
+        except (OSError, ValueError) as e:
+            print(f"[WARNING] Could not read {image_file} for augmentation ({e}); using the original.")
+            return entry
+        img_aug, mask_aug = augment_image_mask(img, entry["true_mask"], params)
+        positives = mask_region_centers(mask_aug)
+        if not positives:
+            return entry
+        h, w = mask_aug.shape[:2]
+        negatives, _ = transform_points(entry["negative_coords"], params, w, h)
+        predictor.set_image(img_aug)
+        return {
+            "image_embed": predictor._features["image_embed"].detach().cpu(),
+            "high_res_feats": [t.detach().cpu() for t in predictor._features["high_res_feats"]],
+            "orig_hw": list(predictor._orig_hw),
+            "true_mask": mask_aug.astype(np.uint8),
+            "positive_coords": positives,
+            "negative_coords": negatives,
+            "augmented": True,
+        }
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
@@ -2090,6 +2183,30 @@ class SAM2Trainer:
             )
         except Exception as e:
             print(f"[SAM2Trainer] Final overlay pass failed: {e}")
+
+    # ------------------------------------------------------------------------
+    # ------------------------------------------------------------------------
+    def _cascade_prompts(self, true_mask, rng, inference_points=False):
+        """
+        Cascade prompt mode: degrade the ground-truth mask to look like a SegFormer
+        prediction, then take interior points from it (cascade_prompts.py).
+        inference_points=True places the points as inference does (no rng);
+        the degradation still uses rng. Returns (coords list[[x, y]], labels
+        list[int]) in pixel space, or (None, None).
+        """
+        from appcore.ml_core.cascade_prompts import (generate_prompts, degrade_mask,
+                                                     prompt_settings_from_config)
+        if self._cascade_settings is None:
+            self._cascade_settings = prompt_settings_from_config(self.site_config)
+        if true_mask is None or not np.asarray(true_mask).any():
+            return None, None
+        degraded = degrade_mask(true_mask, self._cascade_settings, rng)
+        c, l = generate_prompts(degraded, self._cascade_settings, rng=None if inference_points else rng)
+        if c is None:   # degradation removed every region: prompt from the GT mask itself
+            c, l = generate_prompts(true_mask, self._cascade_settings, rng=None if inference_points else rng)
+        if c is None:
+            return None, None
+        return c.tolist(), l.tolist()
 
     # ------------------------------------------------------------------------
     # ------------------------------------------------------------------------
@@ -2240,6 +2357,13 @@ class SAM2Trainer:
                         max_positives=int(self.site_config.get("max_positives", _DEFAULT_MAX_POSITIVES)),
                         negative_balance=int(self.site_config.get("negative_balance", _DEFAULT_NEGATIVE_BALANCE)),
                         rng=random.Random(42 + val_idx))
+                    point_coords = None if c is None else np.asarray(c, dtype=np.float32)
+                    point_labels = None if l is None else np.asarray(l, dtype=np.int64)
+                elif val_prompt_mode == "cascade":
+                    # Same degradation as training, with a fixed seed per image so
+                    # every validation epoch sees the same prompts.
+                    c, l = self._cascade_prompts(val_true_mask, random.Random(42 + val_idx),
+                                                 inference_points=True)
                     point_coords = None if c is None else np.asarray(c, dtype=np.float32)
                     point_labels = None if l is None else np.asarray(l, dtype=np.int64)
                 else:
@@ -2686,6 +2810,7 @@ class SAM2Trainer:
                 "max_positives": int(self.site_config.get("max_positives", _DEFAULT_MAX_POSITIVES)),
                 "negative_balance": int(self.site_config.get("negative_balance", _DEFAULT_NEGATIVE_BALANCE)),
             },
+            "augmentation": augmentation_settings(self.site_config),
             "blob_filter_radius": self.blob_filter_radius
         }
 
@@ -3177,6 +3302,7 @@ class SAM2Trainer:
                 "max_positives": self.site_config.get("max_positives", _DEFAULT_MAX_POSITIVES),
                 "negative_balance": self.site_config.get("negative_balance", _DEFAULT_NEGATIVE_BALANCE),
             },
+            "augmentation": augmentation_settings(self.site_config),
             "blob_filter_radius_pct": round(self._report_blob_radius_frac * 100, 1),
             "split_manifest": self.split_manifest,
             "split_manifest_file": (os.path.basename(self.split_manifest_path)

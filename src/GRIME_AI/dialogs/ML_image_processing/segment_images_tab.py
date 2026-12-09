@@ -230,6 +230,8 @@ class SegmentImagesTab(QWidget):
             model_file = load_model_conf.get("SEGFORMER_MODEL", "")
         elif model_type == "yolo":
             model_file = load_model_conf.get("YOLO_MODEL", "")
+        elif model_type == "cascade":
+            model_file = load_model_conf.get("CASCADE_MODEL", "")
         else:
             model_file = ""
 
@@ -273,13 +275,15 @@ class SegmentImagesTab(QWidget):
 
         # Set the appropriate radio button based on MODEL
         if hasattr(self, "checkBox_use_tta"):
-            self.checkBox_use_tta.setEnabled(model_type == "segformer")
+            self.checkBox_use_tta.setEnabled(model_type in ("segformer", "cascade"))
         if model_type == "sam2":
             self.radioButton_segment_model_sam2.setChecked(True)
         elif model_type == "segformer":
             self.radioButton_segment_model_segformer.setChecked(True)
         elif model_type == "yolo":
             self.radioButton_segment_model_yolo.setChecked(True)
+        elif model_type == "cascade":
+            self.radioButton_segment_model_cascade.setChecked(True)
         else:
             # No model type stored — default to SAM2
             self.radioButton_segment_model_sam2.setChecked(True)
@@ -391,26 +395,18 @@ class SegmentImagesTab(QWidget):
         site_config["load_model"]["segment_seasons"] = self._get_segment_seasons()
 
         # Selected model type from radio buttons
-        if self.radioButton_segment_model_sam2.isChecked():
-            site_config["load_model"]["MODEL"] = "sam2"
-            site_config["load_model"]["SAM2_MODEL"] = self.lineEdit_segmentation_model_file.text().strip()
-            site_config["load_model"]["SEGFORMER_MODEL"] = ""
-            site_config["load_model"]["YOLO_MODEL"] = ""
-        elif self.radioButton_segment_model_segformer.isChecked():
-            site_config["load_model"]["MODEL"] = "segformer"
-            site_config["load_model"]["SAM2_MODEL"] = ""
-            site_config["load_model"]["SEGFORMER_MODEL"] = self.lineEdit_segmentation_model_file.text().strip()
-            site_config["load_model"]["YOLO_MODEL"] = ""
-        elif self.radioButton_segment_model_yolo.isChecked():
-            site_config["load_model"]["MODEL"] = "yolo"
-            site_config["load_model"]["SAM2_MODEL"] = ""
-            site_config["load_model"]["SEGFORMER_MODEL"] = ""
-            site_config["load_model"]["YOLO_MODEL"] = self.lineEdit_segmentation_model_file.text().strip()
-        else:
-            site_config["load_model"]["MODEL"] = ""
-            site_config["load_model"]["SAM2_MODEL"] = ""
-            site_config["load_model"]["SEGFORMER_MODEL"] = ""
-            site_config["load_model"]["YOLO_MODEL"] = ""
+        # One model file key per model type; only the selected type's key holds the path.
+        _model_keys = (
+            (self.radioButton_segment_model_sam2, "sam2", "SAM2_MODEL"),
+            (self.radioButton_segment_model_segformer, "segformer", "SEGFORMER_MODEL"),
+            (self.radioButton_segment_model_cascade, "cascade", "CASCADE_MODEL"),
+            (self.radioButton_segment_model_yolo, "yolo", "YOLO_MODEL"),
+        )
+        selected = next(((m, k) for b, m, k in _model_keys if b.isChecked()), ("", None))
+        site_config["load_model"]["MODEL"] = selected[0]
+        for _b, _m, key in _model_keys:
+            site_config["load_model"][key] = (self.lineEdit_segmentation_model_file.text().strip()
+                                              if key == selected[1] else "")
 
         # Blob filter mode (SAM2 post-processing)
         if self.radioButton_blob_circular.isChecked():
@@ -484,6 +480,9 @@ class SegmentImagesTab(QWidget):
         self.radioButton_segment_model_yolo.toggled.connect(lambda checked: self.set_segment_model("yolo", checked))
         self.radioButton_segment_model_yolo.toggled.connect(self.update_model_config)
 
+        self.radioButton_segment_model_cascade.toggled.connect(lambda checked: self.set_segment_model("cascade", checked))
+        self.radioButton_segment_model_cascade.toggled.connect(self.update_model_config)
+
         # Blob filter mode radios (SAM2 post-processing)
         self.radioButton_blob_mahalanobis.toggled.connect(self.update_model_config)
         self.radioButton_blob_circular.toggled.connect(self.update_model_config)
@@ -493,6 +492,7 @@ class SegmentImagesTab(QWidget):
         self.radioButton_segment_model_sam2.toggled.connect(lambda _c: self._update_blob_filter_enabled())
         self.radioButton_segment_model_segformer.toggled.connect(lambda _c: self._update_blob_filter_enabled())
         self.radioButton_segment_model_yolo.toggled.connect(lambda _c: self._update_blob_filter_enabled())
+        self.radioButton_segment_model_cascade.toggled.connect(lambda _c: self._update_blob_filter_enabled())
 
         # Buttons
         self.pushButton_Select_Model.clicked.connect(self.select_segmentation_model)
@@ -830,9 +830,9 @@ QLineEdit:focus {
 
             self.selected_segment_model = model_name
             print(f"Selected segment model: {self.selected_segment_model}")
-            # TTA is a SegFormer-only inference option; gray it out otherwise.
+            # TTA applies to SegFormer (alone or within SegFormer -> SAM2); gray it out otherwise.
             if hasattr(self, "checkBox_use_tta"):
-                self.checkBox_use_tta.setEnabled(model_name == "segformer")
+                self.checkBox_use_tta.setEnabled(model_name in ("segformer", "cascade"))
 
     # ------------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
@@ -1398,8 +1398,21 @@ QLineEdit:focus {
                 self.listWidget_modelMetadata.setItem(row, 1, val_item)
 
             # ── Main metadata rows (skip blob keys — handled separately) ──────
+            is_cascade = checkpoint.get("base_model") == "cascade"
             for key, value in checkpoint.items():
                 if key in skip_keys or key in blob_keys:
+                    continue
+                # SegFormer -> SAM2: the two embedded checkpoints are named by their
+                # *_checkpoint_file rows; show the prompt settings and validation scores.
+                if is_cascade and key in ("sam2", "segformer", "split_manifest"):
+                    continue
+                if is_cascade and key in ("prompt_settings", "validation") and isinstance(value, dict):
+                    _add_row(_LABELS.get(key, _prettify(key)), "")
+                    sub = value.get("mean", {}) if key == "validation" else value
+                    if key == "validation":
+                        _add_sub_row("Images", value.get("images", ""))
+                    for sk, sv in (sub or {}).items():
+                        _add_sub_row(_prettify(sk), f"{sv:.4f}" if isinstance(sv, float) else sv)
                     continue
                 if value is None:
                     display_value = "None"
