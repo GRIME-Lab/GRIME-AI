@@ -204,6 +204,7 @@ def test_segformer_training(user_root, dataset, segformer_ready):
     ckpt = torch.load(os.path.join(out, ckpts[0]), map_location="cpu", weights_only=False)
     assert ckpt["use_lora"] is False and ckpt["lora_config"] is None and ckpt["site_name"] == "Hermann"
     assert sorted(c["name"] for c in ckpt["categories"]) == ["Soil", "Water"]
+    assert ckpt["segformer_input_size"] == mt.ModelConfigManager.get_default("segformer_input_size")
 
 
 def test_segformer_training_with_lora(user_root, dataset, segformer_ready):
@@ -228,7 +229,7 @@ def test_run_segformer_lora_defaults(user_root, dataset, segformer_ready, monkey
         real_init(self, **kw)
     monkeypatch.setattr(mt.GeneralLoRAWrapper, "__init__", spy)
     m = mt.MLModelTraining(site_config=site_config())
-    cfg = st.SegFormerConfig(num_epochs=1, batch_size=4, num_workers=0, device="cpu", amp=False, image_size=64,
+    cfg = st.SegFormerConfig(num_epochs=1, batch_size=4, num_workers=0, device="cpu", amp=False, input_size=64,
                              output_dir=str(user_root / "out"), categories=CATEGORIES, target_category_name="Water",
                              site_name="Hermann", use_augmentation=False, lr_scheduler_enabled=False)
     m.run_segformer([dataset[0]], [dataset[1]], cfg, use_lora=True)

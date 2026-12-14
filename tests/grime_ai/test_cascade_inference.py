@@ -367,7 +367,10 @@ def test_segformer_engine_refuses_a_cascade_file(model, tmp_path):
 
 @pytest.fixture
 def sam2_without_weights(monkeypatch):
-    """Real SAM2InferenceEngine; the network itself is replaced so no weights are built or loaded."""
+    """Real SAM2InferenceEngine; the network itself is replaced so no weights are built or loaded. Skipped where
+    the sam2 package is not installed (CI): load_sam2_model() reads the model config file from that package before
+    it looks at the checkpoint."""
+    pytest.importorskip("sam2")
     import appcore.ml_core.sam2_inference_engine as sie
     monkeypatch.setattr(sie, "instantiate", lambda *a, **k: torch.nn.Identity())
     monkeypatch.setattr(sie, "SAM2ImagePredictor", lambda m: object())

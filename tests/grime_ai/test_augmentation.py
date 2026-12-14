@@ -212,7 +212,7 @@ def _entry(mask):
             "negative_coords": [[10.0, 100.0]]}
 
 
-def test_sam2_augmented_entry(tmp_path):
+def test_sam2_augmented_entry(tmp_path, without_sam2_package):
     from PIL import Image
     from appcore.ml_core.sam2_trainer import SAM2Trainer
     img, mask = _square(110, 40, r=4)
@@ -227,7 +227,7 @@ def test_sam2_augmented_entry(tmp_path):
     assert e["image_embed"].sum() > 0                  # encoded again, not the cached embedding
 
 
-def test_sam2_keeps_the_original_when_the_image_cannot_be_read(tmp_path):
+def test_sam2_keeps_the_original_when_the_image_cannot_be_read(tmp_path, without_sam2_package):
     from appcore.ml_core.sam2_trainer import SAM2Trainer
     _, mask = _square(80, 60)
     original = _entry(mask)
@@ -236,7 +236,7 @@ def test_sam2_keeps_the_original_when_the_image_cannot_be_read(tmp_path):
     assert e is original
 
 
-def test_sam2_keeps_the_original_when_rotation_removes_the_target(tmp_path):
+def test_sam2_keeps_the_original_when_rotation_removes_the_target(tmp_path, without_sam2_package):
     from PIL import Image
     from appcore.ml_core.sam2_trainer import SAM2Trainer
     img, mask = _square(2, 2, r=1)

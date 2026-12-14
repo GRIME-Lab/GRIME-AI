@@ -76,7 +76,8 @@ def trained_model(num_classes=2, target=True, lora=None):
 
 def save(tmp_path, model=None, name="model.torch", **extra):
     model = model if model is not None else trained_model()
-    ckpt = {"model_state_dict": model.state_dict(), "num_classes": 2, "backbone_size": "b0", "base_model": "segformer"}
+    ckpt = {"model_state_dict": model.state_dict(), "num_classes": 2, "backbone_size": "b0", "base_model": "segformer",
+            "segformer_input_size": SIZE, "segformer_size_rule": "long_side_keep_aspect"}
     ckpt.update(extra)
     path = tmp_path / name
     torch.save({k: v for k, v in ckpt.items() if v is not ...}, path)
@@ -85,8 +86,7 @@ def save(tmp_path, model=None, name="model.torch", **extra):
 
 def engine(tmp_path, ckpt=None, **kw):
     ckpt = ckpt or save(tmp_path)
-    return se.SegFormerInferenceEngine("cpu", ckpt, str(tmp_path / "images"), str(tmp_path / "pred"),
-                                       image_size=SIZE, **kw)
+    return se.SegFormerInferenceEngine("cpu", ckpt, str(tmp_path / "images"), str(tmp_path / "pred"), **kw)
 
 
 def make_images(folder, names=("b.jpg", "a.png", "c.jpeg", "notes.txt")):
@@ -112,7 +112,7 @@ def test_load_full_fine_tune(tmp_path, no_download):
     assert e.threshold == 0.35 and not e.model.training and e.use_tta is False
     assert no_download == ["nvidia/segformer-b2-finetuned-cityscapes-1024-1024"]
     assert e.predictions_output_path == str(tmp_path / "pred") + " (segformer)"
-    assert e.model.decode_head.classifier.out_channels == 2
+    assert e.model.decode_head.classifier.out_channels == 2 and e.input_size == SIZE
 
 
 def test_load_lora_with_saved_config(tmp_path):
@@ -244,6 +244,35 @@ def test_flip_tta_averages_two_passes(tmp_path):
     x = torch.rand(1, 3, SIZE, SIZE)
     probs = e._class_probability(x)
     assert len(seen) == 2 and torch.equal(seen[1], torch.flip(x, dims=[3])) and probs.shape == (SIZE, SIZE)
+
+
+def _input_sizes(e):
+    """Sizes the model is run at, recorded from its forward pass."""
+    seen = []
+    real = e.model.forward
+
+    def forward(pixel_values=None, **kw):
+        seen.append(tuple(pixel_values.shape[-2:]))
+        return real(pixel_values=pixel_values, **kw)
+    e.model.forward = forward
+    return seen
+
+
+def test_image_keeps_its_aspect_ratio_at_the_saved_size(tmp_path):
+    """The model sees the image at the input size saved in the checkpoint, aspect ratio kept (a 60 x 40 image
+    under a 64 px limit is not enlarged; each side is rounded to a multiple of 32)."""
+    e = engine(tmp_path)
+    seen = _input_sizes(e)
+    pred, prob = e.predict_mask(np.zeros((H, W, 3), np.uint8))
+    assert seen == [(32, 64)] and pred.shape == (H, W) and prob.shape == (H, W)
+
+
+def test_older_checkpoint_runs_at_the_old_square_size(tmp_path):
+    """A checkpoint saved before the input size setting existed runs at 512 x 512, as it was trained."""
+    e = engine(tmp_path, save(tmp_path, segformer_input_size=..., segformer_size_rule=...))
+    seen = _input_sizes(e)
+    pred, _ = e.predict_mask(np.zeros((H, W, 3), np.uint8))
+    assert e.input_size is None and seen == [(512, 512)] and pred.shape == (H, W)
 
 
 # ----------------------------------------------------------------------------------------------------------------------

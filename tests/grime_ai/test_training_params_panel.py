@@ -141,12 +141,27 @@ def test_install_needs_a_layout_slot(qapp):
 
 def test_installed_panel(tab):
     g = tab.guided_params_panel
-    assert set(g._mirrors) == {"lineEdit_siteName", "spinBox_epochs", "spinBox_batchSize", "lineEdit_learningRates",
-                               "doubleSpinBox_weightDecay", "checkBox_lrScheduler", "doubleSpinBox_lrSchedulerFactor",
-                               "spinBox_lrSchedulerPatience", "lineEdit_lrSchedulerMinLR", "checkBox_earlyStopping",
-                               "spinBox_patience", "comboBox_validationOverlayMode",
-                               "spinBox_validationOverlayInterval", "spinBox_validationOverlaySamples",
-                               "spinBox_maxBestCheckpoints"}
+    common = {"lineEdit_siteName", "spinBox_epochs", "spinBox_batchSize", "lineEdit_learningRates",
+              "doubleSpinBox_weightDecay", "checkBox_lrScheduler", "doubleSpinBox_lrSchedulerFactor",
+              "spinBox_lrSchedulerPatience", "lineEdit_lrSchedulerMinLR", "checkBox_earlyStopping",
+              "spinBox_patience", "comboBox_validationOverlayMode",
+              "spinBox_validationOverlayInterval", "spinBox_validationOverlaySamples",
+              "spinBox_maxBestCheckpoints"}
+    blob = {"spinBox_blobFilterRadius", "radioButton_blobRadiusManual", "radioButton_blobRadiusComputed"}
+    segformer = {"comboBox_backboneSize", "spinBox_segformerInputSize", "comboBox_lossFunction", "checkBox_useLoRA",
+                 "spinBox_loraRank", "spinBox_loraAlpha", "doubleSpinBox_loraDropout"}
+    cascade = {"spinBox_cascadePositivePoints", "spinBox_cascadeNegativeBalance", "doubleSpinBox_cascadeEdgeDistance",
+               "doubleSpinBox_cascadePointSpacing", "doubleSpinBox_cascadeMinRegion", "spinBox_cascadeMinOverlap",
+               "doubleSpinBox_cascadeFlagIoU", "doubleSpinBox_cascadeDegradeAmount", "spinBox_cascadeDropChance"}
+    yolo = {"comboBox_yoloWeights"}
+    augmentation = {"checkBox_useAugmentation", "spinBox_augmentationPercent", "checkBox_augHorizontalFlip",
+                    "checkBox_augVerticalFlip", "doubleSpinBox_augRotation", "spinBox_augBrightness",
+                    "spinBox_augContrast"}
+    assert set(g._mirrors) == common | blob | segformer | cascade | yolo | augmentation
+    size = g._mirrors["spinBox_segformerInputSize"].clone
+    adv = tab.spinBox_segformerInputSize
+    assert (size.singleStep(), size.suffix(), size.minimum(), size.maximum()) == (
+        adv.singleStep(), adv.suffix(), adv.minimum(), adv.maximum())
     assert g.sec_basics.toggle.isChecked() and "GPU: Test GPU" in " ".join(
         lbl.text() for lbl in g.findChildren(QtWidgets.QLabel))
     blob = tab.groupBox_blobFilter

@@ -187,7 +187,7 @@ def test_tab_loads_saved_settings(make_tab, tmp_path):
     cfg = {"siteName": "Hermann", "learningRates": [0.001, 0.0005], "weight_decay": 0.02, "number_of_epochs": 12,
            "batch_size": 4, "max_best_checkpoints": 2, "validation_overlay_mode": "interval",
            "validation_overlay_interval": 3, "validation_overlay_samples": 6, "early_stopping": True, "patience": 7,
-           "lr_scheduler_enabled": False, "lr_scheduler_min_lr": 1e-6, "backbone_size": "b2",
+           "lr_scheduler_enabled": False, "lr_scheduler_min_lr": 1e-6, "backbone_size": "b2", "segformer_input_size": 768,
            "loss_function": "nonsense", "use_lora": True, "lora_rank": 8, "lora_bias": "lora_only",
            "lora_target_modules": ["query", "value"], "val_split": 0.3, "train_split": 0.5, "split_linked": False,
            "holdout_seasons": ["Fall", "Winter"], "load_model": {"MODEL": "segformer"},
@@ -198,6 +198,7 @@ def test_tab_loads_saved_settings(make_tab, tmp_path):
     assert tab._overlay_mode_from_ui() == "interval" and tab.spinBox_validationOverlayInterval.isEnabled()
     assert not tab.checkBox_lrScheduler.isChecked() and not tab.spinBox_lrSchedulerPatience.isEnabled()
     assert tab.comboBox_backboneSize.currentText() == "b2" and tab.comboBox_lossFunction.currentIndex() == 0
+    assert tab.spinBox_segformerInputSize.value() == 768
     assert tab._lora_bias_from_ui() == "lora_only" and tab._lora_targets_from_ui() == ["query", "value"]
     assert (tab.spinBox_valSplit.value(), tab.spinBox_trainSplit.value(), tab._split_linked) == (30, 50, False)
     assert tab._get_holdout_seasons() == ["Winter", "Fall"]
@@ -239,8 +240,20 @@ def test_scan_lists_valid_folders_and_reports_problems(make_tab, sites):
     kind, title, text = tab.prompts.shown[-1]
     assert title == "Incomplete Training Sets" and "Broken" in text and "gone.jpg" in text
     first = tab.listWidget_availableFolders.invisibleRootItem().child(0)
-    assert [first.child(i).text(0) for i in range(first.childCount())] == ["Image count: 2", "Water (ID=1)",
-                                                                           "Soil (ID=2)"]
+    assert [first.child(i).text(0) for i in range(first.childCount())] == ["Image count: 2", "Image size: 32 x 24",
+                                                                           "Water (ID=1)", "Soil (ID=2)"]
+
+
+@pytest.mark.parametrize("images, text", [
+    ([{"width": 960, "height": 624}] * 3, "Image size: 960 x 624"),
+    ([{"width": 960, "height": 624}] * 3 + [{"width": 1280, "height": 720}],
+     "Image sizes: 960 x 624 (3), 1280 x 720 (1)"),
+    ([{"file_name": "a.jpg"}], ""),
+    ([], ""),
+])
+def test_folder_image_size_text(images, text):
+    """Each folder shows the image size(s) recorded in its annotation file, most common first."""
+    assert tt.TrainingTab._image_size_text(images) == text
 
 
 def test_scan_messages(make_tab, tmp_path):
@@ -616,6 +629,9 @@ def test_collected_settings(make_tab, sites, tmp_path):
     assert v["lora_target_modules"] == ["query", "value"] and v["use_lora"] is True
     assert v["selected_folders"] == [H23] and v["available_folders"] == [H24, "Pecos", "Platte"]
     assert v["load_model"]["MODEL"] == "sam2" and v["segmentation_images_path"] == str(sites)
+    assert v["segformer_input_size"] == ModelConfigManager.get_default("segformer_input_size")
+    tab.spinBox_segformerInputSize.setValue(640)
+    assert tab._collect_ui_values()["segformer_input_size"] == 640
     tab.lineEdit_learningRates.setText("")
     assert tab._collect_ui_values()["learningRates"] == [0.0001]
 
