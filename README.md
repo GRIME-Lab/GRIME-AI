@@ -50,7 +50,8 @@ GRIME AI is developed at the University of Nebraska-Lincoln and is supported by 
 - **SAGE** (Segmentation & Annotation for Geospatial Ecohydrology), a companion annotation tool launched from GRIME AI. SAM 2 proposes a mask from a point prompt, or the annotator draws one freehand; reviewed masks are exported in COCO 1.0 format for the GRIME AI training pipeline
 - Fine-tuning of **SAM 2** (Segment Anything Model 2) and **SegFormer** on user-annotated imagery, with leave-one-season-out (LOSO) cross-validation
 - Inference with trained models on single images or entire image collections
-- SAM 3 foundation-model inference and YOLO11 segmentation
+- SAM 3 foundation-model inference
+- Experimental: YOLO11 training and inference, and a SegFormer-to-SAM 2 cascade in which SegFormer is trained to supply the point prompts for a fine-tuned SAM 2
 
 ### Interfaces and platforms
 - Graphical interface (PyQt5) and command-line interface (CLI) for batch processing on HPC systems

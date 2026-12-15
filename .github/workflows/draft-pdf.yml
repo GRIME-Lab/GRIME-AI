@@ -1,0 +1,43 @@
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 15, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
+# .github/workflows/draft-pdf.yml
+#
+# Builds the JOSS paper PDF with the Open Journals toolchain, the same one JOSS
+# uses for review. Runs when anything in joss_papers/ changes, or when started
+# from the Actions tab (Draft JOSS PDF > Run workflow). The PDF is attached to
+# the run under Artifacts.
+
+name: Draft JOSS PDF
+
+on:
+  push:
+    paths:
+      - "joss_papers/**"
+  workflow_dispatch:
+
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    name: Draft PDF
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build draft PDF
+        uses: openjournals/openjournals-draft-action@master
+        with:
+          journal: joss
+          # Path relative to the repository root
+          paper-path: joss_papers/grime_ai/paper.md
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: grime_ai_joss_paper
+          # The PDF is written next to paper.md
+          path: joss_papers/grime_ai/paper.pdf
+          archive: false
