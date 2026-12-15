@@ -4,7 +4,7 @@
 # Created: Dec 15, 2026
 # License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
 
-# .github/workflows/draft-pdf.yml
+# .github/workflows/draft_pdf.yml
 #
 # Builds the JOSS paper PDF with the Open Journals toolchain, the same one JOSS
 # uses for review. Runs when anything in joss-papers/ changes, or when started
