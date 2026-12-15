@@ -10,4 +10,4 @@ Each paper has its own folder, which contains:
 
 | Folder | Paper |
 |---|---|
-| `grime_ai/` | GRIME AI: An open-source platform for integrated retrieval, quality control, and AI-driven analysis of environmental time-lapse imagery |
+| `grime-ai/` | GRIME AI: An open-source platform for integrated retrieval, quality control, and AI-driven analysis of environmental time-lapse imagery |
