@@ -29,9 +29,6 @@ on:
 
 jobs:
   pytest:
-    # Shown as "pytest - fork pull requests only" on pull requests, where it is
-    # skipped for branches in this repository because their push already ran it.
-    name: ${{ github.event_name == 'pull_request' && 'pytest - fork pull requests only' || 'pytest' }}
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ inputs.os || 'windows-latest' }}
     env:
