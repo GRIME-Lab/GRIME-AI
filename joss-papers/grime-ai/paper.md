@@ -73,7 +73,7 @@ bibliography: paper.bib
 
 # Summary
 
-Ground-based time-lapse cameras are widely deployed across environmental monitoring networks, including the National Ecological Observatory Network [@neon2026], the PhenoCam Network [@richardson2018tracking], and the United States Geological Survey (USGS) Hydrologic Imagery Visualization and Information System [HIVIS; @usgs2026hivis], to collect continuous imagery of diverse landscape features, including vegetation, stream channels, wetlands, and riparian ecosystems. Transforming these image collections into usable scientific data requires retrieving imagery from diverse network application programming interfaces (APIs), filtering for quality deficiencies, extracting quantitative features, and segmenting regions of interest.
+Ground-based time-lapse cameras are widely deployed across environmental monitoring networks, including the National Ecological Observatory Network [@neon2026], the PhenoCam Network [@richardson2018tracking], and the United States Geological Survey (USGS) Hydrologic Imagery Visualization and Information System [HIVIS\; @usgs2026hivis], to collect continuous imagery of diverse landscape features, including vegetation, stream channels, wetlands, and riparian ecosystems. Transforming these image collections into usable scientific data requires retrieving imagery from diverse network application programming interfaces (APIs), filtering for quality deficiencies, extracting quantitative features, and segmenting regions of interest.
 
 GRIME AI (GaugeCam Remote Image Manager Educational — Artificial Intelligence) is an open-source Python platform that unifies these tasks within a single, documented application. It provides programmatic access to NEON, PhenoCam, and USGS HIVIS imagery as well as locally stored imagery; automated image triage detecting blur and exposure deficiencies; exploratory visualization tools; quantitative feature extraction including RGB-based greenness indices and texture metrics; and AI-powered semantic segmentation, primarily using Segment Anything Model 2 (SAM2) fine-tuned on site-specific annotated imagery.
 
@@ -87,8 +87,8 @@ GRIME AI [@stranzl2026grimeai] addresses these problems through a unified platfo
 
 The tools available for ground-based time-lapse imagery analysis are typically designed for a single phenomenon, camera network, or processing step, as illustrated by the software in \autoref{tab:tools}. No existing tool integrates multi-network retrieval, automated quality control, reproducible feature extraction, and fine-tunable segmentation within a single packaged application; GRIME AI was therefore developed as an independent platform rather than as a contribution to an existing tool.
 
-| Tool | Manual ROI | RGB metrics | Data retrieval | Auto QC | AI segmentation | Other sources | GIF/video | Edge detection |
-|:-----|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Tool | Manual ROI | RGB metrics | Data retrieval | Auto QC | AI seg. | Other sources | GIF/ video | Edge det. |
+|:----------------|:------:|:------:|:------:|:------:|:------:|:------:|:------:|:------:|
 | GRIME AI | X | X | X | X | X | X | X | X |
 | GRIME2 | X |  |  |  |  |  |  | X |
 | xROI | X | X |  |  |  |  |  |  |
@@ -97,7 +97,7 @@ The tools available for ground-based time-lapse imagery analysis are typically d
 | PhenoAI |  | X |  |  | X |  |  |  |
 | RIce-Net |  |  |  |  | X |  |  |  |
 
-: Feature comparison of GRIME AI with related open-source tools. X indicates a supported feature; empty cells indicate the feature is not supported or not documented. Manual region-of-interest (ROI), interactive manual region-of-interest delineation; RGB metrics, RGB color metric extraction; Data retrieval, programmatic data retrieval; Auto quality control (QC), automated image quality control; AI segmentation, AI-based segmentation; Other sources, support for additional image repositories; GIF/video, GIF and video animation assembly; Edge detection, dedicated edge detection algorithms. \label{tab:tools}
+: Feature comparison of GRIME AI with related open-source tools. X indicates a supported feature; empty cells indicate the feature is not supported or not documented. Manual region-of-interest (ROI), interactive manual region-of-interest delineation; RGB metrics, RGB color metric extraction; Data retrieval, programmatic data retrieval; Auto quality control (QC), automated image quality control; AI seg., AI-based segmentation; Other sources, support for additional image repositories; GIF/video, GIF and video animation assembly; Edge det., dedicated edge detection algorithms. \label{tab:tools}
 
 Tools: GRIME AI [@stranzl2026grimeai]; GRIME2 [@gilmore2026grime2]; xROI [@seyednasrollah2019data]; python-vegindex [@milliman2022vegindex]; phenopix [@filippa2016phenopix]; PhenoAI [@kumar2025phenoai]; RIce-Net [@ayyad2025rice].
 
@@ -141,7 +141,7 @@ Annotations exported from SAGE feed directly into GRIME AI's training pipeline, 
 
 # Research impact statement
 
-GRIME AI has been deployed and tested on high-performance research computing infrastructure at the University of Nebraska–Lincoln (UNL) and at Northern Arizona University (NAU). GRIME AI is also available to CyVerse users as an application on MESA (Multidisciplinary Environment for Scientific Advancement), an NSF-funded platform built on CyVerse infrastructure. In December 2026, GRIME AI and ground-based imagery were the subject of an invited talk at the AGU26 Annual Meeting [IN44A-03; @stranzl2026agu26]. Development began in 2021, and the GitHub repository (<https://github.com/GRIME-Lab/GRIME-AI>) has been publicly maintained since 2022, with tagged releases, issue tracking, and a wiki. GRIME AI is maintained by its lead developer, John E. Stranzl Jr., who is committed to its long-term maintenance, with support from the GRIME Lab team.
+GRIME AI has been deployed and tested on high-performance research computing infrastructure at the University of Nebraska–Lincoln (UNL) and at Northern Arizona University (NAU). GRIME AI is also available to CyVerse users as an application on MESA (Multidisciplinary Environment for Scientific Advancement), an NSF-funded platform built on CyVerse infrastructure. In December 2026, GRIME AI and ground-based imagery were the subject of an invited talk at the AGU26 Annual Meeting [IN44A-03\; @stranzl2026agu26]. Development began in 2021, and the GitHub repository (<https://github.com/GRIME-Lab/GRIME-AI>) has been publicly maintained since 2022, with tagged releases, issue tracking, and a wiki. GRIME AI is maintained by its lead developer, John E. Stranzl Jr., who is committed to its long-term maintenance, with support from the GRIME Lab team.
 
 Greenness index computation was verified against the PhenoCam GCC algorithm on synthetic solid-color test images, with near-perfect agreement [@stranzl2026featurevalidation].
 
