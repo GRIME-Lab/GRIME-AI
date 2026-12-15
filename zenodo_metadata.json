@@ -131,6 +131,27 @@
             "id": "04d5mb615"
           }
         ]
+      },
+      {
+        "person_or_org": {
+          "type": "personal",
+          "given_name": "Jacob J.",
+          "family_name": "Blais",
+          "identifiers": [
+            {
+              "scheme": "orcid",
+              "identifier": "0000-0002-8617-0144"
+            }
+          ]
+        },
+        "role": {
+          "id": "projectmember"
+        },
+        "affiliations": [
+          {
+            "id": "0272j5188"
+          }
+        ]
       }
     ],
     "copyright": "John E. Stranzl, Jr. 2026",
@@ -159,6 +180,28 @@
           "id": "021nxhr62::2411065"
         }
       }
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://studio.m-anage.com/agu/agu26/meetingapp.cgi/Paper/2089574",
+        "scheme": "url",
+        "relation_type": {
+          "id": "isreferencedby"
+        },
+        "resource_type": {
+          "id": "presentation"
+        }
+      },
+      {
+        "identifier": "https://ui.adsabs.harvard.edu/abs/2024AGUFMH13C.1044S",
+        "scheme": "url",
+        "relation_type": {
+          "id": "isreferencedby"
+        },
+        "resource_type": {
+          "id": "poster"
+        }
+      }
     ]
   },
   "custom_fields": {
@@ -172,10 +215,13 @@
       }
     ],
     "meeting:meeting": {
-      "acronym": "AGU24",
-      "dates": "9-13 December 2024",
-      "place": "Washington, D.C.",
-      "title": "GRIME-AI: Open-source Software for Ecohydrological Discovery Using Ground-based Time-lapse Imagery"
+      "acronym": "AGU26",
+      "dates": "7-11 December 2026",
+      "place": "San Francisco, CA",
+      "session": "IN44A",
+      "session_part": "03",
+      "title": "Ground-Based Imagery as an Underused GeoAI Data Stream: Foundation-Model Segmentation and Reproducible Annotation Infrastructure using GRIME AI",
+      "url": "https://studio.m-anage.com/agu/agu26/meetingapp.cgi/Paper/2089574"
     },
     "thesis:thesis": {
       "date_defended": "2026-07-09",
@@ -187,6 +233,6 @@
   },
   "release_text": {
     "title": "GRIME AI - Official v{version}",
-    "description": "GRIME AI official release v{version}"
+    "description": "GRIME AI official release v{version}. GRIME AI was presented in an invited oral talk at the AGU26 Annual Meeting (IN44A-03), San Francisco, CA, 7-11 December 2026, and in a poster at AGU24 (H13C-1044), Washington, D.C., 9-13 December 2024."
   }
 }

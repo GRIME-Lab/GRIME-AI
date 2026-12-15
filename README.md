@@ -229,7 +229,7 @@ GRIME AI is released under the [Apache 2.0 License](LICENSE).
 
 If you use GRIME AI in your research, please cite the software:
 
-> Stranzl Jr., J. E., Gilmore, T. E., Bin Issa, R., Caprez, A., Fell, M., & Harner, M. J. (2026). *GRIME AI* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22087225
+> Stranzl Jr., J. E., Gilmore, T. E., Caprez, A., Fell, M., Bin Issa, R., Harner, M. J., & Blais, J. J. (2026). *GRIME AI* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22087225
 
 Related work:
 
