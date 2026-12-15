@@ -206,6 +206,8 @@ Validation covers:
 
 Installation guides, tutorials, feature overviews, and the CLI reference are in the [project Wiki](https://github.com/GRIME-Lab/GRIME-AI/wiki). The Wiki is updated as features are added or changed.
 
+GRIME AI is an application, used through its graphical interface and command-line interface; both are documented in the Wiki. It is not intended for use as a Python library.
+
 ---
 
 ## Contributing and Support
@@ -251,4 +253,4 @@ GRIME AI is developed at the University of Nebraska-Lincoln, School of Natural R
 
 This material is based upon work supported by the National Science Foundation under Award No. 2411065 and by the U.S. Geological Survey under Grant/Cooperative Agreement No. G23AC00141-00. Any opinions, findings, and conclusions or recommendations expressed in this material are those of the author(s) and do not necessarily reflect the views of the National Science Foundation or the U.S. Geological Survey. Mention of trade names or commercial products does not constitute their endorsement by the U.S. Geological Survey.
 
-Thanks to Keegan Johnson (U.S. Geological Survey, Upper Midwest Water Science Center) for project coordination and liaison support, and to Christopher Terry, Jamila Bajelan, Dawson Kosmicki, Mackenzie Smith, Maggie Wells, Jahir Uddin, Pavan Guggilla, Christopher B. Coffey, Razin Bin Issa, and Juan Sebastian Camacho Puerto for annotation, testing, and validation contributions.
+Thanks to Keegan Johnson (U.S. Geological Survey, Upper Midwest Water Science Center) for project coordination and liaison support, and to Christopher Terry, Jamila Bajelan, Dawson Kosmicki, Mackenzie Smith, Maggie Wells, Jahir Uddin, Pavan Guggilla, Christopher B. Coffey, and Juan Sebastian Camacho Puerto for annotation, testing, and validation contributions.
