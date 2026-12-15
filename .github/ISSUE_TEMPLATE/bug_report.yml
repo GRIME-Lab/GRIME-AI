@@ -1,0 +1,105 @@
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 14, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
+# .github/ISSUE_TEMPLATE/bug_report.yml
+#
+# Bug report form shown on GitHub's "New issue" page. Labels the issue "bug".
+
+name: Bug report
+description: Report something in GRIME AI that does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. The details below help us reproduce and fix it.
+  - type: input
+    id: version
+    attributes:
+      label: GRIME AI version
+      placeholder: e.g., 2.2.4.5
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - Linux on an HPC cluster or Open OnDemand
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: Operating system version
+      placeholder: e.g., Windows 11, Ubuntu 22.04
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation method
+      options:
+        - Conda
+        - Docker
+        - From source
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and CUDA version
+      description: Only needed if the problem involves training or inference.
+      placeholder: e.g., RTX 4090, CUDA 12.4, or CPU only
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did the problem occur?
+      options:
+        - Data retrieval (USGS HIVIS, PhenoCam, NEON, local imagery)
+        - Image triage
+        - Exploration and feature extraction
+        - SAGE annotation
+        - Model training
+        - Inference / segmentation
+        - Command-line interface
+        - Installation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Select ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected to happen
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or log output
+      description: Paste the text here. It is formatted as code automatically.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here if the problem is in the graphical interface.

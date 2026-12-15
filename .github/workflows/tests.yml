@@ -1,11 +1,24 @@
-name: Tests
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 3, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
 
-# Runs on a push to any branch, or when started from the Actions tab (Tests > Run workflow).
+# .github/workflows/tests.yml
+#
+# Runs on a push to any branch, on a pull request to main from a fork, or when started
+# from the Actions tab (Tests > Run workflow).
 # The branches filter means tag pushes (v* release tags) do not run it, and the nightly
 # and release workflows never call it.
+# Pull requests from branches in this repository are skipped; the push already tested them.
+
+name: Tests
+
 on:
   push:
     branches: ["**"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
     inputs:
       os:
@@ -16,6 +29,7 @@ on:
 
 jobs:
   pytest:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ inputs.os || 'windows-latest' }}
     env:
       QT_QPA_PLATFORM: offscreen
