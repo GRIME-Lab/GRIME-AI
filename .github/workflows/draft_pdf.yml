@@ -7,7 +7,7 @@
 # .github/workflows/draft-pdf.yml
 #
 # Builds the JOSS paper PDF with the Open Journals toolchain, the same one JOSS
-# uses for review. Runs when anything in joss_papers/ changes, or when started
+# uses for review. Runs when anything in joss-papers/ changes, or when started
 # from the Actions tab (Draft JOSS PDF > Run workflow). The PDF is attached to
 # the run under Artifacts.
 
@@ -16,7 +16,7 @@ name: Draft JOSS PDF
 on:
   push:
     paths:
-      - "joss_papers/**"
+      - "joss-papers/**"
   workflow_dispatch:
 
 jobs:
@@ -32,12 +32,12 @@ jobs:
         with:
           journal: joss
           # Path relative to the repository root
-          paper-path: joss_papers/grime_ai/paper.md
+          paper-path: joss-papers/grime-ai/paper.md
 
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          name: grime_ai_joss_paper
+          name: grime-ai-joss-paper
           # The PDF is written next to paper.md
-          path: joss_papers/grime_ai/paper.pdf
+          path: joss-papers/grime-ai/paper.pdf
           archive: false
