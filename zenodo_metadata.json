@@ -93,8 +93,8 @@
       {
         "person_or_org": {
           "type": "personal",
-          "given_name": "Razin",
-          "family_name": "Bin Issa",
+          "given_name": "Razin Bin",
+          "family_name": "Issa",
           "identifiers": [
             {
               "scheme": "orcid",
