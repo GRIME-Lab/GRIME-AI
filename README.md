@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Python](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
 [![Conda](https://img.shields.io/badge/Conda-GRIMELab-green.svg)](https://anaconda.org/GRIMELab)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22087226.svg)](https://doi.org/10.5281/zenodo.22087226)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22087225.svg)](https://doi.org/10.5281/zenodo.22087225)
 
 GRIME AI is an open-source Python platform for retrieving, quality-controlling, and analyzing environmental time-lapse imagery with AI. It provides programmatic access to imagery and data products from the United States Geological Survey Hydrologic Imagery Visualization and Information System (USGS HIVIS), the PhenoCam Network, and the National Ecological Observatory Network (NEON), and works with locally stored imagery. From one application, users can triage image quality, extract quantitative features, annotate training data, fine-tune segmentation models, and run inference across entire image collections, through either a graphical interface or a command-line interface for batch processing on high-performance computing (HPC) systems.
 
@@ -50,11 +50,11 @@ GRIME AI is developed at the University of Nebraska-Lincoln and is supported by 
 - **SAGE** (Segmentation & Annotation for Geospatial Ecohydrology), a companion annotation tool launched from GRIME AI. SAM 2 proposes a mask from a point prompt, or the annotator draws one freehand; reviewed masks are exported in COCO 1.0 format for the GRIME AI training pipeline
 - Fine-tuning of **SAM 2** (Segment Anything Model 2) and **SegFormer** on user-annotated imagery, with leave-one-season-out (LOSO) cross-validation
 - Inference with trained models on single images or entire image collections
-- SAM 3 foundation-model inference and YOLOv11 segmentation
+- SAM 3 foundation-model inference and YOLO11 segmentation
 
 ### Interfaces and platforms
 - Graphical interface (PyQt5) and command-line interface (CLI) for batch processing on HPC systems
-- Runs on Windows and Linux, including HPC clusters and browser-based virtual desktops such as Open OnDemand
+- Runs on Windows, macOS, and Linux, including HPC clusters and browser-based virtual desktops such as Open OnDemand
 - Outputs in standard CSV and image formats compatible with spreadsheet software and downstream analysis pipelines
 
 ---
@@ -176,7 +176,12 @@ GRIME AI is developed with **Python 3.11**, **PyCharm**, and **Qt Creator**. The
 
 ## Testing
 
-[CONFIRM: where the automated tests live and the command that runs them, e.g., `pytest tests/`.]
+The automated tests are in the `tests/` folder. The [test catalog](tests/README.md) lists every test, what it checks, and the script it lives in. To run the tests from the repository root:
+
+```bash
+pip install pytest pytest-cov
+python -m pytest tests
+```
 
 Continuous integration runs through GitHub Actions, which also publishes Conda packages for nightly builds and tagged releases to the GRIME Lab Anaconda.org channel and Docker images to the GitHub Container Registry.
 
@@ -221,9 +226,7 @@ GRIME AI is released under the [Apache 2.0 License](LICENSE).
 
 If you use GRIME AI in your research, please cite the software:
 
-> Stranzl Jr., J. E., Gilmore, T. E., Bin Issa, R., Caprez, A., Fell, M., & Harner, M. J. (2026). *GRIME AI* (v2.1.6.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22087226
-
-[CONFIRM: add the JOSS paper citation once published, and the PLOS Water manuscript once accepted.]
+> Stranzl Jr., J. E., Gilmore, T. E., Bin Issa, R., Caprez, A., Fell, M., & Harner, M. J. (2026). *GRIME AI* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22087225
 
 Related work:
 

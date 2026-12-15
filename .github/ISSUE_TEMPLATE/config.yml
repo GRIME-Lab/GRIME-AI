@@ -1,0 +1,16 @@
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 14, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
+# .github/ISSUE_TEMPLATE/config.yml
+#
+# "New issue" page settings: turns off blank issues so every issue uses a form,
+# and adds a link to the GRIME AI Wiki.
+
+blank_issues_enabled: false
+contact_links:
+  - name: GRIME AI Wiki
+    url: https://github.com/GRIME-Lab/GRIME-AI/wiki
+    about: Installation guides, tutorials, feature overviews, and the command-line interface reference.

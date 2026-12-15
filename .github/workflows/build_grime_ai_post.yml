@@ -1,3 +1,14 @@
+# Author: Adam Caprez
+# Affiliation(s): University of Nebraska-Lincoln
+# Contact: acaprez2@unl.edu
+# Enhancements and fixes: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Nov 12, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
+# .github/workflows/build_grime_ai_post.yml
+
 name: Build grime-ai-post
 # Builds recipe/grime-ai-post on each platform and uploads it to the grimelab
 # Anaconda channel using the repo's ANACONDA_TOKEN secret.

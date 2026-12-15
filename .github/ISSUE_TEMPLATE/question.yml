@@ -1,0 +1,33 @@
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 14, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
+# .github/ISSUE_TEMPLATE/question.yml
+#
+# Question form shown on GitHub's "New issue" page. Labels the issue "question".
+
+name: Question
+description: Ask a question or get help using GRIME AI.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [project Wiki](https://github.com/GRIME-Lab/GRIME-AI/wiki) first. It covers installation, tutorials, feature overviews, and the command-line interface.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What you have tried
+  - type: input
+    id: version
+    attributes:
+      label: GRIME AI version
+      placeholder: e.g., 2.2.4.5

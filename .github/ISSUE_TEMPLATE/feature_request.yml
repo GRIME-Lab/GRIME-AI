@@ -1,0 +1,39 @@
+# Author: John E. Stranzl Jr., PhD
+# Affiliation(s): University of Nebraska-Lincoln, Blade Vision Systems, LLC
+# Contact: jstranzl2@unl.edu, johnstranzl@gmail.com
+# Created: Dec 14, 2026
+# License: Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0
+
+# .github/ISSUE_TEMPLATE/feature_request.yml
+#
+# Feature request form shown on GitHub's "New issue" page. Labels the issue "enhancement".
+
+name: Feature request
+description: Suggest a new feature or an improvement to GRIME AI.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What are you trying to do that GRIME AI does not support or makes difficult?
+    validations:
+      required: true
+  - type: textarea
+    id: feature
+    attributes:
+      label: Proposed feature
+      description: Describe the feature and how it would work.
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: How you would use it
+      description: Describe your research or workflow and how the feature fits into it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have tried
